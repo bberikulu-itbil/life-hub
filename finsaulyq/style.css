@@ -211,7 +211,7 @@ dialog.sheet.pk{padding:0;overflow:hidden}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pcard{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:18px;background:var(--glass-2);min-width:0}.pcard.gone{opacity:.65}
 .pbody{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0}.pbody b,.pbody small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pcard .tile{width:44px;height:44px;border-radius:14px;margin-bottom:4px}.pcard .tile .ic svg{width:24px;height:24px}
 .pbuy{font-size:.82rem;padding:.5rem .4rem}
-.k-inst{--kc:#e5534b}.k-goal{--kc:#3b82f6}.k-inst .bar>i{background:#e5534b}.k-goal .bar>i{background:#3b82f6}.gold .bar>i{background:linear-gradient(90deg,var(--star),var(--star-ink))}
+.k-inst{--kc:#e5534b}.k-debt{--kc:#8b5cf6}.k-debt .bar>i{background:#8b5cf6}.k-goal{--kc:#3b82f6}.k-inst .bar>i{background:#e5534b}.k-goal .bar>i{background:#3b82f6}.gold .bar>i{background:linear-gradient(90deg,var(--star),var(--star-ink))}
 .kpick{display:grid;gap:10px;margin:.6rem 0}.kpick button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:.8rem 1rem;border-radius:16px;border:0;color:#fff;text-align:left}.kpick .k-inst{background:#e5534b}.kpick .k-goal{background:#3b82f6}.kpick small{color:rgba(255,255,255,.9)}
 .wcard{border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.wchips{display:flex;flex-wrap:wrap;gap:4px}
 .wchip{font-size:.7rem;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--glass);color:var(--mute)}.wchip.p0{background:#16a34a;color:#fff}.wchip.p1{background:#ef9b37;color:#fff}
@@ -259,3 +259,6 @@ dialog.sheet.pk{padding:0;overflow:hidden}
 .pos input{min-height:42px;background:var(--glass);}.pos .prow input[type=number]{text-align:right}.pos .ghost.round{width:34px;height:34px;min-height:0;padding:0}
 .pcat{display:flex;align-items:center;gap:8px}.pcat small{color:var(--mute);flex:none}.pcat select{min-height:38px;padding-top:.3rem;padding-bottom:.3rem;border-radius:999px;font-size:.92rem;flex:1;min-width:0}
 .mrow2{grid-template-columns:none!important}.sheet .end.sticky{position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(transparent,var(--glass-2) 30%)}
+
+.hist{margin-top:6px;font-size:.85rem}.hist summary{cursor:pointer;color:var(--mute)}.hist div{padding:2px 0 0 10px}
+.near{margin:.2rem 0 .6rem}.chips .rchip{border:0;cursor:pointer}

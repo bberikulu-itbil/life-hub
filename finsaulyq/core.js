@@ -75,15 +75,31 @@ function periodRange(key, startDay = 1) {
   const [y, m] = key.split("-").map(Number), sd = Math.min(28, Math.max(1, startDay || 1));
   return { from: new Date(Date.UTC(y, m - 1, sd)).toISOString().slice(0, 10), to: new Date(Date.UTC(y, m, sd - 1)).toISOString().slice(0, 10) };
 }
+const DEBT = "Қарыз";
 function monthTotals(tx, today, startDay = 1) {
   const month = periodKey(today, startDay), out = { income: 0, expense: 0, byCat: {}, bySub: {} };
   for (const t of tx) {
-    if (periodKey(t.date, startDay) !== month) continue;
+    if (periodKey(t.date, startDay) !== month || t.category === DEBT) continue; // қарыз шығын/кіріс емес
     out[t.kind] += t.amount;
     if (t.kind === "expense") { const k = normCat(t.category); out.byCat[k] = (out.byCat[k] || 0) + t.amount; if (t.sub) { out.bySub[k] ||= {}; out.bySub[k][t.sub] = (out.bySub[k][t.sub] || 0) + t.amount; } }
   }
   return out;
 }
+
+// #тег ескертпенің ішінде тұрады (бөлек өріс жоқ, сондықтан синхрон өзгермейді). Тек шығыс, осы ай
+const tagsOf = (note) => [...new Set((String(note ?? "").match(/(^|\s)#[\p{L}\p{N}_]+/gu) || []).map((x) => x.trim().slice(1).toLowerCase()))];
+function tagTotals(tx, today, startDay = 1) {
+  const month = periodKey(today, startDay), m = {};
+  for (const t of tx) if (t.kind === "expense" && t.category !== DEBT && periodKey(t.date, startDay) === month) for (const g of tagsOf(t.note)) m[g] = (m[g] || 0) + t.amount;
+  return Object.entries(m).sort((a, b) => b[1] - a[1]);
+}
+// Бағасы енгізілген сомаға ±15% жақын Төлемгерлер (ең жақыны алдымен)
+const nearPrice = (cycles, amount, items, recent, pct = 0.15) => cycles.map((c) => [c, cyclePrice(c, items, recent)]).filter(([, p]) => p > 0 && amount > 0 && Math.abs(p - amount) <= amount * pct)
+  .sort((a, b) => Math.abs(a[1] - amount) - Math.abs(b[1] - amount)).slice(0, 3).map(([c]) => c);
+// Қарыз: dir "out" — мен бердім, "in" — мен алдым; pays — қайтарулар тарихы
+const debtPaid = (d) => (d.pays || []).reduce((t, p) => t + p.amount, 0);
+const debtLeft = (d) => Math.max(0, d.total - debtPaid(d));
+const debtDone = (d) => debtLeft(d) <= 0;
 
 // Қолжетімді қалдық: жарна мақсатқа аударылған ақша, сондықтан одан шығады
 const signed = (x) => (x.kind === "income" ? x.amount : -x.amount);
@@ -103,7 +119,7 @@ function wallet(S) {
 
 // ---- Supabase `items` ↔ жергілікті күй ----
 // tx — ассистентпен ортақ `money` (data: kind, amount, category, note, date); қалғаны — fs_* қолданбасына тән
-const APP_OF = { categories: "fs_category", incomes: "fs_income", tx: "money", cycles: "fs_cycle", items: "fs_item", goals: "fs_goal", stock: "fs_stock", installments: "fs_install", wishes: "fs_wish", matches: "fs_match", contribs: "fs_contrib", accounts: "fs_account", transfers: "fs_transfer", settings: "fs_settings" };
+const APP_OF = { categories: "fs_category", incomes: "fs_income", tx: "money", cycles: "fs_cycle", items: "fs_item", goals: "fs_goal", stock: "fs_stock", installments: "fs_install", debts: "fs_debt", wishes: "fs_wish", matches: "fs_match", contribs: "fs_contrib", accounts: "fs_account", transfers: "fs_transfer", settings: "fs_settings" };
 const KEY_OF = Object.fromEntries(Object.entries(APP_OF).map(([k, a]) => [a, k]));
 const localDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -120,6 +136,7 @@ function fromRow(r) {
     stock: n(d.qty), matches: Array.isArray(d.brands) && d.brands.length > 1, contribs: n(d.amount) && typeof d.goalId === "string",
     categories: typeof d.name === "string" && d.name.trim() && Array.isArray(d.subs ?? []), incomes: typeof d.name === "string" && d.name.trim() && n(d.amount) && d.amount > 0,
     items: typeof d.cycleId === "string" && n(d.cost) && /^\d{4}-\d{2}-\d{2}$/.test(d.time),
+    debts: typeof d.who === "string" && n(d.total) && d.total > 0 && (d.dir === "in" || d.dir === "out") && Array.isArray(d.pays ?? []),
     accounts: typeof d.name === "string" && n(d.opening), transfers: n(d.amount) && d.amount > 0 && typeof d.from === "string" && typeof d.to === "string" && d.from !== d.to }[k];
   return ok ? { id: r.id, ...d } : null;
 }
@@ -131,7 +148,7 @@ const toRow = (k, e, settingsId) => {
 
 // Серверден келген жолдар + әлі жіберілмеген өзгерістер → жаңа күй (сервер негіз, кезектегі өзгеріс үстінен жазылады)
 function mergePull(S, rows) {
-  const next = { tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [] }, pend = new Map((S.pending || []).map((p) => [p.k + ":" + p.id, p.op]));
+  const next = { tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], debts: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [] }, pend = new Map((S.pending || []).map((p) => [p.k + ":" + p.id, p.op]));
   let settings = null, settingsId = null;
   for (const r of rows) {
     const e = fromRow(r);
@@ -244,5 +261,5 @@ function payerState(c, today) {
 const wishScores = (w) => ({ need: w.need ?? (w.kind === "need" ? 4 : 0), want: w.want ?? (w.kind === "need" ? 0 : 3) });
 const wishScore = (w) => { const x = wishScores(w); return 3 * x.need + x.want; };
 const wishLevel = (w) => { const p = wishScore(w); return p >= 12 ? 0 : p >= 7 ? 1 : 2; }; // 0 жоғары, 1 орташа, 2 төмен
-const FS = { wishScores, wishScore, wishLevel, periodKey, periodRange, instMonthly, instLeft, instDone, instPay, instDue, instIn, recalcCycle, payerStats, payerState, cyclePrice, perDay, migrate, itemIdOf, matchCycle, groupReceipt, addDays, daysBetween, cycleDaysLeft, stockPct, nextBuy, brandMatch, goalSaved, goalsView, goalMonthly, forecast, normCat, monthTotals, balance, wallet, APP_OF, fromRow, toRow, mergePull };
+const FS = { tagsOf, tagTotals, nearPrice, debtPaid, debtLeft, debtDone, DEBT, wishScores, wishScore, wishLevel, periodKey, periodRange, instMonthly, instLeft, instDone, instPay, instDue, instIn, recalcCycle, payerStats, payerState, cyclePrice, perDay, migrate, itemIdOf, matchCycle, groupReceipt, addDays, daysBetween, cycleDaysLeft, stockPct, nextBuy, brandMatch, goalSaved, goalsView, goalMonthly, forecast, normCat, monthTotals, balance, wallet, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = FS;

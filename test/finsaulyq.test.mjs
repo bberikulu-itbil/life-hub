@@ -288,3 +288,23 @@ test("matchCycle: штрих-код атаудан басым; groupReceipt ко
   assert.equal(FS.matchCycle("чипсылар", cyc, "", "999"), null);
   assert.equal(FS.groupReceipt([{ name: "чипсылар", price: 5, code: "4870254132705" }], cyc).rows[0].cycleId, "c1");
 });
+
+test("#тег: tagsOf, tagTotals (тек шығыс, осы ай, қарызсыз)", () => {
+  assert.deepEqual(FS.tagsOf("Автобус #Оқушылар #оқушылар #a_1 mail#x"), ["оқушылар", "a_1"]);
+  const tx = [{ kind: "expense", amount: 300, date: "2026-11-10", category: "а", note: "#оқушылар кітап" }, { kind: "expense", amount: 200, date: "2026-11-11", category: "а", note: "bus #оқушылар #жол" },
+    { kind: "income", amount: 999, date: "2026-11-11", category: "а", note: "#оқушылар" }, { kind: "expense", amount: 50, date: "2026-10-11", category: "а", note: "#оқушылар" }, { kind: "expense", amount: 70, date: "2026-11-12", category: "Қарыз", note: "#оқушылар" }];
+  assert.deepEqual(FS.tagTotals(tx, "2026-11-28"), [["оқушылар", 500], ["жол", 200]]);
+});
+test("nearPrice: ±15% ішіндегі Төлемгерлер, жақыны алдымен, ең көбі 3", () => {
+  const c = (id, price) => ({ id, price, name: id }), cs = [c("a", 1000), c("b", 900), c("c", 1140), c("d", 1160), c("e", 1050), c("f", 980)];
+  assert.deepEqual(FS.nearPrice(cs, 1000, [], 4).map((x) => x.id), ["a", "f", "e"]);
+  assert.deepEqual(FS.nearPrice(cs, 0, [], 4), []);
+});
+test("қарыз: қайтарулар, қалдық, fromRow және айлық есепке кірмейді", () => {
+  const d = { id: "d", who: "Ержан", dir: "out", total: 1000, pays: [{ date: "2026-11-01", amount: 400 }] };
+  assert.equal(FS.debtLeft(d), 600); assert.equal(FS.debtDone({ ...d, pays: [{ amount: 1000 }] }), true); assert.equal(FS.debtLeft({ ...d, pays: [{ amount: 5000 }] }), 0);
+  assert.equal(FS.fromRow({ id: "d", app: "fs_debt", data: d }).who, "Ержан");
+  assert.equal(FS.fromRow({ id: "d", app: "fs_debt", data: { ...d, dir: "x" } }), null);
+  const m = FS.monthTotals([{ kind: "expense", amount: 1000, date: "2026-11-10", category: "Қарыз" }, { kind: "expense", amount: 5, date: "2026-11-10", category: "а" }], "2026-11-28");
+  assert.equal(m.expense, 5);
+});

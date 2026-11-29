@@ -1,8 +1,8 @@
 "use strict";
 /* FinSaulyq интерфейсі. Деректер тек осы құрылғыда (localStorage); есептеу — core.js (FS). */
 const KEY = "finsaulyq.v1";
-const DEF = { settings: { capital: 0, income: 0, fixed: 0, city: "Астана", pad: true, hide: false, payerRecentCount: 4, payerReminderDays: 3, payerAutoLink: true }, settingsId: null, tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [], pending: [], synced: false };
-const LISTS = ["tx", "cycles", "items", "categories", "incomes", "goals", "installments", "wishes", "stock", "matches", "contribs", "accounts", "transfers"];
+const DEF = { settings: { capital: 0, income: 0, fixed: 0, city: "Астана", pad: true, hide: false, payerRecentCount: 4, payerReminderDays: 3, payerAutoLink: true }, settingsId: null, tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], debts: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [], pending: [], synced: false };
+const LISTS = ["tx", "cycles", "items", "categories", "incomes", "goals", "installments", "debts", "wishes", "stock", "matches", "contribs", "accounts", "transfers"];
 const CATS = ["Тамақ", "Көлік", "Тұрмыс", "Кітап", "Күтім", "Жалақы"];
 const MONTHS = ["Қаңтар", "Ақпан", "Наурыз", "Сәуір", "Мамыр", "Маусым", "Шілде", "Тамыз", "Қыркүйек", "Қазан", "Қараша", "Желтоқсан"];
 const COLORS = ["var(--acc)", "var(--star)", "var(--warn)", "var(--acc-2)", "var(--good)", "var(--mute)"];
@@ -448,7 +448,7 @@ function catList_(m, mon) {
       h("b", { class: "pct num" }, pct === null ? "" : pct + "%")); }));
 }
 function plan() {
-  const T = today(), m = FS.monthTotals(S.tx, T, S.settings.monthStart), w = FS.wallet(S), hide = S.settings.hide, mon = (n) => hide ? "*** ₸" : tg(n), next = liveCycles().filter((c) => c.every > 0).sort((a, b) => FS.nextBuy(a).localeCompare(FS.nextBuy(b))), f = FS.forecast(S, T, 3);
+  const T = today(), m = FS.monthTotals(S.tx, T, S.settings.monthStart), tags = FS.tagTotals(S.tx, T, S.settings.monthStart), w = FS.wallet(S), hide = S.settings.hide, mon = (n) => hide ? "*** ₸" : tg(n), next = liveCycles().filter((c) => c.every > 0).sort((a, b) => FS.nextBuy(a).localeCompare(FS.nextBuy(b))), f = FS.forecast(S, T, 3);
   return [
     head("Summary"),
     sec("Шығындар бөлінісі", null, donut(m)),
@@ -456,6 +456,7 @@ function plan() {
       sumCat === "list" ? catList_(m, mon) : h("div", { class: "cards" }, Object.entries(m.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => h("div", { class: "card2" },
       h("span", { class: "nm" }, h("i", { style: `background:${catInfo(k).color}` }), k), h("b", { class: "num" }, mon(v)),
       h("small", { class: "muted" }, (catInfo(k).budget ? `Болжам ${mon(catInfo(k).budget)} · ${Math.round(v / catInfo(k).budget * 100)}%\n` : "") + Object.entries(m.bySub[k] ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([sk, sv]) => `${sk} · ${mon(sv)}`).join("\n") || " "))))) : null,
+    tags.length ? sec("Тегтер", null, h("div", { class: "cards" }, tags.map(([g, v]) => h("div", { class: "card2" }, h("span", { class: "nm" }, "#" + g), h("b", { class: "num" }, mon(v)))))) : null,
     S.incomes.length ? sec("Кіріс көздері", null, S.incomes.map((i) => { const got = S.tx.filter((t) => t.kind === "income" && FS.periodKey(t.date, S.settings.monthStart) === FS.periodKey(T, S.settings.monthStart) && FS.normCat(t.category) === FS.normCat(i.name)).reduce((a, t) => a + t.amount, 0), pct = Math.min(100, Math.round(got / i.amount * 100));
       return h("div", { class: "row" }, h("div", { class: "main" }, h("b", {}, i.name), h("small", { class: "num muted" }, `${mon(got)} / ${mon(i.amount)} · ${pct}%`), bar(pct))); })) : null,
     S.goals.length ? sec("Жинақтар", null, FS.goalsView(S).map((g) => goalRow(g))) : null,
@@ -483,19 +484,41 @@ const arcBtn = (k) => h("button", { class: "ghost round sm" + (arc[k] ? " on" : 
 const hdr = (k, addFn) => h("div", { class: "hbtns" }, arcBtn(k), addFn && add(addFn));
 const payInst = (x) => ask(`Төлем: ${x.name}`, [{ name: "amount", label: "Сома, ₸", type: "number", min: 0.01, value: FS.instPay(x) }, ...accField()], (v) => {
   put("tx", withAcc({ id: crypto.randomUUID(), kind: "expense", amount: num(v.amount), category: "Бөліп-төлем", note: x.name, date: today() }, v));
-  put("installments", { ...x, paid: x.paid + 1 }); save(); });
+  put("installments", { ...x, paid: x.paid + 1, pays: [...(x.pays || []), { date: today(), amount: num(v.amount) }] }); save(); });
+const history = (pays) => pays?.length ? h("details", { class: "hist" }, h("summary", {}, `Төлем тарихы · ${pays.length}`), pays.map((p) => h("div", { class: "num muted" }, `${p.date} · ${tg(p.amount)}`))) : null;
+// Қарыз: тіркегенде және қайтарғанда шотқа өздігінен транзакция түседі (санат «Қарыз», шығын/кіріс есебіне кірмейді)
+const addDebt = () => ask("Жаңа қарыз", [
+  { name: "who", label: "Кім" },
+  { name: "dir", label: "Бағыты", options: [["out", "Мен бердім (маған қайтарады)"], ["in", "Мен алдым (мен қайтарамын)"]] },
+  { name: "total", label: "Сома, ₸", type: "number", min: 1 },
+  { name: "due", label: "Қайтару мерзімі", type: "date", optional: true },
+  ...accField()], (v) => {
+  put("debts", { id: crypto.randomUUID(), who: v.who.trim(), dir: v.dir, total: num(v.total), date: today(), ...(v.due ? { due: v.due } : {}), pays: [] });
+  put("tx", withAcc({ id: crypto.randomUUID(), kind: v.dir === "out" ? "expense" : "income", amount: num(v.total), category: FS.DEBT, note: `Қарыз: ${v.who.trim()}`, date: today() }, v)); save(); });
+const repayDebt = (d) => ask(`${d.dir === "out" ? "Қайтарды" : "Қайтардым"}: ${d.who}`, [{ name: "amount", label: "Сома, ₸", type: "number", min: 0.01, max: FS.debtLeft(d), value: FS.debtLeft(d) }, ...accField()], (v) => {
+  const amount = Math.min(num(v.amount), FS.debtLeft(d));
+  put("tx", withAcc({ id: crypto.randomUUID(), kind: d.dir === "out" ? "income" : "expense", amount, category: FS.DEBT, note: `Қарыз қайтарылды: ${d.who}`, date: today() }, v));
+  put("debts", { ...d, pays: [...(d.pays || []), { date: today(), amount }] }); save(); });
+function debtRow(d) {
+  const left = FS.debtLeft(d), done = !left, paid = d.total - left, late = d.due && !done && d.due < today();
+  return h("div", { class: "row kx k-debt" + (done ? " gold" : "") }, h("div", { class: "main" }, h("b", {}, `${d.who} · ${d.dir === "out" ? "маған қарыз" : "мен қарызбын"}`),
+    h("small", { class: "num muted" }, `${tg(paid)} / ${tg(d.total)}`),
+    h("small", { class: done ? "" : late ? "warn" : "muted" }, done ? "Толық қайтарылды" : `Қалды: ${tg(left)}${d.due ? ` · ${late ? "мерзімі өтті" : "мерзімі"}: ${d.due}` : ""}`), bar(Math.round(paid / d.total * 100)), history(d.pays)),
+    !done && h("button", { onclick: () => repayDebt(d) }, ic("check"), d.dir === "out" ? "Қайтарды" : "Қайтардым"), del("debts", d.id, d.who));
+}
 function instRow(x) {
   const done = FS.instDone(x), paidSum = Math.min(x.total, x.total - FS.instLeft(x)), pct = Math.round(paidSum / x.total * 100), due = FS.instDue(x);
   return h("div", { class: "row kx k-inst" + (done ? " gold" : "") }, h("div", { class: "main" }, h("b", {}, x.name),
     h("small", { class: "num muted" }, `${tg(paidSum)} / ${tg(x.total)} · ${x.paid}/${x.months} ай`),
-    h("small", { class: done ? "" : due < today() ? "warn" : "muted" }, done ? "Толық төленді" : `${due < today() ? "Мерзімі өтті" : "Келесі"}: ${due} · ${tg(FS.instPay(x))}`), bar(pct)),
+    h("small", { class: done ? "" : due < today() ? "warn" : "muted" }, done ? "Толық төленді" : `${due < today() ? "Мерзімі өтті" : "Келесі"}: ${due} · ${tg(FS.instPay(x))}`), bar(pct), history(x.pays)),
     !done && h("button", { onclick: () => payInst(x) }, ic("check"), "Төледім"), del("installments", x.id, x.name));
 }
 const addFin = () => {
   const dlg = h("dialog", {}), go = (f) => () => { dlg.close(); f(); };
   dlg.append(h("h3", {}, "Не қосасың?"), h("div", { class: "kpick" },
     h("button", { class: "k-inst", onclick: go(() => addInst()) }, h("b", {}, "Бөліп-төлем"), h("small", {}, "Алынған затты ай сайын жабу")),
-    h("button", { class: "k-goal", onclick: go(addGoal) }, h("b", {}, "Жинақ"), h("small", {}, "Мақсатқа ақша жинау"))),
+    h("button", { class: "k-goal", onclick: go(addGoal) }, h("b", {}, "Жинақ"), h("small", {}, "Мақсатқа ақша жинау")),
+    h("button", { class: "k-debt", onclick: go(addDebt) }, h("b", {}, "Қарыз"), h("small", {}, "Берген не алған ақшаны бақылау"))),
   h("div", { class: "end" }, h("button", { class: "ghost", onclick: () => dlg.close() }, "Бас тарту")));
   dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal();
 };
@@ -550,14 +573,15 @@ function stock() {
   const T = today(), soon = FS.addDays(T, 14), seg = h("div", { class: "seg tabs", role: "tablist" }, ...[["freq", "Жиі-төлем"], ["goal", "Мақсат"]].map(([k, t]) =>
     h("button", { type: "button", role: "tab", "aria-selected": String(accTab === k), "aria-pressed": String(accTab === k), onclick: () => { accTab = k; try { localStorage.setItem("fs-acc", k); } catch {} render(); } }, t)));
   if (accTab === "goal") {
-    const fin = [...S.installments.filter((x) => FS.instDone(x) === arc.fin).sort((a, b) => FS.instDue(a).localeCompare(FS.instDue(b))).map(instRow), ...FS.goalsView(S).filter((g) => (g.saved >= g.target) === arc.fin).map((g) => goalRow(g, true, true))];
+    const fin = [...S.installments.filter((x) => FS.instDone(x) === arc.fin).sort((a, b) => FS.instDue(a).localeCompare(FS.instDue(b))).map(instRow), ...S.debts.filter((d) => FS.debtDone(d) === arc.fin).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")).map(debtRow), ...FS.goalsView(S).filter((g) => (g.saved >= g.target) === arc.fin).map((g) => goalRow(g, true, true))];
     const wishes = S.wishes.filter((w) => (w.status === "done") === arc.wish).sort((a, b) => FS.wishScore(b) - FS.wishScore(a) || (a.created || "").localeCompare(b.created || "") || a.price - b.price);
     return [head("Есеп"), seg,
-      sec(arc.fin ? "Бөліп-төлем және жинақ · архив" : "Бөліп-төлем және жинақ", hdr("fin", addFin), fin.length ? fin : empty(arc.fin ? "Архив бос." : "Бөліп-төлем не жинақ жоқ. Мысалы: Mac 12 ай, саяхат.")),
+      sec(arc.fin ? "Бөліп-төлем, қарыз, жинақ · архив" : "Бөліп-төлем, қарыз, жинақ", hdr("fin", addFin), fin.length ? fin : empty(arc.fin ? "Архив бос." : "Бөліп-төлем не жинақ жоқ. Мысалы: Mac 12 ай, саяхат.")),
       sec(arc.wish ? "Wish List · архив" : "Wish List", hdr("wish", () => wishForm()), wishes.length ? h("div", { class: "wgrid" }, wishes.map(wishRow)) : empty(arc.wish ? "Архив бос." : "Арманыңды жаз, кейін сатып аласың, жинайсың не бөліп-төлемге аласың."))];
   }
   const upcoming = [...liveCycles().filter((c) => c.every > 0 && FS.nextBuy(c) <= soon).map((c) => ({ date: FS.nextBuy(c), name: c.name, sum: FS.cyclePrice(c, S.items, S.settings.payerRecentCount), ok: () => buyAgain(c), label: "Төлем енгізу" })),
-    ...S.installments.filter((x) => !FS.instDone(x) && FS.instDue(x) <= soon).map((x) => ({ date: FS.instDue(x), name: x.name, sum: FS.instPay(x), ok: () => payInst(x), label: "Төледім" }))].sort((a, b) => a.date.localeCompare(b.date));
+    ...S.installments.filter((x) => !FS.instDone(x) && FS.instDue(x) <= soon).map((x) => ({ date: FS.instDue(x), name: x.name, sum: FS.instPay(x), ok: () => payInst(x), label: "Төледім" })),
+    ...S.debts.filter((d) => d.dir === "in" && d.due && !FS.debtDone(d) && d.due <= soon).map((d) => ({ date: d.due, name: `Қарыз: ${d.who}`, sum: FS.debtLeft(d), ok: () => repayDebt(d), label: "Қайтардым" }))].sort((a, b) => a.date.localeCompare(b.date));
   const pl = arc.payer ? S.cycles.filter((c) => c.status === "archived") : liveCycles();
   return [head("Есеп"), seg,
     sec("Алда күтілетін (14 күн)", null, upcoming.length ? upcoming.map((u) => h("div", { class: "row" }, h("div", { class: "main" }, h("b", {}, u.name), h("small", { class: "num " + (u.date < T ? "warn" : "muted") }, `${u.date < T ? "Мерзімі өтті" : u.date} · ${tg(u.sum)}`)), h("button", { onclick: u.ok }, ic("check"), u.label))) : empty("Жақын 14 күнде төлем жоқ.")),
@@ -695,6 +719,17 @@ const sel = (name, opts, val) => h("select", { name }, opts.map(([v, t]) => h("o
 const fld = (label, input) => h("label", {}, label, input);
 const KINDS = [["expense", "Шығыс"], ["income", "Кіріс"], ["transfer", "Аударым"]];
 
+// Ескертпе: «#тег» — қайда жұмсалғанын белгілейді, «/» — Төлемгерді тікелей таңдайды
+function noteBox(value, onCycle) {
+  const inp = h("input", { name: "note", value, autocomplete: "off", placeholder: "Мысалы: Автобус #оқушылар немесе /bus" }), box = h("div", { class: "chips" });
+  const upd = () => { box.replaceChildren(); const m = inp.value.match(/(^|\s)([#/])(\S*)$/u); if (!m) return;
+    const q = m[3].toLowerCase(), cut = inp.value.slice(0, m.index + m[1].length);
+    const opts = m[2] === "/" ? liveCycles().filter((c) => c.name.toLowerCase().includes(q)).slice(0, 6).map((c) => [c.name, () => onCycle(c, cut.trimEnd())])
+      : [...new Set(S.tx.flatMap((t) => FS.tagsOf(t.note)))].filter((g) => g.includes(q) && g !== q).slice(0, 6).map((g) => ["#" + g, () => { inp.value = cut + "#" + g + " "; inp.focus(); upd(); }]);
+    box.append(...opts.map(([t, fn]) => h("button", { type: "button", class: "rchip", onclick: fn }, t))); };
+  inp.addEventListener("input", upd);
+  return [h("label", {}, "Атауы / ескертпе", inp), box];
+}
 function openAdd(init = {}) {
   const st = { mode: init.cycleId ? "item" : "tx", kind: "expense", amount: "", step: 1, cat: "", cycleId: "", ...init };
   st.expr ??= st.amount; if (!st.amount) st.expr = "";
@@ -743,14 +778,15 @@ function openAdd(init = {}) {
       h("div", { class: "end" }, back, h("button", { class: "primary" }, "Сақтау")));
       return [h("h3", {}, `Аударым · ${tg(num(st.amount))}`), f];
     }
-    const inc = st.kind === "income", isItem = st.mode === "item", catb = (label, fn, t) => h("button", { type: "button", class: "catb", onclick: fn }, t, h("span", {}, label));
+    const inc = st.kind === "income", isItem = st.mode === "item", near = !inc && !isItem ? FS.nearPrice(liveCycles(), num(st.amount), S.items, S.settings.payerRecentCount) : [], catb = (label, fn, t) => h("button", { type: "button", class: "catb", onclick: fn }, t, h("span", {}, label));
     const own = h("input", { placeholder: "Өз санатың", "aria-label": "Өз санатың", list: "dl-own", autocomplete: "off" });
     const ownGo = () => own.value.trim() && pick({ cat: FS.normCat(own.value), cycleId: "" });
     own.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ownGo(); } });
     return [h("h3", {}, `${inc ? "Кіріс" : "Шығыс"} · ${tg(num(st.amount))}`),
       h("p", { class: "muted" }, isItem ? "Қай Төлемгерге?" : inc ? "Қайдан түсті?" : "Не үшін жұмсадың?"),
-      isItem ? h("div", { class: "catgrid" }, liveCycles().map((c) => catb(c.name, () => pick({ cycleId: c.id }), cycTile(c))),
+      isItem ? h("div", { class: "catgrid" }, liveCycles().sort((a, b) => Math.abs(FS.cyclePrice(a, S.items, S.settings.payerRecentCount) - num(st.amount)) - Math.abs(FS.cyclePrice(b, S.items, S.settings.payerRecentCount) - num(st.amount))).map((c) => catb(c.name, () => pick({ cycleId: c.id }), cycTile(c))),
         catb("Жаңа Төлемгер", () => addCycle({ price: num(st.amount) }, (c) => pick({ cycleId: c.id })), h("span", { class: "tile add", "aria-hidden": "true" }, ic("plus")))) : [
+      near.length ? h("div", {}, h("small", { class: "muted" }, "Бағасы жақын Төлемгер"), h("div", { class: "chips" }, near.map((c) => h("button", { type: "button", class: "rchip", onclick: () => pick({ cycleId: c.id }) }, `${c.name} · ${tg(FS.cyclePrice(c, S.items, S.settings.payerRecentCount))}`)))) : null,
       h("datalist", { id: "dl-own" }, catList().map((v) => h("option", { value: v }))),
       h("div", { class: "own" }, own, h("button", { type: "button", onclick: ownGo }, "Таңдау")),
       h("div", { class: "catgrid" }, topCats(st.kind).map((c) => catb(c, () => pick({ cat: c, cycleId: "" }), tile(c))))],
@@ -765,12 +801,12 @@ function openAdd(init = {}) {
       if (c) recordItem(c, { cost: tx.amount, qty: num(v.qty) || 1, store, discount: v.discount === "1", note, date: v.date, txId: tx.id });
       save(); dlg.close();
     } },
-      ...accField(init.account).map((a) => fld(a.label, sel("account", a.options, a.value))),
-      fld("Дүкен", h("input", { name: "store", list: "dl-store", autocomplete: "off" })), h("datalist", { id: "dl-store" }, stores().map((v) => h("option", { value: v }))),
+      noteBox(st.note ?? "", (cy, rest) => { Object.assign(st, Object.fromEntries(new FormData(f)), { note: rest, cycleId: cy.id }); draw(); }),
+      ...accField(st.account ?? init.account).map((a) => fld(a.label, sel("account", a.options, a.value))),
+      fld("Дүкен", h("input", { name: "store", value: st.store ?? "", list: "dl-store", autocomplete: "off" })), h("datalist", { id: "dl-store" }, stores().map((v) => h("option", { value: v }))),
       c && fld(`Саны, ${c.unit || "дана"}`, h("input", { name: "qty", type: "number", min: 0.01, step: "any", value: 1, inputmode: "decimal" })),
       c && fld("Жеңілдікпен алдың ба?", sel("discount", [["0", "Жоқ"], ["1", "Иә"]], "0")),
       !c && subsOf(cat).length > 0 && fld("Ішкі санат", sel("sub", [["", "—"], ...subsOf(cat).map((x) => [x, x])], "")),
-      fld(c ? "Баға/пікір" : "Ескертпе", h("input", { name: "note" })),
       fld("Күні", h("input", { type: "date", name: "date", value: st.date || today(), required: true })),
       h("div", { class: "end" }, h("button", { type: "button", class: "ghost", onclick: () => { st.step = 2; draw(); } }, "Артқа"), h("button", { class: "primary" }, "Сақтау")));
     return [h("h3", { class: "paid" }, inc ? "Түсті " : "Төледім ", h("span", { class: "amtchip num" }, tg(num(st.amount)))),
@@ -999,6 +1035,7 @@ const valid = (x) => {
     a("cycles", (c) => (s(c.last) || s(c.first)) && n(c.every) && c.every >= 0 && n(c.price) && (!c.type || c.type === "cycle" || c.type === "tracked")) &&
     a("items", (i) => s(i.cycleId) && n(i.cost) && s(i.time)) &&
     a("installments", (i) => s(i.name) && n(i.total) && i.total > 0 && n(i.months) && i.months >= 1 && n(i.paid) && s(i.start)) &&
+    a("debts", (d) => s(d.who) && n(d.total) && d.total > 0 && (d.dir === "in" || d.dir === "out")) &&
     a("wishes", (w) => s(w.name) && n(w.price) && w.price > 0) &&
     a("goals", (g) => s(g.start) && n(g.target) && n(g.saved) && n(g.months)) &&
     a("stock", (i) => n(i.qty)) &&
