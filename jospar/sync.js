@@ -3,7 +3,7 @@
    Өзгеріс кезекке (S.pending) түседі; желі мен Hub-қа кіру болғанда: алдымен жіберу, сосын серверді оқып біріктіру.
    Ереже: соңғы жіберілген өзгеріс жеңеді (жалғыз қолданушы). Кіру — Hub-пен ортақ сессия (бір домен). */
 const SB_URL = "https://lcmnkcpkbkrktediyvpo.supabase.co", SB_KEY = "sb_publishable_Z0BZxemzhkUPo_lfgxMAbA_9TkVXL2q";
-const Sync = { sb: null, busy: false, state: "local", error: "", timer: 0 }; // state: local | ok | wait | err
+const Sync = { email: "", sb: null, busy: false, state: "local", error: "", timer: 0 }; // state: local | ok | wait | err
 try { Sync.sb = supabase.createClient(SB_URL, SB_KEY); } catch { /* кітапхана жүктелмеді — тек жергілікті режим */ }
 
 Sync.schedule = () => { clearTimeout(Sync.timer); Sync.timer = setTimeout(Sync.now, 1000); };
@@ -23,6 +23,7 @@ Sync.now = async () => {
   Sync.busy = true;
   try {
     const { data: { session } } = await Sync.sb.auth.getSession();
+    Sync.email = session?.user?.email || "";
     if (!session) { Sync.state = "local"; return; }
     if (!S.synced) { // алғашқы рет: жергілікті деректер серверге қосылады (бар жазбалар өшпейді)
       const have = new Set((await pullRows()).map((r) => r.id));
@@ -53,5 +54,5 @@ Sync.start = () => {
   Sync.now();
   addEventListener("online", Sync.now);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) Sync.now(); });
-  Sync.sb?.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") Sync.now(); });
+  Sync.sb?.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT") { if (ev === "SIGNED_OUT") Sync.email = ""; Sync.now(); } });
 };

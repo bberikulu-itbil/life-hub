@@ -120,15 +120,17 @@ test("streak flame reflects current streak and resets on a slip",()=>{
 });
 
 test("reading size is persistent and tabs expose correct selected states",()=>{
-  const a=app();a.run(seed);a.run(`go('profile');profileTab='settings';render();`);
+  const a=app();a.run(seed);a.run(`go('profile');`);
   const controls=a.walk(a.ids.view).find(e=>e.attrs['aria-label']==='Мәтін өлшемі');
   assert.equal(controls.children[1].attrs['aria-pressed'],'true');
   assert.equal(controls.children[0].attrs['aria-pressed'],'false');
   controls.children[2].click();
   assert.equal(JSON.parse(a.storage.get('jospar.preferences')).textSize,'extra');
   assert.equal(a.run(`document.documentElement.attrs['data-text-size']`),'extra');
-  a.run(`profileTab='overview';render();`);
-  assert.ok(a.walk(a.ids.view).some(e=>e.attrs['aria-label']==='Профиль бөлімі'));
+  a.run(`go('goals');goalTab='stats';render();`);
+  const tabs=a.walk(a.ids.view).find(e=>e.attrs['aria-label']==='Мақсат бөлімі');
+  assert.equal(tabs.children[1].attrs['aria-pressed'],'true');
+  assert.equal(tabs.children[0].attrs['aria-pressed'],'false');
 });
 
 test("task rows leave full width for title; rescheduling is available inside detail",()=>{

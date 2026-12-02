@@ -33,7 +33,7 @@ const ICONS = {
   heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
 };
 
-let S = structuredClone(DEF), selectedGoal = "", tab = "home", habitDate = "", basketTab = "tasks", selectedHabit = "", habitOrigin = "home", selectedTask = "", taskOrigin = "home", profileTab = "overview";
+let S = structuredClone(DEF), selectedGoal = "", tab = "home", habitDate = "", basketTab = "tasks", selectedHabit = "", habitOrigin = "home", selectedTask = "", taskOrigin = "home", goalTab = "goals";
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* бұзылған жазба — бос күйден бастаймыз */ }
 if (!S.synced) S.pending = []; // алғашқы синхронда барлығы қайта кезекке қойылады
 
@@ -497,15 +497,17 @@ function goalsPage() {
   if (g) return goalPage(g);
   selectedGoal = "";
   const t = today(), goals = [...S.goals].sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const tabs = h("div", { class: "segmented", role: "group", "aria-label": "Мақсат бөлімі" }, ...[["goals", "Мақсаттар"], ["stats", "Статистика"]].map(([id, label]) => h("button", { "aria-pressed": goalTab === id, onclick: () => { goalTab = id; render(); document.getElementById("view").scrollTop = 0; } }, label)));
+  if (goalTab === "stats") return [h("h1", {}, "Мақсаттар"), h("p", { class: "muted sub" }, "Нәтижелеріңіз бір жерде"), tabs, ...statsView()];
   return [
-    h("div", { class: "page-heading" }, h("div", {}, h("h1", {}, "Мақсаттар"), h("p", { class: "muted sub" }, "Әр мақсатқа бір қадам жақынырақ"))),
+    h("div", { class: "page-heading" }, h("div", {}, h("h1", {}, "Мақсаттар"), h("p", { class: "muted sub" }, "Әр мақсатқа бір қадам жақынырақ"))), tabs,
     h("div", { class: "goal-list" }, ...goals.map((x) => goalCard(x, t)),
       !goals.length && h("section", { class: "sec empty-state" }, ic("target"), h("h2", {}, "Алғашқы мақсатыңыз"), empty("Межені белгілеңіз. Әдеттер мен тапсырмаларды сол мақсатқа байланыстырыңыз."), h("button", { class: "primary", onclick: () => goalForm() }, "Мақсат қосу"))),
   ];
 }
 
 /* ---------- Профиль ---------- */
-const CLOUD = { local: "Бұлт өшік: Hub-қа кіріп, осы бетті қайта аш", ok: "Бұлтпен синхрондалды", wait: "Бұлтқа жіберуге күтіп тұр", err: "Бұлт қатесі" };
+const CLOUD = { local: "Бұлтқа қосылмаған: деректер тек осы құрылғыда", ok: "Бұлтпен синхрондалды", wait: "Бұлтқа жіберуге күтіп тұр", err: "Бұлт қатесі" };
 function exportBackup() {
   const blob = new Blob([JSON.stringify({ version: 1, preferences, exportedAt: new Date().toISOString(), habits: S.habits, logs: S.logs, tasks: S.tasks, goals: S.goals }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob), a = h("a", { href: url, download: `jospar-${today()}.json` });
@@ -514,20 +516,37 @@ function exportBackup() {
 function readingControls() {
   return h("div",{class:"reading-controls",role:"group","aria-label":"Мәтін өлшемі"},...[["standard","Қалыпты"],["large","Ірі"],["extra","Өте ірі"]].map(([id,label])=>h("button",{"aria-pressed":preferences.textSize===id,onclick:()=>{preferences.textSize=id;localStorage.setItem("jospar.preferences",JSON.stringify(preferences));render();}},label)));
 }
-function profilePage() {
+function statsView() {
   const t=today(),ms=JO.monthStats(S,t),st=JO.profileStats(S,t);
-  const state=(Sync.state === "local" && S.synced) || (Sync.state === "ok" && S.pending.length) ? "wait":Sync.state;
   const activity=Array.from({length:90},(_,i)=>{const date=JO.addDays(t,i-89);return {date,p:JO.dayPoints(S,date,t)};}),max=Math.max(0,...activity.map(x=>x.p));
-  const tabs=h("div",{class:"segmented profile-tabs",role:"group","aria-label":"Профиль бөлімі"},...[["overview","Шолу"],["analytics","Аналитика"],["settings","Баптаулар"]].map(([id,label])=>h("button",{"aria-pressed":profileTab===id,onclick:()=>{profileTab=id;render();document.getElementById("view").scrollTop=0;}},label)));
-  const identity=h("button",{class:"profile-identity profile-link",onclick:profileForm},h("span",{class:"avatar","aria-hidden":"true"},preferences.avatar),main(preferences.name || "Есіміңізді қосыңыз",preferences.timeZone),ic("chevron"));
   const stats=h("div",{class:"stats-grid"},...[[ms.tasksDone,"Тапсырма орындалды"],[ms.goodPct==null ? "—":`${ms.goodPct}%`,"Әдеттердің орындалуы"],[st.cur,"Белсенді күн қатары"],[st.month,"Осы айдағы ұпай"]].map(([value,label])=>h("div",{class:"stat-tile"},h("b",{class:"num"},value),h("span",{class:"muted"},label))));
-  const analytics=[sec("Белсенділік · 90 күн",h("div",{class:"heat",role:"img","aria-label":"Соңғы 90 күннің белсенділігі"},activity.map(x=>h("i",{"data-l":max ? Math.ceil(x.p/max*4):0,title:`${x.date}: ${x.p} ұпай` }))),h("p",{class:"muted helper"},"Қою түс — сол күні көбірек іс орындалған.")),
+  return [stats,comparisonPanel(),
+    sec("Белсенділік · 90 күн",h("div",{class:"heat",role:"img","aria-label":"Соңғы 90 күннің белсенділігі"},activity.map(x=>h("i",{"data-l":max ? Math.ceil(x.p/max*4):0,title:`${x.date}: ${x.p} ұпай` }))),h("p",{class:"muted helper"},"Қою түс — сол күні көбірек іс орындалған.")),
     sec("Әр әдеттің нәтижесі",...S.habits.map(hb=>{const r=JO.rate(S,hb,t),p=r?.total ? Math.round(r.done/r.total*100):null;return h("div",{class:"analytics-habit"},habitRow(hb),h("p",{class:"muted"},r ? `30 күн: ${r.done}/${r.total} · ${p==null ? "—":p+"%"}`:"Мөлшер бойынша бақылау"),p!=null && bar(p));}),!S.habits.length && empty("Әдет қосқаннан кейін нәтижелер осы жерде көрінеді."))];
-  const settings=[sec("Оқу ыңғайлылығы",h("p",{class:"muted"},"Мәтін өлшемін өзіңізге ыңғайлаңыз."),readingControls()),
-    sec("Жеке параметрлер",identity,h("p",{class:"muted"},`Апта ${preferences.weekStart===0 ? "жексенбіден":"дүйсенбіден"} басталады`),h("button",{onclick:profileForm},"Параметрлерді өзгерту")),
-    sec("Синхрондау",h("p",{class:"muted"},CLOUD[state]+(state === "wait" ? ` · ${S.pending.length} өзгеріс`:"")+(state === "err" ? `: ${Sync.error}`:"")),state === "local" ? h("a",{class:"btn",href:"../"},"Hub-қа кіру"):h("button",{disabled:Sync.busy,onclick:()=>Sync.now()},Sync.busy ? "Синхрондалып жатыр…":"Қазір синхрондау")),
+}
+function signInForm() {
+  ask("Аккаунтқа кіру",[{name:"email",label:"Email",type:"email"},{name:"password",label:"Құпиясөз",type:"password"}],v=>{
+    Sync.sb.auth.signInWithPassword({email:v.email.trim(),password:v.password}).then(({error})=>{
+      if(error){alert("Кіру мүмкін болмады: "+error.message);return;}
+      document.querySelector("dialog[open]")?.close();Sync.now();toast("Аккаунтқа кірдіңіз","check");});
+    return false; // нәтиже келгенше диалог ашық тұрады
+  });
+}
+async function signOut() {
+  const n=S.pending.length;
+  if(!confirm(n ? `${n} өзгеріс бұлтқа әлі жіберілмеген, ол осы құрылғыда сақталады. Шығу керек пе?` : "Аккаунттан шығу керек пе? Деректер осы құрылғыда қалады.")) return;
+  await Sync.sb.auth.signOut();Sync.email="";Sync.state="local";render();
+}
+function profilePage() {
+  const state=(Sync.state === "local" && S.synced) || (Sync.state === "ok" && S.pending.length) ? "wait":Sync.state, signedIn=Boolean(Sync.email);
+  const row=(label,value,fn)=>h("button",{class:"setting-row",onclick:fn},h("span",{},label),h("small",{class:"muted"},value),ic("chevron"));
+  return [h("h1",{},"Профиль"),
+    sec("Аккаунт",h("div",{class:"profile-identity"},h("span",{class:"avatar","aria-hidden":"true"},preferences.avatar),main(preferences.name || "Есіміңізді қосыңыз",signedIn ? Sync.email : "Аккаунтқа кірмегенсіз")),
+      h("p",{class:"muted"},CLOUD[state]+(state === "wait" ? ` · ${S.pending.length} өзгеріс`:"")+(state === "err" ? `: ${Sync.error}`:"")),
+      h("div",{class:"settings-actions"},signedIn ? [h("button",{disabled:Sync.busy,onclick:()=>Sync.now()},Sync.busy ? "Синхрондалып жатыр…":"Қазір синхрондау"),h("button",{class:"danger",onclick:signOut},"Шығу")] : h("button",{class:"primary",onclick:signInForm},"Кіру"))),
+    sec("Баптаулар",row("Аты және аватар",preferences.name || "Көрсетілмеген",profileForm),row("Уақыт белдеуі",preferences.timeZone,profileForm),row("Апта басы",preferences.weekStart===0 ? "Жексенбі":"Дүйсенбі",profileForm),
+      h("div",{class:"setting-block"},h("b",{},"Мәтін өлшемі"),readingControls())),
     sec("Деректер",h("div",{class:"settings-actions"},h("button",{onclick:exportBackup},"Сақтық көшірме жүктеу"),h("button",{onclick:importBackup},"Көшірмеден қалпына келтіру"),h("button",{disabled:!undoState,onclick:undoLast},"Соңғы әрекетті қайтару")),h("p",{class:"muted helper"},`${S.habits.length} әдет · ${S.tasks.length} тапсырма · ${S.goals.length} мақсат`))];
-  return [h("h1",{},"Профиль"),h("p",{class:"muted sub"},"Өз ырғағыңыз бен нәтижелеріңіз"),tabs,...(profileTab === "settings" ? settings:profileTab === "analytics" ? analytics:[h("section",{class:"sec"},identity),stats,comparisonPanel()])];
 }
 
 function plusMenu() {
