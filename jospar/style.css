@@ -87,3 +87,8 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;displa
 /* Профиль: аккаунт және баптаулар бір бетте */
 .setting-block{padding:14px 0 4px;display:grid;gap:10px}.settings-actions .danger{color:var(--warn)}
 .setting-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;text-align:left;font-size:var(--item-title,17px)}.setting-row span:first-child{flex:1;min-width:0}.setting-row small{max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Тізімнен бірден орындау түймесі */
+.qa{flex:none;width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;align-self:center;border:2px solid color-mix(in srgb,var(--acc) 40%,transparent);background:transparent;color:var(--acc)}
+.qa .ic svg{width:22px;height:22px}.qa.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}.qa.slip{border-color:var(--warn);color:var(--warn)}.qa-n{font-size:12px;color:var(--mute)}
+.habit-overview{align-items:center}

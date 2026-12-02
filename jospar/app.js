@@ -14,6 +14,8 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   repeat: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4"/>',
+  pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
@@ -161,27 +163,40 @@ const timeLabel = (hb) => {
 };
 const dot = (cls, on) => h("span", { class: "dot " + (cls || "") }, on && ic(cls === "slip" ? "x" : "check"));
 const HABIT_COLOR_NAMES = { "": "Әдепкі", blue: "Көк", green: "Жасыл", purple: "Күлгін", pink: "Қызғылт", red: "Қызыл", teal: "Көгілдір", amber: "Сары", gray: "Сұр" };
-const habitMark = (hb) => h("span", { class: "hmark", "data-c": hb.color || "" }, ic(hb.icon || "repeat"));
+const habitMark = (hb) => (hb.icon || hb.color) && h("span", { class: "hmark", "data-c": hb.color || "" }, ic(hb.icon || "repeat"));
 // Топ атауымен бөледі; топсыздар алдымен, олардың тақырыбы жоқ
 const byGroup = (list, row) => [...new Set(list.map((x) => x.group || ""))].sort((a, b) => (a !== "") - (b !== "") || a.localeCompare(b, "kk")).flatMap((k) => [k ? h("h3", { class: "group" }, k) : null, ...list.filter((x) => (x.group || "") === k).map(row)]);
 const main = (name, sub) => h("span", { class: "main" }, h("b", {}, name), sub && h("small", { class: "muted" }, sub));
 
-const periodText = (hb, date) => { const p = JO.periodProgress(S, hb, date, preferences.weekStart); return `${hb.per === "week" ? "Осы аптада" : "Осы айда"} ${p.done}/${p.times}`; };
+const periodText = (hb, date) => { const p = JO.periodProgress(S, hb, date, preferences.weekStart); return `${hb.per === "week" ? "Осы аптада" : hb.per === "month" ? "Осы айда" : `Әр ${hb.times} күнде`} ${p.done}/${p.times}`; };
 function streakBadge(hb, big=false) {
-  if (hb.per) { const p = JO.periodProgress(S, hb, today(), preferences.weekStart); return h("span", { class: "streak-badge" + (p.done >= p.times ? " burning" : "") + (big ? " big" : ""), "aria-label": `${hb.per === "week" ? "Осы аптада" : "Осы айда"}: ${p.done} / ${p.times}` }, ic("flame"), h("b", { class: "num" }, `${p.done}/${p.times}`)); }
+  if (hb.per) { const p = JO.periodProgress(S, hb, today(), preferences.weekStart); return h("span", { class: "streak-badge" + (p.done >= p.times ? " burning" : "") + (big ? " big" : ""), "aria-label": `${periodText(hb, today())}` }, ic("flame"), h("b", { class: "num" }, `${p.done}/${p.times}`)); }
   const n=JO.runs(S,hb,today()).cur, neutral=hb.kind === "neutral";
   return h("span",{class:"streak-badge"+(n>0 ? " burning":"")+(big ? " big":""),"aria-label":neutral ? "Бақылау әдеті: қатар есептелмейді" : `${n} күн қатарынан`,title:neutral ? "Бұл әдетте тек мөлшер есептеледі" : `Қазіргі қатар: ${n} күн`},ic("flame"),h("b",{class:"num"},neutral ? "—":n));
 }
 
 function openHabit(hb) { selectedTask=""; habitOrigin = tab; selectedHabit = hb.id; habitDate = today(); render(); document.getElementById("view").scrollTop = 0; }
 function closeHabit() { selectedHabit = ""; habitDate = ""; tab = habitOrigin; render(); }
+// Тізімнен бірден орындау: белгілеу, +мөлшер немесе таймер; күрделі әдет (қадамдар, сүрінуді бақылау) — бет арқылы
+function quickAction(hb, date, l, st, mode) {
+  const done = st === "done" && hb.kind === "good", btn = (icon, label, fn, cls = "") => h("button", { class: "qa " + cls, "aria-label": label, "aria-pressed": cls === "on" ? "true" : null, onclick: fn }, ic(icon));
+  const open = () => openHabit(hb);
+  if (hb.kind === "good" && mode === "check") return btn("check", `${hb.name}: ${done ? "белгіні алу" : "орындау"}`, () => editAt(hb, date, (lg) => { lg.done = lg.done.includes(0) ? lg.done.filter((x) => x !== 0) : [...lg.done, 0]; }), done ? "on" : "");
+  if (hb.kind === "good" && ["counter", "timer"].includes(mode) && !done) {
+    if (mode === "counter") return btn("plus", `${hb.name}: +${hb.increment || 1}`, () => writeMeasure(hb, habitMeasure(hb), date, measureValue(hb, habitMeasure(hb), date) + (hb.increment || 1)));
+    const active = runningTimer?.habit === hb.id && runningTimer?.step === "$habit" && runningTimer?.date === date;
+    return btn(active ? "pause" : "play", `${hb.name}: таймер ${active ? "кідірту" : "бастау"}`, () => active ? stopTimer() : startTimer(hb, habitMeasure(hb), date), active ? "on" : "");
+  }
+  if (hb.kind === "neutral") return btn("plus", `${hb.name}: +1`, () => tally(hb, 1));
+  return h("button", { class: "qa" + (done ? " on" : st === "slip" ? " slip" : ""), "aria-label": `${hb.name}: ашу`, onclick: open }, done ? ic("check") : st === "slip" ? ic("x") : h("span", { class: "qa-n num" }, hb.kind === "good" && hb.steps?.length ? `${l?.done?.length || 0}/${hb.steps.length}` : ""));
+}
 function dayRow(hb, detail = false) {
   const t = selectedDay(), l = JO.logOf(S, hb.id, t), st = JO.dayStatus(hb, l), r = JO.runs(S, hb, t), tl = timeLabel(hb);
   if (!detail) {
     const mode=JO.trackingOf(hb);
     const sub = [mode === "steps" && hb.measures?.length ? `${hb.measures.filter(step => (l?.values?.[step.id] || 0) >= step.target).length}/${hb.measures.length} қадам` : ["timer","counter"].includes(mode) ? `${mode === "timer" ? clockText(l?.count || 0) : numberText(l?.count || 0)} / ${mode === "timer" ? clockText(hb.target || 0) : hb.target} ${mode === "timer" ? "" : hb.unit || ""}` : hb.kind === "bad" ? (l?.slip ? "Сүрінді" : "Бақылауда") : st === "done" ? "Орындалды" : "Орындау керек", tl || "", hb.per && periodText(hb, t)].filter(Boolean).join(" · ");
-    return h("div", { class: "habit habit-overview" },
-      h("button", { class: "line", onclick: () => openHabit(hb), "aria-label": `${hb.name}: ашу` }, dot(st === "done" && hb.kind === "good" ? "on" : "", st === "done" && hb.kind === "good"), habitMark(hb), main(hb.name, sub), streakBadge(hb), ic("chevron")));
+    return h("div", { class: "habit habit-overview" }, quickAction(hb, t, l, st, mode),
+      h("button", { class: "line", onclick: () => openHabit(hb), "aria-label": `${hb.name}: әдет бетін ашу` }, habitMark(hb), main(hb.name, sub), streakBadge(hb), ic("chevron")));
   }
   const mode=JO.trackingOf(hb);
   if(hb.kind === "good" && hb.tracking && ["timer","counter"].includes(mode)) return measureRow(hb,habitMeasure(hb),t);
@@ -270,8 +285,8 @@ function habitForm(hb) {
     { name:"increment",label:"Бір басқанда қосылатын мөлшер",type:"number",min:0.001,modes:["counter"],kinds:["good"],value:hb?.increment || 1 },
     { name: "pass", label: "Орындалды деп саналады", options: [["1", "Мақсатқа жетсе"], ["0.8", "80% жетсе"], ["0", "Кемі бір жазба болса"]], modes: ["timer", "counter"], kinds: ["good"], value: String(hb?.pass ?? 1), more: true },
     { name: "steps", label: "Қарапайым қадамдар: әр жолға біреу. Таймер мен санақты әдет ішіндегі «Қадам қосу» арқылы қосыңыз", type: "textarea", optional:true, modes:["steps"], kinds:["good"], value: hb?.steps?.join("\n") },
-    { name: "per", label: "Қайталану", kinds: ["good"], options: [["", "Күн сайын не таңдалған күндер"], ["week", "Аптасына бірнеше рет"], ["month", "Айына бірнеше рет"]], value: hb?.per || "" },
-    { name: "times", label: "Кезең ішінде неше рет", type: "number", min: 1, step: 1, kinds: ["good"], perOnly: true, value: hb?.times || 1 },
+    { name: "per", label: "Қайталану", kinds: ["good"], options: [["", "Күн сайын не таңдалған күндер"], ["week", "Аптасына бірнеше рет"], ["month", "Айына бірнеше рет"], ["days", "Бірнеше күн сайын"]], value: hb?.per || "" },
+    { name: "times", label: "Саны · аптасына/айына — рет, «күн сайын» — күн", type: "number", min: 1, step: 1, kinds: ["good"], perOnly: true, value: hb?.times || 1 },
     { name: "days", label: "Қай күндері қайталанады?", type: "weekdays", value: hb?.days },
     { name: "group", label: "Топ: Таңертең, Спорт…", optional: true, value: hb?.group, more: true, quick: [...new Set(S.habits.map((x) => x.group).filter(Boolean))].map((g) => [g, g]) },
     { name: "icon", label: "Белгіше", type: "icons", options: [["", "Белгісіз"], ...JO.GOAL_ICONS.map((k) => [k, GOAL_ICON_NAMES[k]])], value: hb?.icon ?? "", more: true },
@@ -282,7 +297,7 @@ function habitForm(hb) {
     { name: "w", label: "Салмағы · профильдегі ұпайға әсері", options: WEIGHTS, value: String(hb?.w ?? 1), more: true },
   ], (v) => {
     const id = hb?.id ?? crypto.randomUUID();
-    put("habits", { ...hb, id, tracking:v.tracking, pass:["0","0.8"].includes(v.pass) ? Number(v.pass) : 1, per: v.kind === "good" && v.per ? v.per : "", times: v.kind === "good" && v.per ? Math.min(v.per === "week" ? 7 : 31, Math.max(1, Math.round(Number(v.times)) || 1)) : 0, increment:Math.max(0.001,Number(v.increment) || 1), target: Math.max(0, Number(v.target) || 0), unit:v.tracking === "timer" ? "сек" : v.unit.trim(), name:v.name.trim(), kind:v.kind, steps: v.kind === "good" ? v.steps.split("\n").map((s) => s.trim()).filter(Boolean) : [],
+    put("habits", { ...hb, id, tracking:v.tracking, pass:["0","0.8"].includes(v.pass) ? Number(v.pass) : 1, per: v.kind === "good" && v.per ? v.per : "", times: v.kind === "good" && v.per ? Math.min({ week: 7, month: 31, days: 365 }[v.per], Math.max(1, Math.round(Number(v.times)) || 1)) : 0, increment:Math.max(0.001,Number(v.increment) || 1), target: Math.max(0, Number(v.target) || 0), unit:v.tracking === "timer" ? "сек" : v.unit.trim(), name:v.name.trim(), kind:v.kind, steps: v.kind === "good" ? v.steps.split("\n").map((s) => s.trim()).filter(Boolean) : [],
       days: [...new Set(v.days.split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))], goal: v.goal || "", group: v.group.trim().slice(0, 30), icon: v.icon || "", color: v.color || "", time: v.time || "", dur: Math.round(Number(v.dur)) || 0, w: Number(v.w), created: hb?.created ?? today() });
     const log = JO.logOf(S, id, today()) || { id: crypto.randomUUID(), habit: id, date: today(), done: [], slip: false, resist: 0, count: 0 };
     if (["timer","counter"].includes(v.tracking) && Number(v.current) !== log.count) { log.count = Math.max(0, Number(v.current) || 0); put("logs", log); }
@@ -411,7 +426,7 @@ function habitAnalysis(hb) {
   const t = today(), mode = JO.trackingOf(hb), seg = h("div", { class: "segmented", role: "group", "aria-label": "Кезең" }, ...[[7, "Апта"], [30, "Ай"], [90, "3 ай"], [365, "Жыл"]].map(([n, l]) => h("button", { "aria-pressed": statDays === n, onclick: () => { statDays = n; render(); } }, l)));
   const tile = ([label, value]) => h("div", {}, h("b", { class: "num" }, value), h("small", { class: "muted" }, label));
   if (hb.kind === "neutral") return sec("Талдау", seg, h("div", { class: "metric-grid" }, tile(["Кезеңдегі жиыны", numberText(S.logs.filter((l) => l.habit === hb.id && l.date > JO.addDays(t, -statDays) && l.date <= t).reduce((s, l) => s + l.count, 0))])));
-  if (hb.per) { const ph = JO.periodHits(S, hb, t, Math.ceil(statDays / (hb.per === "week" ? 7 : 30)), preferences.weekStart); return sec("Талдау", seg, h("div", { class: "metric-grid" }, ...[["Кезең орындалу", `${ph.total ? Math.round(ph.hit / ph.total * 100) : 0}%`], ["Осы кезең", periodText(hb, t).split(" ").pop()], ["Орындалған кезең", ph.hit], ["Өткізілген кезең", ph.total - ph.hit], ["Барлығы", JO.rate(S, hb, t, 36500).done]].map(tile))); }
+  if (hb.per) { const ph = JO.periodHits(S, hb, t, Math.ceil(statDays / ({ week: 7, month: 30, days: hb.times }[hb.per])), preferences.weekStart); return sec("Талдау", seg, h("div", { class: "metric-grid" }, ...[["Кезең орындалу", `${ph.total ? Math.round(ph.hit / ph.total * 100) : 0}%`], ["Осы кезең", periodText(hb, t).split(" ").pop()], ["Орындалған кезең", ph.hit], ["Өткізілген кезең", ph.total - ph.hit], ["Барлығы", JO.rate(S, hb, t, 36500).done]].map(tile))); }
   const rt = JO.rate(S, hb, t, statDays), all = JO.rate(S, hb, t, 36500), run = JO.runs(S, hb, t), st = JO.habitStats(S, hb, t, statDays);
   const num = hb.kind === "good" && ["timer", "counter"].includes(mode) && hb.target > 0, fmt = (v) => mode === "timer" ? clockText(v) : numberText(v), best = Math.max(...st.wd.map((w) => w.total ? w.done / w.total : 0));
   return sec("Талдау", seg,
@@ -425,7 +440,7 @@ function tasksPage() {
     const hb = S.habits.find(x => x.id === selectedHabit);
     if (hb) return [h("button", { class: "ghost", onclick: closeHabit }, "← Артқа"),
       h("div", { class: "page-heading" }, h("h1", {}, hb.name), streakBadge(hb,true), h("button", { onclick: () => habitForm(hb) }, ic("edit"), "Өңдеу")),
-      sec("Күндік нәтиже", h("div", { class: "date-toolbar" }, h("button", { "aria-label": "Алдыңғы күн", disabled: (habitDate || today()) <= hb.created, onclick: () => { habitDate = JO.addDays(habitDate || today(), -1); render(); } }, "←"), h("input", { type: "date", value: habitDate || today(), min: hb.created, max: today(), "aria-label": "Жазба күні", onchange: e => { if (e.target.value >= hb.created && e.target.value <= today()) { habitDate = e.target.value; render(); } } }), h("button", { "aria-label": "Келесі күн", disabled: (habitDate || today()) >= today(), onclick: () => { habitDate = JO.addDays(habitDate || today(), 1); render(); } }, "→")), hb.per && h("p", { class: "period-note" }, periodText(hb, selectedDay()), " · кезең ішінде кез келген күні орындауға болады"), dayRow(hb, true)),
+      sec("Күндік нәтиже", h("div", { class: "date-toolbar" }, h("button", { "aria-label": "Алдыңғы күн", disabled: (habitDate || today()) <= hb.created, onclick: () => { habitDate = JO.addDays(habitDate || today(), -1); render(); } }, "←"), h("input", { type: "date", value: habitDate || today(), min: hb.created, max: today(), "aria-label": "Жазба күні", onchange: e => { if (e.target.value >= hb.created && e.target.value <= today()) { habitDate = e.target.value; render(); } } }), h("button", { "aria-label": "Келесі күн", disabled: (habitDate || today()) >= today(), onclick: () => { habitDate = JO.addDays(habitDate || today(), 1); render(); } }, "→")), hb.per && h("p", { class: "period-note" }, periodText(hb, selectedDay()), hb.per === "days" ? " · мерзімі келгенде орындалады" : " · кезең ішінде кез келген күні орындауға болады"), dayRow(hb, true)),
       habitAnalysis(hb),
       hb.kind === "good" && JO.trackingOf(hb) === "steps" && sec("Қадамдар", h("p", {class:"muted"}, "Әр қадамға таймер немесе санақ таңдаңыз. Межеден артық нәтиже де сақталады."), h("button", {class:"primary",onclick:() => measureForm(hb)}, ic("plus"), "Қадам қосу")),
       sec("Күндік жазба", h("p", {class:"muted"}, JO.logOf(S,hb.id,selectedDay())?.note || "Жазба жоқ"),

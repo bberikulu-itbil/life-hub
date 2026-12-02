@@ -23,23 +23,25 @@ const logOf = (S, id, date) => S.logs.find((l) => l.habit === id && l.date === d
 
 // «Аптасына/айына N рет» әдеті (h.per, h.times): кезеңнің шекарасы және кезеңдегі орындалған күн саны
 function periodOf(h, date, weekStart = 1) {
+  if (h.per === "days") return { from: addDays(date, 1 - h.times), to: date }; // «N күн сайын»: ағымдағы күнмен аяқталатын N күндік терезе
   if (h.per === "month") return { from: date.slice(0, 8) + "01", to: new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7), 0)).toISOString().slice(0, 10) };
   const from = addDays(date, -((new Date(date + "T12:00:00Z").getUTCDay() - weekStart + 7) % 7));
   return { from, to: addDays(from, 6) };
 }
 function periodProgress(S, h, date, weekStart = 1) {
   const { from, to } = periodOf(h, date, weekStart);
-  return { from, to, times: h.times, done: S.logs.filter((l) => l.habit === h.id && l.date >= from && l.date <= date && dayStatus(h, l) === "done").length };
+  const done = S.logs.filter((l) => l.habit === h.id && l.date >= from && l.date <= date && dayStatus(h, l) === "done").length;
+  return h.per === "days" ? { from, to, times: 1, done: Math.min(done, 1) } : { from, to, times: h.times, done };
 }
 // Күні жоспарда бар ма: кезеңдік әдет мақсатқа жеткен соң, сол күні орындалмаса, тізімнен кетеді
-const dueOn = (S, h, date, weekStart = 1) => scheduled(h, date) && (!h.per || dayStatus(h, logOf(S, h.id, date)) === "done" || periodProgress(S, h, date, weekStart).done < h.times);
+const dueOn = (S, h, date, weekStart = 1) => scheduled(h, date) && (!h.per || dayStatus(h, logOf(S, h.id, date)) === "done" || (() => { const p = periodProgress(S, h, date, weekStart); return p.done < p.times; })());
 // Соңғы n кезеңнің қаншасы орындалды (аяқталған кезеңдер, ағымдағысы — мақсатқа жетсе ғана)
 function periodHits(S, h, today, n, weekStart = 1) {
   let hit = 0, total = 0, date = today;
   for (let i = 0; i < n; i++) {
     const { from, to } = periodOf(h, date, weekStart);
     if (to < h.created) break;
-    const done = S.logs.filter((l) => l.habit === h.id && l.date >= from && l.date <= to && dayStatus(h, l) === "done").length, ok = done >= h.times;
+    const done = S.logs.filter((l) => l.habit === h.id && l.date >= from && l.date <= to && dayStatus(h, l) === "done").length, ok = done >= (h.per === "days" ? 1 : h.times);
     if (ok || to < today) { total++; if (ok) hit++; }
     date = addDays(from, -1);
   }
@@ -234,7 +236,7 @@ function fromRow(r) {
       ...(d.increment !== undefined ? {increment:amount(d.increment) || 1} : {}),
       ...(Array.isArray(d.measures) ? { measures: measuresOf(d.measures) } : {}),
       ...(Array.isArray(d.breaks) ? { breaks:d.breaks.filter(b => b && DATE.test(b.start) && (!b.end || DATE.test(b.end))).map(b => ({start:b.start,end:b.end || ""})) } : {}),
-      ...(["week", "month"].includes(d.per) && Number.isInteger(d.times) && d.times >= 1 && d.times <= (d.per === "week" ? 7 : 31) ? { per: d.per, times: d.times } : {}),
+      ...(["week", "month", "days"].includes(d.per) && Number.isInteger(d.times) && d.times >= 1 && d.times <= ({ week: 7, month: 31, days: 365 })[d.per] ? { per: d.per, times: d.times } : {}),
       ...([0, 0.8].includes(d.pass) ? { pass: d.pass } : {}),
       ...(d.state === "paused" || d.state === "archived" ? {state:d.state} : {}),
       ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(HABIT_COLORS.includes(d.color) ? { color: d.color } : {}), ...(typeof d.group === "string" && d.group.trim() ? { group: d.group.trim().slice(0, 30) } : {}),

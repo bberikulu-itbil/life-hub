@@ -343,3 +343,15 @@ test("әдет: аптасына/айына N рет", () => {
   assert.equal(JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Ж", kind: "good", created: "2026-11-01", per: "week", times: 3 } }).times, 3);
   assert.ok(!("per" in JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Ж", kind: "good", created: "2026-11-01", per: "week", times: 9 } })));
 });
+
+test("әдет: N күн сайын", () => {
+  const hb = { id: "h", name: "Шаш", kind: "good", steps: [], created: "2026-11-01", days: [], per: "days", times: 5 };
+  const S = { logs: [{ id: "a", habit: "h", date: "2026-11-30", done: [0], count: 0 }] };
+  assert.ok(!JO.dueOn(S, hb, "2026-12-02")); // 2 күн бұрын орындалды — әлі ертерек
+  assert.ok(!JO.dueOn(S, hb, "2026-12-04")); // 30 қараша + 4 күн
+  assert.ok(JO.dueOn(S, hb, "2026-12-05")); // 5 күн өтті — мерзімі келді
+  assert.ok(JO.dueOn(S, hb, "2026-11-30")); // орындалған күні көрінеді
+  assert.deepEqual(JO.periodProgress(S, hb, "2026-12-02"), { from: "2026-11-28", to: "2026-12-02", times: 1, done: 1 });
+  assert.ok(JO.dueOn({ logs: [] }, hb, "2026-12-02")); // әлі орындалмаған — тізімде
+  assert.equal(JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Ш", kind: "good", created: "2026-11-01", per: "days", times: 5 } }).per, "days");
+});
