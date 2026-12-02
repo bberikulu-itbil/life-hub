@@ -17,6 +17,7 @@ const scheduled = (h, date) => date >= h.created && !(h.breaks || []).some(b => 
 const goalMetric = (g) => ({ current: Math.max(0, Number(g.current) || 0), target: Math.max(0, Number(g.target) || 0) });
 const amount = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
 const trackingOf = h => ["check","timer","counter","steps"].includes(h.tracking) ? h.tracking : h.steps?.length || h.measures?.length ? "steps" : h.target > 0 ? "counter" : "check";
+const need = (h) => h.pass === 0 ? 1e-9 : h.target * (h.pass || 1); // «Орындалды» шарты: 1 — мақсатқа жетсе, 0,8 — 80%, 0 — кемі бір жазба
 const stepCount = (h) => Math.max(1, h.steps.length); // пунктсіз жақсы әдет — бір «пункт»
 const logOf = (S, id, date) => S.logs.find((l) => l.habit === id && l.date === date);
 
@@ -24,12 +25,12 @@ const logOf = (S, id, date) => S.logs.find((l) => l.habit === id && l.date === d
 function dayStatus(h, log) {
   if(h.kind === "good" && h.tracking) {
     const mode=trackingOf(h);
-    if(mode === "timer" || mode === "counter") return h.target > 0 && amount(log?.count) >= h.target ? "done" : "todo";
+    if(mode === "timer" || mode === "counter") return h.target > 0 && amount(log?.count) >= need(h) ? "done" : "todo";
     if(mode === "check") return log?.done?.includes(0) ? "done" : "todo";
     const hasSteps=h.steps.length || h.measures?.length;
     return hasSteps && h.steps.every((_,i)=>log?.done?.includes(i)) && (h.measures || []).every(step=>amount(log?.values?.[step.id])>=step.target) ? "done" : "todo";
   }
-  if (h.kind === "good") { const d = new Set(log?.done); const stepsDone = (!h.steps.length || h.steps.every((_, i) => d.has(i))) && (h.measures || []).every(step => amount(log?.values?.[step.id]) >= step.target); return (h.target > 0 ? amount(log?.count) >= h.target && stepsDone : (h.steps.length || h.measures?.length ? stepsDone : d.has(0))) ? "done" : "todo"; }
+  if (h.kind === "good") { const d = new Set(log?.done); const stepsDone = (!h.steps.length || h.steps.every((_, i) => d.has(i))) && (h.measures || []).every(step => amount(log?.values?.[step.id]) >= step.target); return (h.target > 0 ? amount(log?.count) >= need(h) && stepsDone : (h.steps.length || h.measures?.length ? stepsDone : d.has(0))) ? "done" : "todo"; }
   if (h.kind === "bad") return log?.slip ? "slip" : "done";
   return "tally";
 }
@@ -63,6 +64,20 @@ function rate(S, h, today, days = 30) {
     total++; if (ok) done++;
   }
   return { done, total };
+}
+
+// Талдау: кезеңдегі апта күндері бойынша орындалу және күн сайынғы мән (жоспарлы күндер; rate-пен бірдей ереже)
+function habitStats(S, h, today, days) {
+  const m = new Map(S.logs.filter((l) => l.habit === h.id).map((l) => [l.date, l]));
+  const wd = Array.from({ length: 7 }, () => ({ done: 0, total: 0 })), series = []; let sum = 0;
+  for (let d = dnum(h.created) > dnum(today) - days + 1 ? h.created : addDays(today, 1 - days); dnum(d) <= dnum(today); d = addDays(d, 1)) {
+    if (!scheduled(h, d)) continue;
+    const l = m.get(d), ok = dayStatus(h, l) === "done";
+    if (d === today && (h.kind === "bad" || !ok)) continue;
+    const w = wd[new Date(d + "T12:00:00Z").getUTCDay()]; w.total++; if (ok) w.done++;
+    const value = amount(l?.count); sum += value; series.push({ date: d, value });
+  }
+  return { wd, series, avg: series.length ? sum / series.length : 0 };
 }
 
 // Қосалқы тапсырмалар негізгі тапсырмамен бірге сақталады.
@@ -191,6 +206,7 @@ function fromRow(r) {
       ...(d.increment !== undefined ? {increment:amount(d.increment) || 1} : {}),
       ...(Array.isArray(d.measures) ? { measures: measuresOf(d.measures) } : {}),
       ...(Array.isArray(d.breaks) ? { breaks:d.breaks.filter(b => b && DATE.test(b.start) && (!b.end || DATE.test(b.end))).map(b => ({start:b.start,end:b.end || ""})) } : {}),
+      ...([0, 0.8].includes(d.pass) ? { pass: d.pass } : {}),
       ...(d.state === "paused" || d.state === "archived" ? {state:d.state} : {}),
       ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(HABIT_COLORS.includes(d.color) ? { color: d.color } : {}), ...(typeof d.group === "string" && d.group.trim() ? { group: d.group.trim().slice(0, 30) } : {}),
       ...(Array.isArray(d.days) ? { days: [...new Set(d.days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))] } : {}), ...(typeof d.goal === "string" ? { goal: d.goal } : {}), ...(d.target !== undefined ? { target: amount(d.target), unit: typeof d.unit === "string" ? d.unit : "" } : {}) } : null;
@@ -229,5 +245,5 @@ function mergePull(S, rows) {
   return next;
 }
 
-const JO = { GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
+const JO = { habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = JO;

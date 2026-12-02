@@ -309,3 +309,19 @@ test("әдет: белгіше, түс, топ — тек жарамды мән 
   assert.ok(!("icon" in bad) && !("color" in bad) && !("group" in bad));
   assert.equal(JO.fromRow(JO.toRow("habits", ok)).color, "blue");
 });
+
+test("әдет: «орындалды» шарты және талдау", () => {
+  const hb = { id: "h", name: "Су", kind: "good", tracking: "counter", target: 10, steps: [], created: "2026-11-30", days: [], pass: 0.8 };
+  const log = (date, count) => ({ id: date, habit: "h", date, done: [], count });
+  assert.equal(JO.dayStatus(hb, log("x", 8)), "done");
+  assert.equal(JO.dayStatus(hb, log("x", 7.9)), "todo");
+  assert.equal(JO.dayStatus({ ...hb, pass: 0 }, log("x", 0.1)), "done");
+  assert.equal(JO.dayStatus({ ...hb, pass: 0 }, log("x", 0)), "todo");
+  assert.equal(JO.dayStatus({ ...hb, pass: undefined }, log("x", 9)), "todo"); // ескі әдет: тек мақсатқа жетсе
+  const S = { logs: [log("2026-11-30", 10), log("2026-12-01", 4)] }, st = JO.habitStats(S, hb, "2026-12-02", 30);
+  assert.deepEqual(st.series.map((p) => p.value), [10, 4]); // бүгін (орындалмаған) есептелмейді
+  assert.equal(st.avg, 7);
+  assert.deepEqual([st.wd[1], st.wd[2]], [{ done: 1, total: 1 }, { done: 0, total: 1 }]); // 30 қараша — дүйсенбі, 1 желтоқсан — сейсенбі
+  assert.equal(JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Су", kind: "good", created: "2026-12-01", pass: 0.8 } }).pass, 0.8);
+  assert.ok(!("pass" in JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Су", kind: "good", created: "2026-12-01", pass: 5 } })));
+});

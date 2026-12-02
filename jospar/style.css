@@ -68,3 +68,8 @@ details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}de
 h3.group{margin:14px 0 2px;font-size:.8rem;font-weight:650;color:var(--mute);text-transform:none}
 .color-grid{grid-template-columns:repeat(9,1fr)}.color-grid label{min-height:40px;padding:0}.color-grid .swatch{width:20px;height:20px;border-radius:50%;background:var(--hc,var(--acc))}
 .color-grid label:has(input:checked){background:transparent;border-color:var(--hc,var(--acc));box-shadow:0 0 0 2px var(--hc,var(--acc))}
+
+/* Әдет талдауы */
+.calendar-day.partial{background:color-mix(in srgb,var(--acc) 30%,transparent)}
+.vchart svg{width:100%;height:auto;display:block}.vchart polyline{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.vchart circle{fill:var(--paper);stroke:var(--acc);stroke-width:2}.vchart .tg{stroke:var(--acc);stroke-dasharray:4 4;opacity:.7;stroke-width:1.5}
+.wd{display:flex;align-items:flex-end;gap:8px;height:96px}.wd div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;height:100%;font-size:11px;color:var(--mute)}.wd u{display:block;width:100%;border-radius:8px 8px 4px 4px;background:color-mix(in srgb,var(--acc) 35%,transparent);text-decoration:none}.wd .m u{background:var(--acc)}
