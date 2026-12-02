@@ -9,6 +9,7 @@ const dnum = (s) => { const [y, m, d] = s.split("-").map(Number); return Date.UT
 const dstr = (n) => new Date(n * MS).toISOString().slice(0, 10);
 const addDays = (s, n) => dstr(dnum(s) + n);
 const daysBetween = (a, b) => dnum(b) - dnum(a);
+const HABIT_COLORS = ["blue", "green", "purple", "pink", "red", "teal", "amber", "gray"];
 const GOAL_ICONS = ["target", "book", "briefcase", "activity", "star", "globe", "award", "heart", "home", "flame", "code", "sun"];
 const KINDS = ["good", "bad", "neutral"];
 
@@ -191,6 +192,7 @@ function fromRow(r) {
       ...(Array.isArray(d.measures) ? { measures: measuresOf(d.measures) } : {}),
       ...(Array.isArray(d.breaks) ? { breaks:d.breaks.filter(b => b && DATE.test(b.start) && (!b.end || DATE.test(b.end))).map(b => ({start:b.start,end:b.end || ""})) } : {}),
       ...(d.state === "paused" || d.state === "archived" ? {state:d.state} : {}),
+      ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(HABIT_COLORS.includes(d.color) ? { color: d.color } : {}), ...(typeof d.group === "string" && d.group.trim() ? { group: d.group.trim().slice(0, 30) } : {}),
       ...(Array.isArray(d.days) ? { days: [...new Set(d.days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))] } : {}), ...(typeof d.goal === "string" ? { goal: d.goal } : {}), ...(d.target !== undefined ? { target: amount(d.target), unit: typeof d.unit === "string" ? d.unit : "" } : {}) } : null;
   if (k === "tasks") return text(d.title)
     ? { id: r.id, title: d.title, goal: typeof d.goal === "string" ? d.goal : "", due: DATE.test(d.due) ? d.due : "", time: TIME.test(d.time) ? d.time : "", dur: nn(d.dur) ? d.dur : 0, w: wt(d.w), ...(Array.isArray(d.subtasks) ? {subtasks:d.subtasks.filter(s=>s && typeof s.id === "string" && s.id && text(s.title)).filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i).map(s=>({id:s.id,title:s.title.trim(),done:s.done === true}))} : {}),
@@ -227,5 +229,5 @@ function mergePull(S, rows) {
   return next;
 }
 
-const JO = { GOAL_ICONS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
+const JO = { GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = JO;

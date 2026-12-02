@@ -300,3 +300,12 @@ test("Hub не ассистент тапсырманы жапса, қосалқ�
   assert.deepEqual(JO.taskStepProgress({ ...t, done: true }), { done: 2, total: 2 });
   assert.deepEqual(JO.taskStepProgress({ done: true }), { done: 0, total: 0 });
 });
+
+test("әдет: белгіше, түс, топ — тек жарамды мән өтеді", () => {
+  const row = (extra) => ({ id: "h", app: "jo_habit", data: { name: "Су", kind: "good", created: "2026-12-01", ...extra } });
+  const ok = JO.fromRow(row({ icon: "book", color: "blue", group: "  Таңертең " }));
+  assert.deepEqual([ok.icon, ok.color, ok.group], ["book", "blue", "Таңертең"]);
+  const bad = JO.fromRow(row({ icon: "<x>", color: "#fff", group: "  " }));
+  assert.ok(!("icon" in bad) && !("color" in bad) && !("group" in bad));
+  assert.equal(JO.fromRow(JO.toRow("habits", ok)).color, "blue");
+});

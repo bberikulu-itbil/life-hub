@@ -61,3 +61,10 @@ dialog select{text-overflow:ellipsis}
 dialog .quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}dialog .quick button{min-height:40px;padding:.3rem .9rem}
 details.more{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}details.more>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute);font-weight:600}
 .add-plan{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin:0 0 14px;border-style:dashed;color:var(--acc);font-weight:600}
+
+/* Әдет түсі, белгішесі, тобы */
+.hmark{--hc:var(--acc);flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--hc) 16%,transparent);color:var(--hc)}.hmark .ic svg{width:18px;height:18px}
+[data-c=blue]{--hc:#3b6ef5}[data-c=green]{--hc:#0d7a52}[data-c=purple]{--hc:#6646d6}[data-c=pink]{--hc:#be2f63}[data-c=red]{--hc:#e5484d}[data-c=teal]{--hc:#0a7586}[data-c=amber]{--hc:#b7791f}[data-c=gray]{--hc:#6b7487}
+h3.group{margin:14px 0 2px;font-size:.8rem;font-weight:650;color:var(--mute);text-transform:none}
+.color-grid{grid-template-columns:repeat(9,1fr)}.color-grid label{min-height:40px;padding:0}.color-grid .swatch{width:20px;height:20px;border-radius:50%;background:var(--hc,var(--acc))}
+.color-grid label:has(input:checked){background:transparent;border-color:var(--hc,var(--acc));box-shadow:0 0 0 2px var(--hc,var(--acc))}

@@ -95,8 +95,8 @@ function ask(title, fields, ok, onDel) {
       form.append(h("fieldset", { class: "weekdays" }, h("legend", {}, f.label), hidden, h("div", {}, buttons)));
       continue;
     }
-    if (f.type === "icons") { // белгіше торы: радио-батырмалар
-      form.append(h("fieldset", { class: "icon-grid" }, h("legend", {}, f.label), ...f.options.map(([k, t]) => h("label", { "aria-label": t, title: t }, h("input", { type: "radio", name: f.name, value: k, checked: k === f.value }), ic(k)))));
+    if (f.type === "icons" || f.type === "colors") { // белгіше/түс торы: радио-батырмалар (бос мән — «таңдалмаған»)
+      (f.more ? (more ??= h("details", { class: "more" }, h("summary", {}, "Қосымша"))) : form).append(h("fieldset", { class: f.type === "colors" ? "icon-grid color-grid" : "icon-grid" }, h("legend", {}, f.label), ...f.options.map(([k, t]) => h("label", { "aria-label": t, title: t, ...(f.type === "colors" ? { "data-c": k } : {}) }, h("input", { type: "radio", name: f.name, value: k, checked: k === (f.value ?? "") }), f.type === "colors" ? h("span", { class: "swatch" }) : ic(k || "minus")))));
       continue;
     }
     const input = f.options ? h("select", { name: f.name }, f.options.map(([v, t]) => h("option", { value: v }, t)))
@@ -159,6 +159,10 @@ const timeLabel = (hb) => {
   return `${hb.time}–${String(Math.floor(e / 60)).padStart(2, "0")}:${String(e % 60).padStart(2, "0")}`;
 };
 const dot = (cls, on) => h("span", { class: "dot " + (cls || "") }, on && ic(cls === "slip" ? "x" : "check"));
+const HABIT_COLOR_NAMES = { "": "Әдепкі", blue: "Көк", green: "Жасыл", purple: "Күлгін", pink: "Қызғылт", red: "Қызыл", teal: "Көгілдір", amber: "Сары", gray: "Сұр" };
+const habitMark = (hb) => h("span", { class: "hmark", "data-c": hb.color || "" }, ic(hb.icon || "repeat"));
+// Топ атауымен бөледі; топсыздар алдымен, олардың тақырыбы жоқ
+const byGroup = (list, row) => [...new Set(list.map((x) => x.group || ""))].sort((a, b) => (a !== "") - (b !== "") || a.localeCompare(b, "kk")).flatMap((k) => [k ? h("h3", { class: "group" }, k) : null, ...list.filter((x) => (x.group || "") === k).map(row)]);
 const main = (name, sub) => h("span", { class: "main" }, h("b", {}, name), sub && h("small", { class: "muted" }, sub));
 
 function streakBadge(hb, big=false) {
@@ -174,7 +178,7 @@ function dayRow(hb, detail = false) {
     const mode=JO.trackingOf(hb);
     const sub = [mode === "steps" && hb.measures?.length ? `${hb.measures.filter(step => (l?.values?.[step.id] || 0) >= step.target).length}/${hb.measures.length} қадам` : ["timer","counter"].includes(mode) ? `${mode === "timer" ? clockText(l?.count || 0) : numberText(l?.count || 0)} / ${mode === "timer" ? clockText(hb.target || 0) : hb.target} ${mode === "timer" ? "" : hb.unit || ""}` : hb.kind === "bad" ? (l?.slip ? "Сүрінді" : "Бақылауда") : st === "done" ? "Орындалды" : "Орындау керек", tl || ""].filter(Boolean).join(" · ");
     return h("div", { class: "habit habit-overview" },
-      h("button", { class: "line", onclick: () => openHabit(hb), "aria-label": `${hb.name}: ашу` }, dot(st === "done" && hb.kind === "good" ? "on" : "", st === "done" && hb.kind === "good"), main(hb.name, sub), streakBadge(hb), ic("chevron")));
+      h("button", { class: "line", onclick: () => openHabit(hb), "aria-label": `${hb.name}: ашу` }, dot(st === "done" && hb.kind === "good" ? "on" : "", st === "done" && hb.kind === "good"), habitMark(hb), main(hb.name, sub), streakBadge(hb), ic("chevron")));
   }
   const mode=JO.trackingOf(hb);
   if(hb.kind === "good" && hb.tracking && ["timer","counter"].includes(mode)) return measureRow(hb,habitMeasure(hb),t);
@@ -242,7 +246,7 @@ function home() {
   return [h("h1",{},"Жоспаргер"),h("p",{class:"muted sub"},`${d.getDate()} ${MO[d.getMonth()]}, ${WD[d.getDay()]}`),
     total>0 && h("section",{class:"sec today-summary"},h("div",{class:"summary-heading"},h("span",{class:"eyebrow"},"Бүгін орындалды"),h("strong",{class:"summary-number num"},`${done}`,h("span",{class:"muted"},` / ${total}`))),bar(Math.round(done/total*100)),h("p",{class:"muted"},done === total ? "Бүгінгі жоспар орындалды ✓" : `${total-done} іс қалды. Бір қадамнан бастаңыз.`)),
     h("button",{class:"add-plan",onclick:planPicker},ic("plus"),"Жоспарға қосу"),
-    habits.length>0 && sec(`Әдеттер · ${habits.length}`,...habits.map(hb=>dayRow(hb))),
+    habits.length>0 && sec(`Әдеттер · ${habits.length}`,...byGroup(habits,hb=>dayRow(hb))),
     tasks.length>0 && sec(`Тапсырмалар · ${tasks.length}`,...tasks.map(taskLine)),
     loose.length>0 && sec(`Күні жоқ істер · ${loose.length}`,...loose.map(taskLine)),
     !habits.length && !tasks.length && !loose.length && empty("Бүгінгі жоспарыңыз бос. Төмендегі «+» арқылы алғашқы ісіңізді қосыңыз.")];
@@ -263,6 +267,9 @@ function habitForm(hb) {
     { name:"increment",label:"Бір басқанда қосылатын мөлшер",type:"number",min:0.001,modes:["counter"],kinds:["good"],value:hb?.increment || 1 },
     { name: "steps", label: "Қарапайым қадамдар: әр жолға біреу. Таймер мен санақты әдет ішіндегі «Қадам қосу» арқылы қосыңыз", type: "textarea", optional:true, modes:["steps"], kinds:["good"], value: hb?.steps?.join("\n") },
     { name: "days", label: "Қай күндері қайталанады?", type: "weekdays", value: hb?.days },
+    { name: "group", label: "Топ: Таңертең, Спорт…", optional: true, value: hb?.group, more: true, quick: [...new Set(S.habits.map((x) => x.group).filter(Boolean))].map((g) => [g, g]) },
+    { name: "icon", label: "Белгіше", type: "icons", options: [["", "Белгісіз"], ...JO.GOAL_ICONS.map((k) => [k, GOAL_ICON_NAMES[k]])], value: hb?.icon ?? "", more: true },
+    { name: "color", label: "Түс", type: "colors", options: Object.entries(HABIT_COLOR_NAMES), value: hb?.color ?? "", more: true },
     { name: "goal", label: "Қай мақсатқа көмектеседі?", options: [["", "Мақсатсыз"], ...S.goals.map((g) => [g.id, g.title])], value: hb?.goal || "", more: true },
     { name: "time", label: "Басталу уақыты", type: "time", optional: true, value: hb?.time, more: true },
     { name: "dur", label: "Ұзақтығы, минут", type: "number", optional: true, min: 0, step: 1, value: hb?.dur || "", more: true },
@@ -270,7 +277,7 @@ function habitForm(hb) {
   ], (v) => {
     const id = hb?.id ?? crypto.randomUUID();
     put("habits", { ...hb, id, tracking:v.tracking, increment:Math.max(0.001,Number(v.increment) || 1), target: Math.max(0, Number(v.target) || 0), unit:v.tracking === "timer" ? "сек" : v.unit.trim(), name:v.name.trim(), kind:v.kind, steps: v.kind === "good" ? v.steps.split("\n").map((s) => s.trim()).filter(Boolean) : [],
-      days: [...new Set(v.days.split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))], goal: v.goal || "", time: v.time || "", dur: Math.round(Number(v.dur)) || 0, w: Number(v.w), created: hb?.created ?? today() });
+      days: [...new Set(v.days.split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))], goal: v.goal || "", group: v.group.trim().slice(0, 30), icon: v.icon || "", color: v.color || "", time: v.time || "", dur: Math.round(Number(v.dur)) || 0, w: Number(v.w), created: hb?.created ?? today() });
     const log = JO.logOf(S, id, today()) || { id: crypto.randomUUID(), habit: id, date: today(), done: [], slip: false, resist: 0, count: 0 };
     if (["timer","counter"].includes(v.tracking) && Number(v.current) !== log.count) { log.count = Math.max(0, Number(v.current) || 0); put("logs", log); }
     save();
@@ -284,7 +291,7 @@ function habitForm(hb) {
 
 function habitRow(hb) {
   const mode=JO.trackingOf(hb), label=hb.state === "archived" ? "Архивте" : hb.state === "paused" ? "Кідіртілген" : hb.days?.length && hb.days.length<7 ? hb.days.map(d=>WD[d].slice(0,2)).join(", ") : "Күн сайын";
-  return h("div",{class:"row habit-overview"},h("button",{class:"line",onclick:()=>openHabit(hb)},main(hb.name,[label,["timer","counter"].includes(mode) && `${hb.target} ${hb.unit || "рет"}`].filter(Boolean).join(" · ")),streakBadge(hb),ic("chevron")));
+  return h("div",{class:"row habit-overview"},h("button",{class:"line",onclick:()=>openHabit(hb)},habitMark(hb),main(hb.name,[label,["timer","counter"].includes(mode) && `${hb.target} ${hb.unit || "рет"}`].filter(Boolean).join(" · ")),streakBadge(hb),ic("chevron")));
 }
 
 /* Әдет күнтізбесі: өткен күнді түзетуге болады, келешек белгіленбейді. */
@@ -296,9 +303,9 @@ function habitsPage() {
   return [h("div", { class: "page-heading" }, h("div", {}, h("h1", {}, "Әдеттер"), h("p", { class: "muted sub" }, "Кішкентай әрекет. Күн сайынғы ілгерілеу.")), h("button", { class: "primary", onclick: () => habitForm() }, ic("plus"), "Әдет қосу")),
     sec("Күнделік", h("div", { class: "date-toolbar" }, h("button", { "aria-label": "Алдыңғы күн", onclick: () => { habitDate = JO.addDays(date, -1); render(); } }, "←"), h("input", { type: "date", value: date, max: t, "aria-label": "Әдеттер күні", onchange: (e) => { if (e.target.value && e.target.value <= t) { habitDate = e.target.value; render(); } } }), h("button", { disabled: date >= t, "aria-label": "Келесі күн", onclick: () => { habitDate = JO.addDays(date, 1); render(); } }, "→"), h("button", { class: "ghost", onclick: () => { habitDate = t; render(); } }, "Бүгін")),
       h("p", { class: "num" }, `${done}/${good.length} жақсы әдет орындалды`), good.length > 0 && bar(Math.round(done / good.length * 100)),
-      ...active.map(hb => dayRow(hb)), !active.length && empty("Бұл күнге жоспарланған әдет жоқ.")),
+      ...byGroup(active, hb => dayRow(hb)), !active.length && empty("Бұл күнге жоспарланған әдет жоқ.")),
     sec("Менің әдеттерім", h("p", { class: "muted calendar-hint" }, "Соңғы 28 күн · күнді басып, жазбаны өзгертіңіз"),
-      ...S.habits.filter(hb => !selectedHabit || hb.id === selectedHabit).map((hb) => {
+      ...byGroup(S.habits.filter(hb => !selectedHabit || hb.id === selectedHabit), (hb) => {
         const rate = JO.rate(S, hb, t), run = JO.runs(S, hb, t);
         return h("div", { class: "habit-card" }, habitRow(hb),
           h("small", { class: "muted" }, `${hb.days?.length ? hb.days.map((d) => WD[d]).join(", ") : "Күн сайын"} · Ең ұзақ қатар: ${run.best} күн`),
@@ -411,7 +418,7 @@ function tasksPage() {
     ...(basketTab === "tasks" ? [loose.length>0 && sec(`Күні жоқ · ${loose.length}`,...loose.map(taskLine)),overdue.length>0 && sec(`Мерзімі өткен · ${overdue.length}`,...overdue.map(taskLine)),upcoming.length>0 && sec(`Алдағы істер · ${upcoming.length}`,...upcoming.map(taskLine)),
       done.length>0 && h("details",{class:"sec completed-tasks"},h("summary",{},`Орындалғандар · ${done.length}`),...done.map(taskLine)),
       !open.length && !done.length && empty("Тапсырма табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")]
-      : [habits.length>0 ? sec(`Әдеттер · ${habits.length}`,...habits.map(habitRow)) : empty("Әдет табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")])];
+      : [habits.length>0 ? sec(`Әдеттер · ${habits.length}`,...byGroup(habits,habitRow)) : empty("Әдет табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")])];
 }
 
 /* ---------- Мақсат (SMART) және аналитика ---------- */
