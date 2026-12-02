@@ -253,7 +253,13 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); out
   </section>
   <section class="sec glass">
     <h2>Дауыс</h2>
-    <label class="check"><input id="speak" type="checkbox"> Жауаптарды дауыстап оқу</label>
+    <label class="check"><input id="speak" type="checkbox"> Жазған хабарға да жауапты дауыстап оқу</label>
+    <label for="tts-voice">Қазақша дауыс</label>
+    <select id="tts-voice" class="input">
+      <option value="raya">Рая · ISSAI, құрылғыда, тегін (бір рет 21 МБ)</option>
+      <option value="iseke">Исеке · ISSAI, құрылғыда, тегін (бір рет 28 МБ)</option>
+      <option value="browser">Браузер дауысы</option>
+    </select>
     <p id="voice-info" class="hint"></p>
   </section>
   <section class="sec glass">
@@ -345,6 +351,7 @@ sb.auth.onAuthStateChange((_event, session) => {
   const email = session?.user?.email ?? "";
   $("acct").textContent = email ? `Кірген: ${email}` : "";
   show(session ? (view === "login" ? "chat" : view) : "login");
+  if (session && !serverStt) setTimeout(checkVoice, 0); // outside the auth callback: supabase-js may wait on itself
 });
 $("logout").onclick = async () => {
   chat = [];
@@ -387,7 +394,7 @@ function localNow() {
 async function errorText(error) {
   try { return (await error.context.json()).error || error.message; } catch { return "Байланыс қатесі: " + error.message; }
 }
-async function send(text) {
+async function send(text, byVoice = false) {
   text = text.trim();
   if (!text || busy) return;
   chat.push({ role: "user", content: text });
@@ -398,7 +405,8 @@ async function send(text) {
   busy = false;
   if (error) chat.push({ role: "assistant", error: true, content: await errorText(error) });
   else chat.push({ role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model });
-  if (!error) speak(chat.at(-1).content);
+  // A spoken question gets a spoken answer, then the mic listens again: a conversation without taps.
+  if (!error && (speakOn || byVoice)) speak(chat.at(-1).content).then((done) => { if (done && byVoice) listen(true); });
   chat = chat.slice(-40);
   store.set("hub.chat", chat);
   renderChat();
@@ -422,10 +430,69 @@ const showLang = () => { $("lang").textContent = LANGS[voiceLang]; $("input").la
 $("lang").onclick = () => { voiceLang = voiceLang === "kk-KZ" ? "en-US" : "kk-KZ"; store.set("hub.lang", voiceLang); showLang(); };
 showLang();
 
-$("mic").hidden = !Rec;
+let serverStt = false; // Whisper on the server (GROQ_API_KEY set); otherwise the browser's own recognition
+let recorder = null, actx = null;
+const audioCtx = () => (actx ??= new (window.AudioContext || window.webkitAudioContext)());
+$("mic").hidden = !Rec && !window.MediaRecorder;
 $("mic").onclick = () => {
   unlockSpeech();
+  if (recorder) return recorder.stop();
   if (rec) return rec.stop();
+  listen();
+};
+async function checkVoice() {
+  const { data } = await sb.functions.invoke("assistant", { body: { action: "caps" } }).catch(() => ({}));
+  serverStt = !!data?.stt && !!window.MediaRecorder;
+  $("mic").hidden = !serverStt && !Rec;
+  voiceInfo();
+}
+// auto: started by itself after a spoken answer; then silence ends the conversation quietly
+function listen(auto = false) {
+  stopSpeaking();
+  return serverStt ? record(auto) : browserListen(auto);
+}
+async function record(auto) {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { return say("Микрофонға рұқсат берілмеді. Браузер баптауынан рұқсат бер."); }
+  const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
+  mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  // Stops by itself: 1.4 s of quiet after speech, 7 s without speech, or 30 s in all.
+  const c = audioCtx(), src = c.createMediaStreamSource(stream), an = c.createAnalyser();
+  an.fftSize = 1024; src.connect(an);
+  const buf = new Float32Array(an.fftSize), t0 = performance.now();
+  let spoke = false, quietSince = t0, floor = 0.01;
+  const tick = () => {
+    if (mr.state !== "recording") return;
+    an.getFloatTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += v * v;
+    const rms = Math.sqrt(sum / buf.length), now = performance.now();
+    if (now - t0 < 300) floor = Math.max(floor, rms * 1.5); // the room's own noise, measured first
+    else if (rms > floor * 2.5) { spoke = true; quietSince = now; }
+    if ((spoke && now - quietSince > 1400) || (!spoke && now - t0 > 7000) || now - t0 > 30000) return mr.stop();
+    requestAnimationFrame(tick);
+  };
+  mr.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop()); src.disconnect();
+    recorder = null; $("mic").classList.remove("on");
+    if (!spoke || !chunks.length) return say(auto ? "" : "Дауыс естілмеді, қайта көр.");
+    say("Танып жатырмын…");
+    const f = new FormData();
+    f.append("file", new Blob(chunks, { type: mr.mimeType || type || "audio/webm" }), "voice");
+    f.append("lang", voiceLang.slice(0, 2));
+    const { data, error } = await sb.functions.invoke("assistant", { body: f });
+    if (error) return say(await errorText(error));
+    say("");
+    if (data.text) send(data.text, true); else say("Дауыс естілмеді, қайта көр.");
+  };
+  recorder = mr; mr.start();
+  $("mic").classList.add("on");
+  say("Тыңдап тұрмын… Айтып болғанда өзі тоқтайды.");
+  requestAnimationFrame(tick);
+}
+function browserListen(auto) {
+  if (!Rec) return say("Бұл браузер дауысты тани алмайды. Телефон пернетақтасындағы микрофонды қолдан.");
   rec = new Rec();
   rec.lang = voiceLang;
   rec.interimResults = true;
@@ -436,7 +503,7 @@ $("mic").onclick = () => {
     heard = e.results[e.results.length - 1].isFinal;
     grow();
   };
-  rec.onerror = (e) => say({
+  rec.onerror = (e) => say(auto && e.error === "no-speech" ? "" : {
     "not-allowed": "Микрофонға рұқсат берілмеді. Браузер баптауынан рұқсат бер.",
     "language-not-supported": "Бұл браузер бұл тілді танымайды. Chrome-да көр немесе тілді ауыстыр.",
     "no-speech": "Дауыс естілмеді, қайта көр.",
@@ -444,39 +511,98 @@ $("mic").onclick = () => {
   rec.onend = () => {
     rec = null;
     $("mic").classList.remove("on");
-    if (heard) $("composer").requestSubmit();
+    if (heard) { const t = $("input").value; $("input").value = ""; grow(); send(t, true); }
   };
   say("");
   rec.start();
   $("mic").classList.add("on");
-};
+}
 
-const voiceFor = (lang) => speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
-function speak(text) {
-  if (!speakOn || !text || !("speechSynthesis" in window)) return;
-  const kk = /[а-яәғқңөұүһі]/i.test(text); // Cyrillic reply: read with a Kazakh voice, or Russian if the device has none
+/* Kazakh voice on the device: ISSAI KazakhTTS (Piper) through Kitapp's worker, so a model downloaded there is shared. */
+const PIPER = { raya: "kk_KZ-raya-x_low", iseke: "kk_KZ-iseke-x_low" };
+const ttsVoice = () => store.get("hub.tts", "raya");
+let ttsW = null, ttsSeq = 0, speechGen = 0, playing = null;
+const ttsWait = new Map();
+function ttsCall(msg) {
+  if (!ttsW) {
+    ttsW = new Worker("kitapp/tts-worker.js", { type: "module" });
+    ttsW.onmessage = ({ data: m }) => {
+      if (m.t === "dl") return m.total && say(`Қазақ дауысы жүктелуде (бір рет): ${Math.round((100 * m.loaded) / m.total)}%`);
+      const w = ttsWait.get(m.id); if (!w) return;
+      ttsWait.delete(m.id); m.t === "err" ? w.rej(new Error(m.error)) : w.res(m);
+    };
+    ttsW.onerror = (e) => { for (const w of ttsWait.values()) w.rej(new Error(e.message || "дауыс модулі іске қосылмады")); ttsWait.clear(); ttsW = null; };
+  }
+  return new Promise((res, rej) => { const id = ++ttsSeq; ttsWait.set(id, { res, rej }); ttsW.postMessage({ ...msg, id }); });
+}
+function playPcm(pcm, rate) {
+  return new Promise((res) => {
+    const c = audioCtx();
+    let pk = 0; for (const v of pcm) pk = Math.max(pk, Math.abs(v));
+    const g = pk > 1e-4 ? Math.min(10, 0.9 / pk) : 1; // Piper speaks very quietly
+    const b = c.createBuffer(1, pcm.length, rate), d = b.getChannelData(0);
+    for (let i = 0; i < pcm.length; i++) d[i] = pcm[i] * g;
+    const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination);
+    s.onended = res; playing = s; s.start();
+  });
+}
+// Sentences joined into pieces of about 200 characters: the first one is ready quickly, the next is made while one plays.
+const pieces = (t) => (t.match(/[^.!?…\n]+[.!?…]*/g) || [t]).reduce((a, x) => ((a.length && (a.at(-1) + x).length < 200) ? (a[a.length - 1] += x) : a.push(x.trim()), a), []).filter(Boolean);
+function stopSpeaking() { speechGen++; try { playing?.stop(); } catch { /* already over */ } playing = null; window.speechSynthesis?.cancel(); }
+// Resolves true when it was read to the end, false when stopped.
+async function speak(text) {
+  stopSpeaking();
+  const gen = speechGen;
+  const clean = String(text).replace(/[*_#`>|]/g, "").replace(/\n+/g, ". ").trim();
+  if (!clean) return false;
+  const kk = /[а-яәғқңөұүһі]/i.test(clean);
+  if (kk && ttsVoice() !== "browser" && window.Worker) {
+    try {
+      const parts = pieces(clean), synth = (p) => ttsCall({ t: "speak", voice: PIPER[ttsVoice()], text: p, speaker: 0, pri: true });
+      let next = synth(parts[0]);
+      for (let i = 0; i < parts.length; i++) {
+        const r = await next;
+        if (gen !== speechGen) return false;
+        next = parts[i + 1] ? synth(parts[i + 1]) : null;
+        say("");
+        await playPcm(r.pcm, r.sampleRate);
+        if (gen !== speechGen) return false;
+      }
+      return true;
+    } catch (e) { say("Қазақ дауысы іске қосылмады, браузер дауысымен оқимын: " + e.message); }
+  }
+  return browserSpeak(clean, kk, gen);
+}
+function browserSpeak(text, kk, gen) {
+  if (!("speechSynthesis" in window)) return Promise.resolve(false);
   const v = kk ? voiceFor("kk") || voiceFor("ru") : voiceFor("en");
-  const u = new SpeechSynthesisUtterance(text.replace(/\*\*/g, ""));
+  const u = new SpeechSynthesisUtterance(text);
   u.lang = v?.lang || (kk ? "kk-KZ" : "en-US");
   if (v) u.voice = v;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  return new Promise((res) => { u.onend = () => res(gen === speechGen); u.onerror = () => res(false); speechSynthesis.speak(u); });
 }
-// iPhone Safari only speaks after speech was started inside a tap, so start a silent one on each tap.
-function unlockSpeech() { if (speakOn && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance("")); }
+
+const voiceFor = (lang) => speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+// iPhone Safari plays sound only after a tap: wake the audio on each tap.
+function unlockSpeech() {
+  try { audioCtx().resume(); } catch { /* no Web Audio */ }
+  if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+}
 
 function voiceInfo() {
   if (!("speechSynthesis" in window)) return ($("voice-info").textContent = "Бұл браузер дауыстап оқи алмайды.");
   const kk = voiceFor("kk"), ru = voiceFor("ru"), en = voiceFor("en");
   $("voice-info").textContent = [
-    Rec ? "Микрофон: бар (ҚАЗ/ENG батырмасымен тілді таңда)." : "Микрофон: бұл браузерде жоқ. Телефон пернетақтасындағы микрофонды қолдан.",
-    "Қазақша дауыс: " + (kk ? kk.name : ru ? `табылмады, орысша дауыспен оқиды (${ru.name})` : "табылмады"),
+    serverStt ? "Тану: Whisper large-v3 (Groq, тегін). Тілді ҚАЗ/ENG батырмасымен таңда." : Rec ? "Тану: браузердің өзі (ҚАЗ/ENG батырмасымен тілді таңда). Сапалырақ тану үшін Supabase-ке GROQ_API_KEY қос." : "Микрофон: бұл браузерде жоқ. Телефон пернетақтасындағы микрофонды қолдан.",
+    "Қазақша оқу: " + (ttsVoice() !== "browser" ? "ISSAI, құрылғыда, тегін" : kk ? kk.name : ru ? `браузерде қазақ дауысы жоқ, орысша дауыспен оқиды (${ru.name})` : "браузерде қазақ дауысы жоқ"),
     "Ағылшынша дауыс: " + (en ? en.name : "табылмады"),
   ].join("\n");
 }
 $("voice-info").style.whiteSpace = "pre-line";
 $("speak").checked = speakOn;
-$("speak").onchange = () => { speakOn = $("speak").checked; store.set("hub.speak", speakOn); if (!speakOn) window.speechSynthesis?.cancel(); };
+$("tts-voice").value = ttsVoice();
+$("tts-voice").onchange = () => { store.set("hub.tts", $("tts-voice").value); voiceInfo(); unlockSpeech(); speak("Сәлем! Мен Life Hub ассистентімін."); };
+$("speak").onchange = () => { speakOn = $("speak").checked; store.set("hub.speak", speakOn); if (!speakOn) stopSpeaking(); };
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();
 

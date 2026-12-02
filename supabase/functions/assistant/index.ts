@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
-import { buildChain, callOpenRouter, cleanHistory, freeToolModels, parseTranslation, runLoop, runTool, systemPrompt, templateMessages, translateMessages } from "./core.ts";
+import { GROQ_CHAT, buildChain, callGroq, callOpenRouter, transcribe, cleanHistory, freeToolModels, parseTranslation, runLoop, runTool, systemPrompt, templateMessages, translateMessages } from "./core.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +23,18 @@ Deno.serve(async (req) => {
   const { data: owner } = await db.rpc("is_hub_owner");
   if (owner !== true) return json({ error: "Бұл Hub-қа тек оның иесі кіре алады." }, 403);
 
+  const groq = Deno.env.get("GROQ_API_KEY");
+  // Voice: audio comes as form data (file + lang), only the transcript goes back.
+  if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
+    if (!groq) return json({ error: "Дауысты тану қосылмаған: Supabase Secrets-ке GROQ_API_KEY қос." }, 501);
+    const form = await req.formData().catch(() => null);
+    const file = form?.get("file");
+    if (!(file instanceof Blob) || file.size < 1000) return json({ error: "Дауыс жазылмады, қайта көр." }, 400);
+    if (file.size > 24_000_000) return json({ error: "Жазба тым ұзын." }, 400);
+    try { return json({ text: await transcribe(groq, file, String(form!.get("lang") ?? "kk")) }); }
+    catch (e) { return json({ error: `Дауыс танылмады: ${(e as Error).message}` }, 502); }
+  }
+
   const key = Deno.env.get("OPENROUTER_API_KEY");
   if (!key) return json({ error: "OpenRouter кілті әлі қосылмаған: Supabase → Edge Functions → Secrets бөліміне OPENROUTER_API_KEY қос." }, 500);
 
@@ -34,6 +46,7 @@ Deno.serve(async (req) => {
     return json({ ok: res.ok, free: d.free_model_daily_requests ?? null, usage_daily: d.usage_daily ?? null, limit_remaining: d.limit_remaining ?? null });
   }
   if (body.action === "models") return json({ models: await freeToolModels() });
+  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq });
 
   if (body.action === "template") {
     const info = String(body.info ?? "").trim();
@@ -73,7 +86,8 @@ Deno.serve(async (req) => {
   try {
     const out = await runLoop(
       [{ role: "system", content: systemPrompt(String(body.now ?? "").slice(0, 80)) }, ...history],
-      (messages) => callOpenRouter(key, chain, messages),
+      // Groq's free models first (stronger, faster); OpenRouter's chain when Groq is missing or refuses (rate limit).
+      (messages) => groq && !body.models?.length ? callGroq(groq, GROQ_CHAT, messages).catch(() => callOpenRouter(key, chain, messages)) : callOpenRouter(key, chain, messages),
       (name, args) => runTool(db, name, args, String(body.now ?? "").slice(0, 10)),
     );
     return json(out);

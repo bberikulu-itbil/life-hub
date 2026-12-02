@@ -1,7 +1,7 @@
 // Run: node --test test/core.test.ts   (Node 22.18+ strips the TypeScript types itself)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages } from "../supabase/functions/assistant/core.ts";
+import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe } from "../supabase/functions/assistant/core.ts";
 
 test("cleanRecord coerces numbers, checks enums and required fields", () => {
   assert.deepEqual(cleanRecord(APPS.money, { amount: "1 500,5", kind: "expense", category: "тамақ", junk: 1 }),
@@ -129,4 +129,21 @@ test("translations: only real Kazakh JSON is accepted, a known word is not saved
   assert.equal((await runTool(db, "add_word", { word: "Confuse", translation: "шатастыру" })).exists, true);
   assert.equal(inserted, false);
   assert.equal((await runTool(db, "add_word", { word: "abandon", translation: "тастап кету" })).saved, true);
+});
+
+test("voice and models: strong free models first, Groq falls through missing models, Whisper gets Kazakh", async () => {
+  assert.deepEqual(rankFree(["x/tiny:free", "meta-llama/llama-3.3-70b-instruct:free", "deepseek/deepseek-chat:free"]),
+    ["deepseek/deepseek-chat:free", "meta-llama/llama-3.3-70b-instruct:free", "x/tiny:free"]);
+  const asked: string[] = [];
+  const fake = (async (_u: string, init: any) => {
+    const { model } = JSON.parse(init.body); asked.push(model);
+    return model === "b" ? new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] })) : new Response(JSON.stringify({ error: { message: "model not found" } }), { status: 404 });
+  }) as typeof fetch;
+  assert.deepEqual(await callGroq("k", ["a", "b"], [], fake), { message: { content: "ok" }, model: "groq/b" });
+  await assert.rejects(callGroq("k", ["a"], [], fake), /model not found/);
+  let form: any = null;
+  const stt = (async (_u: string, init: any) => { form = init.body; return new Response(JSON.stringify({ text: " Сәлем " })); }) as typeof fetch;
+  assert.equal(await transcribe("k", new Blob([new Uint8Array(2000)], { type: "audio/mp4" }), "kk", stt), "Сәлем");
+  assert.equal(form.get("language"), "kk");
+  assert.equal((form.get("file") as File).name, "voice.m4a");
 });

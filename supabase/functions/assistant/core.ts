@@ -107,7 +107,10 @@ export function systemPrompt(now: string): string {
     `Apps you control: ${Object.values(APPS).map((a) => `${a.name} (${a.tool})`).join(", ")}.`,
     `User's local time: ${now || "unknown"}.`,
     "Rules:",
-    "- Reply in the user's language (Kazakh by default), briefly and warmly.",
+    "- Reply in the user's language (Kazakh by default), briefly and warmly. Kazakh replies are correct literary Kazakh: no Russian words when a Kazakh one exists, no word-for-word calques, Kazakh letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і) always.",
+    "- Answer the actual question in the first sentence, then add only the details that help. Use a short list only for several items. No headings, no filler, no repeating the question.",
+    "- General questions (facts, advice, explanations) are answered from your own knowledge without tools. If you are not sure, say so plainly instead of guessing; never invent facts, numbers, records or links.",
+    "- The reply may be read aloud: avoid tables, code and markdown symbols unless the user asks for them.",
     "- When the user asks to save, add, remember, plan or log something, call the matching tool right away without asking permission. Fill obvious fields yourself: Kazakh translation and an example sentence for an English word, a category for money, real dates for words like 'ертең'.",
     "- One message may need several tools (for example an expense and a task): call all of them.",
     "- To answer questions about saved data, call list_items first and never invent records. For money questions use the totals it returns.",
@@ -235,7 +238,7 @@ export async function callOpenRouter(key: string, chain: string[], messages: any
     const res = await fetcher(`${OPENROUTER}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Life Hub" },
-      body: JSON.stringify({ models: chain.slice(i, i + 3), messages, ...(tools.length ? { tools, provider: { require_parameters: true } } : {}) }),
+      body: JSON.stringify({ models: chain.slice(i, i + 3), messages, temperature: 0.4, ...(tools.length ? { tools, provider: { require_parameters: true } } : {}) }),
     });
     const body: any = await res.json().catch(() => ({}));
     const message = body.choices?.[0]?.message;
@@ -245,6 +248,45 @@ export async function callOpenRouter(key: string, chain: string[], messages: any
   throw new Error(last);
 }
 
+// Stronger free models first: the list order of OpenRouter says nothing about quality.
+const PREFER = [/deepseek/, /qwen3-(235|coder)/, /gpt-oss-120b/, /kimi|glm-4/, /llama-3\.3-70b|llama-4-maverick/, /gemini|gemma-3-27b/, /mistral-(small|medium)/];
+export const rankFree = (ids: string[]) =>
+  [...ids].sort((a, b) => (PREFER.findIndex((r) => r.test(a)) + 1 || 99) - (PREFER.findIndex((r) => r.test(b)) + 1 || 99));
+
+// Groq's free plan (no card): strong open models, fast. Tried before OpenRouter when GROQ_API_KEY is set.
+// A model Groq does not have answers 404 and the next one is tried.
+const GROQ = "https://api.groq.com/openai/v1";
+export const GROQ_CHAT = ["openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct", "llama-3.3-70b-versatile"];
+export async function callGroq(key: string, models: string[], messages: any[], fetcher: typeof fetch = fetch, tools: unknown[] = TOOLS) {
+  let last = "no models";
+  for (const model of models) {
+    const res = await fetcher(`${GROQ}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages, temperature: 0.4, ...(tools.length ? { tools } : {}) }),
+    });
+    const body: any = await res.json().catch(() => ({}));
+    const message = body.choices?.[0]?.message;
+    if (res.ok && message) return { message, model: `groq/${model}` };
+    last = body.error?.message ?? `HTTP ${res.status}`;
+  }
+  throw new Error(last);
+}
+// Speech to text with Whisper on Groq. lang: "kk" or "en"; the prompt nudges spelling toward Kazakh letters.
+export async function transcribe(key: string, audio: Blob, lang: string, fetcher: typeof fetch = fetch): Promise<string> {
+  const f = new FormData();
+  const ext = /mp4|m4a|aac/.test(audio.type) ? "m4a" : /ogg/.test(audio.type) ? "ogg" : /wav/.test(audio.type) ? "wav" : "webm";
+  f.append("file", audio, `voice.${ext}`);
+  f.append("model", "whisper-large-v3");
+  f.append("language", lang === "en" ? "en" : "kk");
+  if (lang !== "en") f.append("prompt", "Сәлем! Ертеңге жоспар қос: сағат тоғызда жиналыс. Қазақ тілінде, ә, ғ, қ, ң, ө, ұ, ү, і әріптерімен.");
+  f.append("response_format", "json");
+  const res = await fetcher(`${GROQ}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: f });
+  const body: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+  return String(body.text ?? "").trim();
+}
+
 let freeCache = { at: 0, ids: [] as string[] };
 
 // Free OpenRouter models that support tool calling, cached for an hour.
@@ -252,7 +294,7 @@ export async function freeToolModels(fetcher: typeof fetch = fetch): Promise<str
   if (freeCache.ids.length && Date.now() - freeCache.at < 3_600_000) return freeCache.ids;
   const res = await fetcher(`${OPENROUTER}/models`);
   const { data = [] } = await res.json().catch(() => ({}));
-  const ids = data.filter((m: any) => String(m.id).endsWith(":free") && m.supported_parameters?.includes("tools")).map((m: any) => String(m.id));
+  const ids = rankFree(data.filter((m: any) => String(m.id).endsWith(":free") && m.supported_parameters?.includes("tools")).map((m: any) => String(m.id)));
   freeCache = { at: Date.now(), ids };
   return ids;
 }
