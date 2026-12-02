@@ -325,3 +325,21 @@ test("әдет: «орындалды» шарты және талдау", () => 
   assert.equal(JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Су", kind: "good", created: "2026-12-01", pass: 0.8 } }).pass, 0.8);
   assert.ok(!("pass" in JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Су", kind: "good", created: "2026-12-01", pass: 5 } })));
 });
+
+test("әдет: аптасына/айына N рет", () => {
+  const hb = { id: "h", name: "Жүгіру", kind: "good", steps: [], created: "2026-11-01", days: [], per: "week", times: 2 };
+  const log = (date) => ({ id: date, habit: "h", date, done: [0], count: 0 });
+  const S = { logs: [log("2026-11-30")] }; // дүйсенбі
+  assert.deepEqual(JO.periodOf(hb, "2026-12-02"), { from: "2026-11-30", to: "2026-12-06" });
+  assert.deepEqual(JO.periodOf({ per: "month" }, "2026-02-10"), { from: "2026-02-01", to: "2026-02-28" });
+  assert.equal(JO.periodProgress(S, hb, "2026-12-02").done, 1);
+  assert.ok(JO.dueOn(S, hb, "2026-12-02")); // 1/2 — әлі тізімде
+  S.logs.push(log("2026-12-01"));
+  assert.ok(!JO.dueOn(S, hb, "2026-12-02")); // 2/2 — мақсатқа жетті, бүгін тізімнен кетті
+  assert.ok(JO.dueOn(S, hb, "2026-12-01")); // орындалған күні көрінеді
+  assert.deepEqual(JO.runs(S, hb, "2026-12-02"), { cur: 0, best: 0 });
+  assert.deepEqual(JO.rate(S, hb, "2026-12-02", 30), { done: 2, total: 2 }); // өткізілген күн сәтсіздік емес
+  assert.deepEqual(JO.periodHits(S, hb, "2026-12-02", 3), { hit: 1, total: 3 }); // өткен екі апта 0 рет — өткізілген кезең
+  assert.equal(JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Ж", kind: "good", created: "2026-11-01", per: "week", times: 3 } }).times, 3);
+  assert.ok(!("per" in JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Ж", kind: "good", created: "2026-11-01", per: "week", times: 9 } })));
+});

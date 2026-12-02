@@ -21,6 +21,31 @@ const need = (h) => h.pass === 0 ? 1e-9 : h.target * (h.pass || 1); // «Оры�
 const stepCount = (h) => Math.max(1, h.steps.length); // пунктсіз жақсы әдет — бір «пункт»
 const logOf = (S, id, date) => S.logs.find((l) => l.habit === id && l.date === date);
 
+// «Аптасына/айына N рет» әдеті (h.per, h.times): кезеңнің шекарасы және кезеңдегі орындалған күн саны
+function periodOf(h, date, weekStart = 1) {
+  if (h.per === "month") return { from: date.slice(0, 8) + "01", to: new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7), 0)).toISOString().slice(0, 10) };
+  const from = addDays(date, -((new Date(date + "T12:00:00Z").getUTCDay() - weekStart + 7) % 7));
+  return { from, to: addDays(from, 6) };
+}
+function periodProgress(S, h, date, weekStart = 1) {
+  const { from, to } = periodOf(h, date, weekStart);
+  return { from, to, times: h.times, done: S.logs.filter((l) => l.habit === h.id && l.date >= from && l.date <= date && dayStatus(h, l) === "done").length };
+}
+// Күні жоспарда бар ма: кезеңдік әдет мақсатқа жеткен соң, сол күні орындалмаса, тізімнен кетеді
+const dueOn = (S, h, date, weekStart = 1) => scheduled(h, date) && (!h.per || dayStatus(h, logOf(S, h.id, date)) === "done" || periodProgress(S, h, date, weekStart).done < h.times);
+// Соңғы n кезеңнің қаншасы орындалды (аяқталған кезеңдер, ағымдағысы — мақсатқа жетсе ғана)
+function periodHits(S, h, today, n, weekStart = 1) {
+  let hit = 0, total = 0, date = today;
+  for (let i = 0; i < n; i++) {
+    const { from, to } = periodOf(h, date, weekStart);
+    if (to < h.created) break;
+    const done = S.logs.filter((l) => l.habit === h.id && l.date >= from && l.date <= to && dayStatus(h, l) === "done").length, ok = done >= h.times;
+    if (ok || to < today) { total++; if (ok) hit++; }
+    date = addDays(from, -1);
+  }
+  return { hit, total };
+}
+
 // Жақсы: барлық пункт белгіленсе орындалды. Жаман: сүрінбесе — автоматты орындалды. Бейтарап: бақылау ғана.
 function dayStatus(h, log) {
   if(h.kind === "good" && h.tracking) {
@@ -37,6 +62,7 @@ function dayStatus(h, log) {
 
 // Серия/ең ұзақ серия. Жақсы әдетте бүгін де есептеледі; жаманда бүгін күн жабылғанша есептелмейді (ертең расталады)
 function runs(S, h, today) {
+  if (h.per) return { cur: 0, best: 0 }; // кезеңдік әдетте күн сайынғы қатар мағынасыз
   const m = new Map(S.logs.filter((l) => l.habit === h.id).map((l) => [l.date, l]));
   const ok = (d) => dayStatus(h, m.get(d)) === "done";
   const bad = h.kind === "bad", last = bad ? addDays(today, -1) : today;
@@ -60,6 +86,7 @@ function rate(S, h, today, days = 30) {
   for (let d = dnum(h.created) > dnum(today) - days + 1 ? h.created : addDays(today, 1 - days); dnum(d) <= dnum(today); d = addDays(d, 1)) {
     if (!scheduled(h, d)) continue;
     const ok = dayStatus(h, m.get(d)) === "done";
+    if (h.per && !ok) continue; // кезеңдік әдетте өткізілген күн — сәтсіздік емес
     if (d === today && (h.kind === "bad" || !ok)) continue;
     total++; if (ok) done++;
   }
@@ -73,6 +100,7 @@ function habitStats(S, h, today, days) {
   for (let d = dnum(h.created) > dnum(today) - days + 1 ? h.created : addDays(today, 1 - days); dnum(d) <= dnum(today); d = addDays(d, 1)) {
     if (!scheduled(h, d)) continue;
     const l = m.get(d), ok = dayStatus(h, l) === "done";
+    if (h.per && !ok) continue;
     if (d === today && (h.kind === "bad" || !ok)) continue;
     const w = wd[new Date(d + "T12:00:00Z").getUTCDay()]; w.total++; if (ok) w.done++;
     const value = amount(l?.count); sum += value; series.push({ date: d, value });
@@ -206,6 +234,7 @@ function fromRow(r) {
       ...(d.increment !== undefined ? {increment:amount(d.increment) || 1} : {}),
       ...(Array.isArray(d.measures) ? { measures: measuresOf(d.measures) } : {}),
       ...(Array.isArray(d.breaks) ? { breaks:d.breaks.filter(b => b && DATE.test(b.start) && (!b.end || DATE.test(b.end))).map(b => ({start:b.start,end:b.end || ""})) } : {}),
+      ...(["week", "month"].includes(d.per) && Number.isInteger(d.times) && d.times >= 1 && d.times <= (d.per === "week" ? 7 : 31) ? { per: d.per, times: d.times } : {}),
       ...([0, 0.8].includes(d.pass) ? { pass: d.pass } : {}),
       ...(d.state === "paused" || d.state === "archived" ? {state:d.state} : {}),
       ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(HABIT_COLORS.includes(d.color) ? { color: d.color } : {}), ...(typeof d.group === "string" && d.group.trim() ? { group: d.group.trim().slice(0, 30) } : {}),
@@ -245,5 +274,5 @@ function mergePull(S, rows) {
   return next;
 }
 
-const JO = { habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
+const JO = { periodOf, periodProgress, periodHits, dueOn, habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = JO;

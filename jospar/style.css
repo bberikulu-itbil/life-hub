@@ -73,3 +73,13 @@ h3.group{margin:14px 0 2px;font-size:.8rem;font-weight:650;color:var(--mute);tex
 .calendar-day.partial{background:color-mix(in srgb,var(--acc) 30%,transparent)}
 .vchart svg{width:100%;height:auto;display:block}.vchart polyline{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.vchart circle{fill:var(--paper);stroke:var(--acc);stroke-width:2}.vchart .tg{stroke:var(--acc);stroke-dasharray:4 4;opacity:.7;stroke-width:1.5}
 .wd{display:flex;align-items:flex-end;gap:8px;height:96px}.wd div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;justify-content:flex-end;height:100%;font-size:11px;color:var(--mute)}.wd u{display:block;width:100%;border-radius:8px 8px 4px 4px;background:color-mix(in srgb,var(--acc) 35%,transparent);text-decoration:none}.wd .m u{background:var(--acc)}
+
+/* Күндік нәтиже: жинақы санақ карточкасы; күн өрісі карточкадан шықпайды */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
+.date-toolbar{flex-wrap:nowrap}.date-toolbar input{text-align:center;min-width:0}.date-toolbar>button{min-width:48px}
+.measure-card .row .pct{font-size:14px;color:var(--mute)}.measure-card.full .pct{color:var(--good-ink)}.measure-card .bar{margin-top:10px}
+.stepper{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;margin-top:12px}.stepper.timer{grid-template-columns:minmax(0,1fr) auto}
+.stepper .round{min-width:56px;min-height:56px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:16px}.stepper .round.primary{min-width:76px}
+.stepper .val{min-height:56px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:0;border-radius:16px;background:var(--line);min-width:0}.stepper .val b{font-size:18px;white-space:nowrap}.stepper .val small{font-size:11px;color:var(--mute)}
+.stepper .go{min-height:56px;padding:0 20px;border-radius:16px}
+.period-note{margin:8px 0 0;font-size:14px;color:var(--mute)}
