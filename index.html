@@ -293,7 +293,7 @@ const APPS = {
   money:  { brand: "finsaulyq", name: "FinSaulyq", sub: "Қаржы", tool: "add_transaction", url: "finsaulyq/", hint: "Түскі асқа 2500 теңге жұмсадым", title: (d) => `${d.kind === "income" ? "+" : "−"}${money(d.amount)} ${cur(d.currency)}`, detail: (d) => join(d.category, d.note) },
   jo_task: { brand: "jospar", name: "Jospar", sub: "Тапсырмалар", tool: "add_task", url: "jospar/", hint: "Жұмада 18:00-де 7B сыныбымен сынып сағаты", title: (d) => d.title, detail: (d) => join(d.due, d.time), check: true },
   health: { brand: "densaulyq", name: "Densaulyq", sub: "Денсаулық", tool: "add_health_log", hint: "Бүгін 30 минут жүгірдім", title: (d) => join(HEALTH[d.type] || d.type, d.value), detail: (d) => d.note },
-  ideas:  { brand: "mindmap", name: "MindMap", sub: "Ойлар мен зерттеулер", tool: "add_note", hint: "Идея: олимпиада есептерінің банкі", title: (d) => d.text, detail: (d) => (d.tags || []).map((t) => "#" + t).join(" ") },
+  ideas:  { brand: "mindspace", name: "MindSpace", sub: "Ойлар мен зерттеулер", tool: "add_note", url: "mindspace/", hint: "Идея: олимпиада есептерінің банкі", title: (d) => d.text, detail: (d) => (d.tags || []).map((t) => "#" + t).join(" ") },
 };
 const TOOL_APP = Object.fromEntries(Object.entries(APPS).map(([id, a]) => [a.tool, id]));
 const SUGGEST = ["serendipity сөзін сөздікке қос", "Кофеге 1500 теңге жұмсадым", "Ертең 18:00-де ата-аналар жиналысы", "Бұл айда қанша жұмсадым?"];

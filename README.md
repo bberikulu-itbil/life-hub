@@ -44,7 +44,7 @@ Supabase → Authentication → URL Configuration → Site URL өрісіне о
 
 Барлық қосымша бір стильде (Liquid Glass) — «Life Hub» дизайн жүйесі. Кодтағы ортақ бөлігі `brand/` ішінде:
 - `brand/tokens.css` — түстер, бұрыштар, кеңістік және жеті қосымшаның түсі. Қосымша өз түсін `<html data-app="kitapp">` арқылы алады.
-- `brand/logos/` — жеті логотип (`lifehub`, `sozdik`, `kitapp`, `finsaulyq`, `jospar`, `mindmap`, `densaulyq`) және iPhone басты экранына арналған `lifehub-180.png`.
+- `brand/logos/` — жеті логотип (`lifehub`, `sozdik`, `kitapp`, `finsaulyq`, `jospar`, `mindspace`, `densaulyq`) және iPhone басты экранына арналған `lifehub-180.png`.
 - `brand/addword.js` — сөзді белгілеп «Сөздікке қосу» (Тіл сөздігі, `items`, app=`lang`). Қосу: `<script src="../brand/addword.js">` + `AddWord.init({ sb: () => sb, toast, source: "kitapp" })`. Kitapp-та PDF (мәтін қабаты) және EPUB жұмыс істейді. ЖИ аудармасы тек ұсыныс.
 
 ## Broadcast
@@ -76,6 +76,14 @@ https://bberikulu-itbil.github.io/life-hub/finsaulyq/ — қаржы мен ци
 - **Санаттар** регистрге қарамай біріктіріледі («тамақ» = «Тамақ»).
 - **Бұлт.** Hub-қа кірген болсаң (сессия ортақ), деректер Supabase `items` кестесіне синхрондалады: транзакциялар `app = 'money'` (ассистенттің «түскі асқа 2500» жазбаларымен бір кесте), қалғаны `fs_cycle`, `fs_goal`, `fs_stock`, `fs_match`, `fs_contrib`, `fs_settings`. Кірмесең не желі жоқ болса, қосымша құрылғыда жұмыс істей береді, өзгерістер кезекке түсіп, кейін жіберіледі. Алғашқы синхронда жергілікті деректер серверге қосылады (бар жазбалар өшпейді).
 - Код: `finsaulyq/core.js` — есептеу және жол түрлендіру (`test/finsaulyq.test.mjs`), `sync.js` — бұлт, `app.js` — интерфейс.
+
+## MindSpace
+
+https://bberikulu-itbil.github.io/life-hub/mindspace/ — ойлар мен зерттеулер (бұрынғы MindMap). 1-кезең:
+- **Қойма:** ойды бірден жазу, `#тег`, іздеу және тег бойынша сүзу.
+- **Блоктар:** сатылы құрылым (атау және түсті сатылар). Жазбаны «Блокқа айналдыру»: бірінші жол — атау, қалғандары — сатылар.
+- Деректер `items`, `app = 'ideas'` (`data`: `text`, `tags`, `steps: [{t, c}]`), Hub ассистентінің жазбаларымен ортақ. Офлайн істейді, Hub-қа кірсең бұлтпен синхрондалады.
+- Тексеру: `node --test test/mindspace.test.mjs`.
 
 ## Жаңа қосымша қосу
 

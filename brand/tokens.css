@@ -48,12 +48,12 @@
   --jospar-blob1:#ffd2b3;
   --jospar-blob2:#ffe7a8;
   --jospar-blob3:#f6c9dc;
-  --mindmap-acc:#6646d6;
-  --mindmap-acc-2:#8f74ef;
-  --mindmap-acc-ink:#ffffff;
-  --mindmap-blob1:#d9ccfd;
-  --mindmap-blob2:#c5e3fb;
-  --mindmap-blob3:#f8cde6;
+  --mindspace-acc:#6646d6;
+  --mindspace-acc-2:#8f74ef;
+  --mindspace-acc-ink:#ffffff;
+  --mindspace-blob1:#d9ccfd;
+  --mindspace-blob2:#c5e3fb;
+  --mindspace-blob3:#f8cde6;
   --densaulyq-acc:#be2f63;
   --densaulyq-acc-2:#e2628e;
   --densaulyq-acc-ink:#ffffff;
@@ -107,12 +107,12 @@
   --jospar-blob1:#5a2a10;
   --jospar-blob2:#4d3c0d;
   --jospar-blob3:#4d1a33;
-  --mindmap-acc:#a58cff;
-  --mindmap-acc-2:#c0afff;
-  --mindmap-acc-ink:#1c0f45;
-  --mindmap-blob1:#3a2a7a;
-  --mindmap-blob2:#163f63;
-  --mindmap-blob3:#4d1a44;
+  --mindspace-acc:#a58cff;
+  --mindspace-acc-2:#c0afff;
+  --mindspace-acc-ink:#1c0f45;
+  --mindspace-blob1:#3a2a7a;
+  --mindspace-blob2:#163f63;
+  --mindspace-blob3:#4d1a44;
   --densaulyq-acc:#ff7aa6;
   --densaulyq-acc-2:#ff9fbf;
   --densaulyq-acc-ink:#3a0a1d;
@@ -166,12 +166,12 @@
   --jospar-blob1:#5a2a10;
   --jospar-blob2:#4d3c0d;
   --jospar-blob3:#4d1a33;
-  --mindmap-acc:#a58cff;
-  --mindmap-acc-2:#c0afff;
-  --mindmap-acc-ink:#1c0f45;
-  --mindmap-blob1:#3a2a7a;
-  --mindmap-blob2:#163f63;
-  --mindmap-blob3:#4d1a44;
+  --mindspace-acc:#a58cff;
+  --mindspace-acc-2:#c0afff;
+  --mindspace-acc-ink:#1c0f45;
+  --mindspace-blob1:#3a2a7a;
+  --mindspace-blob2:#163f63;
+  --mindspace-blob3:#4d1a44;
   --densaulyq-acc:#ff7aa6;
   --densaulyq-acc-2:#ff9fbf;
   --densaulyq-acc-ink:#3a0a1d;
@@ -218,5 +218,5 @@
 [data-app="kitapp"]{--acc:var(--kitapp-acc);--acc-2:var(--kitapp-acc-2);--acc-ink:var(--kitapp-acc-ink);--blob1:var(--kitapp-blob1);--blob2:var(--kitapp-blob2);--blob3:var(--kitapp-blob3)}
 [data-app="finsaulyq"]{--acc:var(--finsaulyq-acc);--acc-2:var(--finsaulyq-acc-2);--acc-ink:var(--finsaulyq-acc-ink);--blob1:var(--finsaulyq-blob1);--blob2:var(--finsaulyq-blob2);--blob3:var(--finsaulyq-blob3)}
 [data-app="jospar"]{--acc:var(--jospar-acc);--acc-2:var(--jospar-acc-2);--acc-ink:var(--jospar-acc-ink);--blob1:var(--jospar-blob1);--blob2:var(--jospar-blob2);--blob3:var(--jospar-blob3)}
-[data-app="mindmap"]{--acc:var(--mindmap-acc);--acc-2:var(--mindmap-acc-2);--acc-ink:var(--mindmap-acc-ink);--blob1:var(--mindmap-blob1);--blob2:var(--mindmap-blob2);--blob3:var(--mindmap-blob3)}
+[data-app="mindspace"]{--acc:var(--mindspace-acc);--acc-2:var(--mindspace-acc-2);--acc-ink:var(--mindspace-acc-ink);--blob1:var(--mindspace-blob1);--blob2:var(--mindspace-blob2);--blob3:var(--mindspace-blob3)}
 [data-app="densaulyq"]{--acc:var(--densaulyq-acc);--acc-2:var(--densaulyq-acc-2);--acc-ink:var(--densaulyq-acc-ink);--blob1:var(--densaulyq-blob1);--blob2:var(--densaulyq-blob2);--blob3:var(--densaulyq-blob3)}

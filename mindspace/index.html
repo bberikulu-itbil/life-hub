@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="kk" data-app="mindspace">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>MindSpace</title>
+<script>document.addEventListener('gesturestart', e => e.preventDefault(), {passive:false});</script>
+<meta name="theme-color" content="#6646d6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="../brand/logos/mindspace.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../brand/tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a href="../"><img src="../brand/logos/mindspace.svg" alt="" width="28" height="28">MindSpace</a><button type="button" id="cloud"></button></header>
+<main id="view">
+  <h1 id="heading"></h1>
+  <form id="dump">
+    <textarea id="dump-text" rows="4" aria-label="Жаңа ой" placeholder="Ойыңды жаз. #тег қоссаң, кейін сүзесің."></textarea>
+    <button class="primary">Сақтау</button>
+  </form>
+  <button type="button" id="new-block" class="primary" hidden>Жаңа блок</button>
+  <input id="search" type="search" aria-label="Іздеу" placeholder="Іздеу">
+  <div id="tags"></div>
+  <div id="list"></div>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<nav id="nav" aria-label="Негізгі мәзір">
+  <button type="button" data-tab="dump">Қойма</button>
+  <button type="button" data-tab="blocks">Блоктар</button>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="core.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
