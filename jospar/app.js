@@ -265,7 +265,7 @@ function home() {
     total>0 && h("section",{class:"sec today-summary"},h("div",{class:"summary-heading"},h("span",{class:"eyebrow"},"Бүгін орындалды"),h("strong",{class:"summary-number num"},`${done}`,h("span",{class:"muted"},` / ${total}`))),bar(Math.round(done/total*100)),h("p",{class:"muted"},done === total ? "Бүгінгі жоспар орындалды ✓" : `${total-done} іс қалды. Бір қадамнан бастаңыз.`)),
     h("button",{class:"add-plan",onclick:planPicker},ic("plus"),"Жоспарға қосу"),
     habits.length>0 && sec(`Әдеттер · ${habits.length}`,...byGroup(habits,hb=>dayRow(hb))),
-    tasks.length>0 && sec(`Тапсырмалар · ${tasks.length}`,...tasks.map(taskLine)),
+    sec(tasks.length ? `Тапсырмалар · ${tasks.length}` : "Тапсырмалар",...tasks.map(taskLine),quickTask(t)),
     loose.length>0 && sec(`Күні жоқ істер · ${loose.length}`,...loose.map(taskLine)),
     !habits.length && !tasks.length && !loose.length && empty("Бүгінгі жоспарыңыз бос. Төмендегі «+» арқылы алғашқы ісіңізді қосыңыз.")];
 }
@@ -355,6 +355,20 @@ function taskForm(t) {
   }, t?.id && (() => { if (!confirm(`«${t.title}» өшіру ме?`)) return; rm("tasks", t.id); save(); }));
 }
 
+// Тізім соңындағы жолға жазып Enter басса — тапсырма бірден қосылады (форма ашылмайды), келесісін жазуға болады
+let quickFocus = null;
+function quickTask(due) {
+  const input = h("input", { class: "quick-input", type: "text", maxlength: 200, placeholder: "Жаңа тапсырма", enterkeyhint: "done", autocomplete: "off", "aria-label": due ? "Жаңа тапсырма · бүгінге" : "Жаңа тапсырма · күнсіз", "data-due": due });
+  input.addEventListener("keydown", (e) => {
+    const title = input.value.trim();
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    if (!title) return;
+    put("tasks", { id: crypto.randomUUID(), title, goal: "", due, time: "", dur: 0, w: 1, done: false, doneAt: "" });
+    quickFocus = due; save();
+  });
+  return h("div", { class: "row quick-task" }, h("span", { class: "qt-dot", "aria-hidden": "true" }), input);
+}
 function taskLine(t) {
   const p=JO.taskStepProgress(t);
   const sub=[t.due && (late(t) ? `Мерзімі өтті: ${dshort(t.due)}` : dshort(t.due)),timeLabel(t),goalName(t),p.total && `${p.done}/${p.total} қадам`].filter(Boolean).join(" · ");
@@ -457,7 +471,7 @@ function tasksPage() {
   const loose=open.filter(t=>!t.due), overdue=open.filter(late), upcoming=open.filter(t=>t.due && !late(t)), habits=S.habits.filter(basketMatches);
   return [h("h1",{},"Қоржын"),h("p",{class:"muted sub"},"Барлық істеріңіз бір жерде"),
     h("div",{class:"segmented",role:"group","aria-label":"Жазба түрі"},...[["tasks","Тапсырмалар",S.tasks.length],["habits","Әдеттер",S.habits.length]].map(([id,label,count])=>h("button",{"aria-pressed":basketTab===id,onclick:()=>{basketTab=id;basketFilter="all";render();}},`${label} · ${count}`))),basketControls(),
-    ...(basketTab === "tasks" ? [loose.length>0 && sec(`Күні жоқ · ${loose.length}`,...loose.map(taskLine)),overdue.length>0 && sec(`Мерзімі өткен · ${overdue.length}`,...overdue.map(taskLine)),upcoming.length>0 && sec(`Алдағы істер · ${upcoming.length}`,...upcoming.map(taskLine)),
+    ...(basketTab === "tasks" ? [sec(loose.length ? `Күні жоқ · ${loose.length}` : "Күні жоқ",...loose.map(taskLine),quickTask("")),overdue.length>0 && sec(`Мерзімі өткен · ${overdue.length}`,...overdue.map(taskLine)),upcoming.length>0 && sec(`Алдағы істер · ${upcoming.length}`,...upcoming.map(taskLine)),
       done.length>0 && h("details",{class:"sec completed-tasks"},h("summary",{},`Орындалғандар · ${done.length}`),...done.map(taskLine)),
       !open.length && !done.length && empty("Тапсырма табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")]
       : [habits.length>0 ? sec(`Әдеттер · ${habits.length}`,...byGroup(habits,habitRow)) : empty("Әдет табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")])];
@@ -580,10 +594,13 @@ const go = (t) => { selectedGoal = ""; selectedTask = ""; selectedHabit = ""; ha
 function render() {
   document.documentElement?.setAttribute("data-text-size",preferences.textSize);
   if (Sync.busy === false && !S.pending.length) checkpoint = JSON.stringify(Object.fromEntries(LISTS.map(k => [k,S[k]])));
-  document.getElementById("view").replaceChildren(...(selectedTask ? taskDetail() : selectedHabit ? tasksPage() : PAGES[tab]()).filter(Boolean));
+  const view = document.getElementById("view");
+  view.setAttribute("data-page", selectedTask || selectedHabit ? "detail" : tab);
+  view.replaceChildren(...(selectedTask ? taskDetail() : selectedHabit ? tasksPage() : PAGES[tab]()).filter(Boolean));
+  if (quickFocus !== null) { view.querySelector?.(`.quick-input[data-due="${quickFocus}"]`)?.focus(); quickFocus = null; }
   renderTimerDock();
   document.getElementById("nav").replaceChildren(...NAV.map(([id, label, icon]) => id === "+"
-    ? h("button", { class: "plus", "aria-label": "Қосу", onclick: plusMenu }, ic("plus"))
+    ? h("button", { class: "plus", "aria-label": "Қосу", onclick: plusMenu }, ic("plus"), h("span", { class: "plus-label" }, "Жаңа жазба"))
     : h("button", { "aria-current": id === tab ? "page" : null, onclick: () => go(id) }, ic(icon), label)));
 }
 /* Өлшенетін қадамдар, құрылғы параметрлері және деректерді басқару. */
