@@ -110,9 +110,11 @@ button,.line{cursor:pointer}
   #nav>.plus{order:-1;margin-bottom:10px;background:var(--acc);color:var(--acc-ink);font-weight:650}#nav>.plus:hover{background:var(--acc)}
   #nav>.plus .ic{width:24px;height:24px;background:transparent}#nav>.plus .ic svg{width:22px;height:22px}.plus-label{display:inline;color:var(--acc-ink)}
   main{grid-column:2;grid-row:2;max-width:820px;padding:32px 40px 48px}
-  main[data-page=home]{max-width:1080px}
-  main[data-page=home]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;align-content:start;align-items:start}
-  main[data-page=home]>h1,main[data-page=home]>.sub,main[data-page=home]>.today-summary,main[data-page=home]>.add-plan,main[data-page=home]>.empty{grid-column:1/-1}
   #timer-dock{left:calc(248px + (100% - 248px)/2)}
   .stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* Жоспаргердегі ортақ тізімді реттеу */
+.sec>header.row{justify-content:space-between;align-items:center}.sec>header.row h2{flex:1;margin:0}
+.reorder-item{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line)}.reorder-item>:first-child{flex:1;min-width:0}.reorder-item .habit,.reorder-item .task-row{border-top:0}
+.move{display:flex;flex-direction:column;gap:2px}.move .ghost{min-width:44px;min-height:40px}.move .ghost:disabled{opacity:.3}

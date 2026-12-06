@@ -16,6 +16,8 @@ const ICONS = {
   repeat: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
   play: '<polygon points="6 4 20 12 6 20 6 4"/>',
   pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+  up: '<polyline points="18 15 12 9 6 15"/>',
+  down: '<polyline points="6 9 12 15 18 9"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
@@ -256,6 +258,29 @@ function planPicker() {
   draw(); dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal(); title.focus();
 }
 
+// Жоспаргердегі ортақ тізім: әдепкіде тапсырмалар, соңында әдеттер; ретті пайдаланушы ↑ ↓ арқылы өзгертеді
+let reorderMode = false, homeOrder = [];
+try { homeOrder = JSON.parse(localStorage.getItem("jospar.order") || "[]").filter((x) => typeof x === "string"); } catch {}
+function ordered(items) {
+  const pos = new Map(homeOrder.map((id, i) => [id, i])), saved = items.filter((x) => pos.has(x.e.id)).sort((a, b) => pos.get(a.e.id) - pos.get(b.e.id));
+  return [...saved, ...items.filter((x) => !pos.has(x.e.id))]; // жаңа істер соңына түседі, ретін өзгерткенше әдепкі бойынша
+}
+function moveItem(items, i, d) {
+  const j = i + d; if (j < 0 || j >= items.length) return;
+  const ids = items.map((x) => x.e.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+  homeOrder = [...ids, ...homeOrder.filter((id) => !ids.includes(id))];
+  try { localStorage.setItem("jospar.order", JSON.stringify(homeOrder.slice(0, 500))); } catch {}
+  render();
+}
+function todayList(tasks, habits, t) {
+  const items = ordered([...tasks.map((e) => ({ k: "t", e })), ...habits.map((e) => ({ k: "h", e }))]);
+  const row = (x, i) => { const r = x.k === "t" ? taskLine(x.e) : dayRow(x.e); return !reorderMode ? r : h("div", { class: "reorder-item" }, r, h("div", { class: "move" },
+    h("button", { class: "ghost sm", disabled: i === 0, "aria-label": `${x.e.title || x.e.name}: жоғары`, onclick: () => moveItem(items, i, -1) }, ic("up")),
+    h("button", { class: "ghost sm", disabled: i === items.length - 1, "aria-label": `${x.e.title || x.e.name}: төмен`, onclick: () => moveItem(items, i, 1) }, ic("down")))); };
+  return h("section", { class: "sec" + (reorderMode ? " reordering" : "") }, h("header", { class: "row" }, h("h2", {}, items.length ? `Бүгін · ${items.length}` : "Бүгін"),
+    items.length > 1 && h("button", { class: "ghost sm", "aria-pressed": reorderMode, onclick: () => { reorderMode = !reorderMode; render(); } }, reorderMode ? "Дайын" : "Реттеу")),
+    ...items.map(row), quickTask(t));
+}
 function home() {
   const t=today(),d=new Date(t+"T12:00:00"), habits=S.habits.filter(hb=>JO.dueOn(S,hb,t,preferences.weekStart)).sort((a,b)=>(a.time || "99").localeCompare(b.time || "99"));
   const tasks=S.tasks.filter(x=>JO.todayTask(x,t)).sort((a,b)=>Number(a.done)-Number(b.done)||(a.time || "99").localeCompare(b.time || "99"));
@@ -264,8 +289,7 @@ function home() {
   return [h("h1",{},"Жоспаргер"),h("p",{class:"muted sub"},`${d.getDate()} ${MO[d.getMonth()]}, ${WD[d.getDay()]}`),
     total>0 && h("section",{class:"sec today-summary"},h("div",{class:"summary-heading"},h("span",{class:"eyebrow"},"Бүгін орындалды"),h("strong",{class:"summary-number num"},`${done}`,h("span",{class:"muted"},` / ${total}`))),bar(Math.round(done/total*100)),h("p",{class:"muted"},done === total ? "Бүгінгі жоспар орындалды ✓" : `${total-done} іс қалды. Бір қадамнан бастаңыз.`)),
     h("button",{class:"add-plan",onclick:planPicker},ic("plus"),"Жоспарға қосу"),
-    habits.length>0 && sec(`Әдеттер · ${habits.length}`,...byGroup(habits,hb=>dayRow(hb))),
-    sec(tasks.length ? `Тапсырмалар · ${tasks.length}` : "Тапсырмалар",...tasks.map(taskLine),quickTask(t)),
+    todayList(tasks,habits,t),
     loose.length>0 && sec(`Күні жоқ істер · ${loose.length}`,...loose.map(taskLine)),
     !habits.length && !tasks.length && !loose.length && empty("Бүгінгі жоспарыңыз бос. Төмендегі «+» арқылы алғашқы ісіңізді қосыңыз.")];
 }
