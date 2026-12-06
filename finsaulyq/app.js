@@ -1154,7 +1154,8 @@ const PAGES = { home, plan, stock, set: settings };
 const NAV = [["home", "Журнал", "home"], ["plan", "Summary", "bars"], ["+"], ["stock", "Есеп", "box"], ["set", "Профиль", "user"]];
 
 function render() {
-  document.getElementById("view").replaceChildren(...PAGES[tab]().filter(Boolean));
+  const view = document.getElementById("view"); view.dataset.page = tab;
+  view.replaceChildren(...PAGES[tab]().filter(Boolean));
   const jc = document.querySelector(".jcards [data-sel=true]"); if (jc) jc.parentElement.scrollLeft = jc.offsetLeft - (jc.parentElement.clientWidth - jc.offsetWidth) / 2; // таңдалған шот картасы ортада
   document.getElementById("nav").replaceChildren(...NAV.map(([id, label, icon]) => id === "+"
     ? h("button", { class: "plus primary", "aria-label": "Қосу", onclick: () => openAdd() }, ic("plus"))

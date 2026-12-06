@@ -262,3 +262,23 @@ dialog.sheet.pk{padding:0;overflow:hidden}
 
 .hist{margin-top:6px;font-size:.85rem}.hist summary{cursor:pointer;color:var(--mute)}.hist div{padding:2px 0 0 10px}
 .near{margin:.2rem 0 .6rem}.chips .rchip{border:0;cursor:pointer}
+
+/* Компьютер: бүйір мәзір, кең мазмұн, екі бағанды беттер, ортадағы терезелер */
+@media (min-width:1000px){
+  :root{--sbw:236px}
+  #nav{left:0;top:0;bottom:0;transform:none;width:var(--sbw);border-radius:0;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;padding:20px 12px;border-width:0 1px 0 0}
+  #nav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;min-height:48px;padding:0 14px;border-radius:14px;font-size:1rem;cursor:pointer}
+  #nav button:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+  #nav button[aria-current=page]{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+  #nav button.plus,#nav button.plus:active{order:-1;width:100%;height:48px;min-height:48px;margin:0 0 12px;border-radius:14px;justify-content:center;transform:none}
+  #nav button.plus:hover{background:linear-gradient(160deg,var(--acc-2),var(--acc))}
+  #nav button.plus .ic svg{width:22px;height:22px}
+  #nav button.plus::after{content:"Жаңа транзакция";font-weight:650}
+  main{left:var(--sbw);padding:32px max(40px,calc((100vw - var(--sbw) - 1080px) / 2)) 48px}
+  #view:is([data-page=plan],[data-page=stock]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-content:start;align-items:start}
+  #view:is([data-page=plan],[data-page=stock])>:not(.sec){grid-column:1/-1}
+  dialog.sheet{margin:auto;border-radius:28px;max-height:calc(100dvh - 48px);padding-bottom:18px}
+  .jgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .jt{cursor:pointer}.jt:hover{filter:brightness(1.05)}
+  .catb,.row button,.ghost,.addpos{cursor:pointer}
+}
