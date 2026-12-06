@@ -170,6 +170,17 @@ const delNow = (key, id, what) => {
   if (key === "cycles") S.items.filter((i) => i.cycleId === id).forEach((i) => rm("items", i.id));
   rm(key, id); save(); return true;
 };
+// Аударымды қосу не өзгерту: t берілсе — өңдеу, «Өшіру» батырмасымен
+function trForm(t) {
+  const w = FS.wallet(S), opts = [...S.accounts.map((a) => [a.id, a.name]), ...(w.loose !== null ? [["", "Шотсыз"]] : [])];
+  if (opts.length < 2) return alert("Аударым үшін кемінде екі шот керек.");
+  const nm = (id) => S.accounts.find((a) => a.id === id)?.name ?? "Шотсыз";
+  ask(t ? "Аударымды өзгерту" : "Шоттар арасындағы аударым", [
+    { name: "from", label: "Қайдан", options: opts, value: t?.from ?? opts[0][0] }, { name: "to", label: "Қайда", options: opts, value: t?.to ?? opts[1][0] },
+    { name: "amount", label: "Сома, ₸", type: "number", min: 0.01, value: t?.amount }, { name: "date", label: "Күні", type: "date", value: t?.date ?? today() },
+  ], (v) => { if (v.from === v.to) return alert("Қайдан және қайда бірдей болмауы керек."); put("transfers", { id: t?.id ?? crypto.randomUUID(), from: v.from, to: v.to, amount: num(v.amount), date: v.date }); save(); },
+  t && { label: "Өшіру", fn: () => delNow("transfers", t.id, `${nm(t.from)} → ${nm(t.to)}`) });
+}
 const del = (key, id, what) => h("button", { class: "ghost sm", "aria-label": `Өшіру: ${what}`, onclick: () => delNow(key, id, what) }, ic("trash"));
 
 // Бір диалог — барлық енгізу формалары үшін. fields: { name, label, type, value, options, min, step, optional }
@@ -430,7 +441,7 @@ function home() {
       return h("section", { class: "jday" },
         h("div", { class: "jh" }, h("b", {}, `${Number(d.slice(8))} ${WD[new Date(d + "T00:00:00").getDay()]}`), h("span", { class: "num " + (tot < 0 ? "warn" : "good") }, x.tx.length ? `${tot > 0 ? "+" : "−"}${mon(Math.abs(tot))}` : "")),
         h("div", { class: "jgrid" }, ...cells(x.tx),
-          ...x.tr.map((t) => h("div", { class: "jt tr", "aria-label": `${nm(t.from)} → ${nm(t.to)} ${tg(t.amount)}` }, h("span", { class: "wm", "aria-hidden": "true" }, ic("swap")), h("small", {}, `${nm(t.from)} → ${nm(t.to)}`), h("b", { class: "num" }, mon(t.amount)))),
+          ...x.tr.map((t) => h("button", { type: "button", class: "jt tr", "aria-label": `${nm(t.from)} → ${nm(t.to)} ${tg(t.amount)}`, onclick: () => trForm(t) }, h("span", { class: "wm", "aria-hidden": "true" }, ic("swap")), h("small", {}, `${nm(t.from)} → ${nm(t.to)}`), h("b", { class: "num" }, mon(t.amount)))),
           h("button", { class: "jt jadd", "aria-label": `Қосу: ${d}`, onclick: () => openAdd({ date: d, account: accId && accId !== "_" ? accId : undefined }) }, ic("plus"))));
     }),
     Object.keys(days).length ? null : empty("Бұл аралықта жазба жоқ."),
@@ -632,14 +643,6 @@ function walletPage() {
         h("span", {}, h("small", { class: "muted" }, "Кіріс"), h("b", { class: "num" }, mon(m.income))),
         h("span", {}, h("small", { class: "muted" }, "Шығыс"), h("b", { class: "num" }, mon(m.expense)))));
   });
-  const trForm = () => {
-    const opts = [...S.accounts.map((a) => [a.id, a.name]), ...(w.loose !== null ? [["", "Шотсыз"]] : [])];
-    if (opts.length < 2) return alert("Аударым үшін кемінде екі шот керек.");
-    ask("Шоттар арасындағы аударым", [
-      { name: "from", label: "Қайдан", options: opts, value: opts[0][0] }, { name: "to", label: "Қайда", options: opts, value: opts[1][0] },
-      { name: "amount", label: "Сома, ₸", type: "number", min: 0.01 }, { name: "date", label: "Күні", type: "date", value: today() },
-    ], (v) => { if (v.from === v.to) return alert("Қайдан және қайда бірдей болмауы керек."); put("transfers", { id: crypto.randomUUID(), from: v.from, to: v.to, amount: num(v.amount), date: v.date }); save(); });
-  };
   const delAcc = (a) => { if (!confirm(`«${a.name}» шотын өшіру ме? Жазбалар «Шотсыз» қалтаға өтеді, осы шоттың аударымдары өшеді.`)) return;
     for (const k of ["tx", "contribs"]) S[k].filter((x) => x.account === a.id).forEach((x) => { delete x.account; put(k, x); });
     S.transfers.filter((t) => t.from === a.id || t.to === a.id).forEach((t) => rm("transfers", t.id));
@@ -651,10 +654,10 @@ function walletPage() {
     h("section", { class: "sec wallet-filter-card" }, h("header", {}, h("h2", {}, "Кезең"), h("small", { class: "muted" }, range.detail)), rangeBar),
     sec("Шоттар", add(() => acctForm()),
       pockets.length ? h("div", { class: "account-grid" }, cards) : empty("Шот жоқ. Қолма-қол, карта сияқты шоттарды қос: әр транзакция шотқа байланады.")),
-    S.accounts.length ? h("div", { class: "end wallet-actions", style: "margin-top:0" }, h("button", { onclick: trForm }, ic("swap"), "Шоттар арасында аудару")) : null,
+    S.accounts.length ? h("div", { class: "end wallet-actions", style: "margin-top:0" }, h("button", { onclick: () => trForm() }, ic("swap"), "Шоттар арасында аудару")) : null,
     S.transfers.length ? sec("Аударымдар", null, [...S.transfers].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map((t) => {
       const nm = (id) => S.accounts.find((a) => a.id === id)?.name ?? "Шотсыз";
-      return h("div", { class: "row" }, h("div", { class: "main" }, h("b", {}, `${nm(t.from)} → ${nm(t.to)}`), h("small", { class: "muted" }, t.date)), h("span", { class: "num" }, mon(t.amount)), del("transfers", t.id, `${nm(t.from)} → ${nm(t.to)}`));
+      return h("div", { class: "row" }, h("div", { class: "main", role: "button", tabindex: 0, style: "cursor:pointer", onclick: () => trForm(t) }, h("b", {}, `${nm(t.from)} → ${nm(t.to)}`), h("small", { class: "muted" }, t.date)), h("span", { class: "num" }, mon(t.amount)), del("transfers", t.id, `${nm(t.from)} → ${nm(t.to)}`));
     })) : null,
   ];
   function acctForm(a) {
