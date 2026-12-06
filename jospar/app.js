@@ -272,14 +272,49 @@ function moveItem(items, i, d) {
   try { localStorage.setItem("jospar.order", JSON.stringify(homeOrder.slice(0, 500))); } catch {}
   render();
 }
+// Компьютерде тінтуірмен сүйреу: Бүгін тізімінде ретін өзгерту, «Күні жоқ істер» ↔ «Бүгін» арасында жылжыту (күні өзгереді)
+let drag = null;
+const canDrag = () => typeof matchMedia === "function" && matchMedia("(hover:hover) and (pointer:fine)").matches;
+const clearDrop = () => document.querySelectorAll?.(".drop-before,.drop-after,.drop-target,.dragging").forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-target", "dragging"));
+function dragItem(k, e, row) {
+  if (!canDrag()) return row;
+  const w = h("div", { class: "drag-item", draggable: "true" }, row);
+  w.addEventListener("dragstart", (ev) => { drag = { k, id: e.id, done: Boolean(e.done) }; ev.dataTransfer.setData("text/plain", e.id); ev.dataTransfer.effectAllowed = "move"; w.classList.add("dragging"); });
+  w.addEventListener("dragend", () => { drag = null; clearDrop(); });
+  return w;
+}
+function dropToday(items, beforeId, t) {
+  const d = drag; drag = null; clearDrop();
+  if (!d || d.id === beforeId) return;
+  if (!items.some((x) => x.e.id === d.id)) { const task = d.k === "t" && S.tasks.find((x) => x.id === d.id); if (!task) return; put("tasks", { ...task, due: t, time: "", dur: 0 }); save(); }
+  const ids = items.map((x) => x.e.id).filter((id) => id !== d.id), at = beforeId ? ids.indexOf(beforeId) : -1;
+  ids.splice(at < 0 ? ids.length : at, 0, d.id);
+  homeOrder = [...ids, ...homeOrder.filter((id) => !ids.includes(id))];
+  try { localStorage.setItem("jospar.order", JSON.stringify(homeOrder.slice(0, 500))); } catch {}
+  render();
+}
+function looseList(loose) {
+  const s = h("section", { class: "sec loose" + (loose.length ? "" : " empty") }, h("header", { class: "row" }, h("h2", {}, loose.length ? `Күні жоқ істер · ${loose.length}` : "Күні жоқ істер")),
+    ...loose.map((x) => dragItem("t", x, taskLine(x))), h("p", { class: "muted helper drag-hint" }, "Бүгінге сүйреп апарыңыз"), quickTask(""));
+  s.addEventListener("dragover", (ev) => { if (drag?.k === "t" && !drag.done) { ev.preventDefault(); s.classList.add("drop-target"); } });
+  s.addEventListener("dragleave", (ev) => { if (!s.contains(ev.relatedTarget)) s.classList.remove("drop-target"); });
+  s.addEventListener("drop", (ev) => { ev.preventDefault(); const d = drag; drag = null; clearDrop(); const task = d?.k === "t" && !d.done && S.tasks.find((x) => x.id === d.id); if (task && task.due) { put("tasks", { ...task, due: "", time: "", dur: 0 }); save(); } });
+  return s;
+}
 function todayList(tasks, habits, t) {
   const items = ordered([...tasks.map((e) => ({ k: "t", e })), ...habits.map((e) => ({ k: "h", e }))]);
-  const row = (x, i) => { const r = x.k === "t" ? taskLine(x.e) : dayRow(x.e); return !reorderMode ? r : h("div", { class: "reorder-item" }, r, h("div", { class: "move" },
+  const row = (x, i) => { const r = x.k === "t" ? taskLine(x.e) : dayRow(x.e); if (!reorderMode) { const w = dragItem(x.k, x.e, r); w.addEventListener?.("dragover", (ev) => { if (!drag || drag.id === x.e.id) return; ev.preventDefault(); const after = ev.clientY > w.getBoundingClientRect().top + w.offsetHeight / 2; w.classList.toggle("drop-after", after); w.classList.toggle("drop-before", !after); });
+      w.addEventListener?.("dragleave", () => w.classList.remove("drop-before", "drop-after"));
+      w.addEventListener?.("drop", (ev) => { ev.preventDefault(); ev.stopPropagation(); const after = ev.clientY > w.getBoundingClientRect().top + w.offsetHeight / 2; dropToday(items, after ? items[i + 1]?.e.id ?? null : x.e.id, t); }); return w; } return h("div", { class: "reorder-item" }, r, h("div", { class: "move" },
     h("button", { class: "ghost sm", disabled: i === 0, "aria-label": `${x.e.title || x.e.name}: жоғары`, onclick: () => moveItem(items, i, -1) }, ic("up")),
     h("button", { class: "ghost sm", disabled: i === items.length - 1, "aria-label": `${x.e.title || x.e.name}: төмен`, onclick: () => moveItem(items, i, 1) }, ic("down")))); };
-  return h("section", { class: "sec" + (reorderMode ? " reordering" : "") }, h("header", { class: "row" }, h("h2", {}, items.length ? `Бүгін · ${items.length}` : "Бүгін"),
-    items.length > 1 && h("button", { class: "ghost sm", "aria-pressed": reorderMode, onclick: () => { reorderMode = !reorderMode; render(); } }, reorderMode ? "Дайын" : "Реттеу")),
+  const s = h("section", { class: "sec" + (reorderMode ? " reordering" : "") }, h("header", { class: "row" }, h("h2", {}, items.length ? `Бүгін · ${items.length}` : "Бүгін"),
+    items.length > 1 && h("button", { class: "ghost sm reorder-toggle", "aria-pressed": reorderMode, onclick: () => { reorderMode = !reorderMode; render(); } }, reorderMode ? "Дайын" : "Реттеу")),
     ...items.map(row), quickTask(t));
+  s.addEventListener("dragover", (ev) => { if (drag) { ev.preventDefault(); s.classList.add("drop-target"); } });
+  s.addEventListener("dragleave", (ev) => { if (!s.contains(ev.relatedTarget)) s.classList.remove("drop-target"); });
+  s.addEventListener("drop", (ev) => { ev.preventDefault(); dropToday(items, null, t); });
+  return s;
 }
 function home() {
   const t=today(),d=new Date(t+"T12:00:00"), habits=S.habits.filter(hb=>JO.dueOn(S,hb,t,preferences.weekStart)).sort((a,b)=>(a.time || "99").localeCompare(b.time || "99"));
@@ -290,7 +325,7 @@ function home() {
     total>0 && h("section",{class:"sec today-summary"},h("div",{class:"summary-heading"},h("span",{class:"eyebrow"},"Бүгін орындалды"),h("strong",{class:"summary-number num"},`${done}`,h("span",{class:"muted"},` / ${total}`))),bar(Math.round(done/total*100)),h("p",{class:"muted"},done === total ? "Бүгінгі жоспар орындалды ✓" : `${total-done} іс қалды. Бір қадамнан бастаңыз.`)),
     h("button",{class:"add-plan",onclick:planPicker},ic("plus"),"Жоспарға қосу"),
     todayList(tasks,habits,t),
-    loose.length>0 && sec(`Күні жоқ істер · ${loose.length}`,...loose.map(taskLine)),
+    looseList(loose),
     !habits.length && !tasks.length && !loose.length && empty("Бүгінгі жоспарыңыз бос. Төмендегі «+» арқылы алғашқы ісіңізді қосыңыз.")];
 }
 

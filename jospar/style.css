@@ -118,3 +118,14 @@ button,.line{cursor:pointer}
 .sec>header.row{justify-content:space-between;align-items:center}.sec>header.row h2{flex:1;margin:0}
 .reorder-item{display:flex;align-items:center;gap:4px;border-top:1px solid var(--line)}.reorder-item>:first-child{flex:1;min-width:0}.reorder-item .habit,.reorder-item .task-row{border-top:0}
 .move{display:flex;flex-direction:column;gap:2px}.move .ghost{min-width:44px;min-height:40px}.move .ghost:disabled{opacity:.3}
+
+/* Сүйреп жылжыту (компьютер) */
+.loose.empty,.drag-hint{display:none}
+.drag-item{cursor:grab;border-radius:12px}.drag-item.dragging{opacity:.4}.drag-item.drop-before{box-shadow:0 -3px 0 var(--acc)}.drag-item.drop-after{box-shadow:0 3px 0 var(--acc)}
+.sec.drop-target{outline:2px dashed var(--acc);outline-offset:-6px}
+@media(min-width:1000px){
+  main[data-page=home]{max-width:1120px;display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:24px;align-content:start;align-items:start}
+  main[data-page=home]>h1,main[data-page=home]>.sub,main[data-page=home]>.today-summary,main[data-page=home]>.add-plan,main[data-page=home]>.empty{grid-column:1/-1}
+  main[data-page=home]>.sec{grid-column:1}main[data-page=home]>.sec.loose{grid-column:2;min-height:160px}
+  .loose.empty{display:block}.drag-hint{display:block;margin:8px 0}.reorder-toggle{display:none}
+}
