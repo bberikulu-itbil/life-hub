@@ -367,7 +367,7 @@ details.card[open] > summary { margin-bottom: .8rem; }
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script type="module">
-import { parseContacts, parsePeople, columnName, parseTable, matchTable, normalizePhone, normalizeTelegram, addressName, firstName, joinNames, unknownPlaceholders, messagesFor, linkFor, BUILTIN_TAGS, PEOPLE_TAGS, AUDIENCES, NAMING, CHANNELS } from "./lib.js";
+import { parseContacts, parsePeople, columnName, parseTable, matchTable, normalizePhone, normalizeTelegram, addressName, firstName, joinNames, unknownPlaceholders, messagesFor, linkFor, BUILTIN_TAGS, PEOPLE_TAGS, AUDIENCES, NAMING, CHANNELS } from "./lib.js?v=3"; // bump v when lib.js changes: browsers cache it for hours
 
 const sb = supabase.createClient("https://lcmnkcpkbkrktediyvpo.supabase.co", "sb_publishable_Z0BZxemzhkUPo_lfgxMAbA_9TkVXL2q");
 const $ = (id) => document.getElementById(id);
