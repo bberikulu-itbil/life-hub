@@ -194,6 +194,12 @@ export function addressName(fullName, style = "name_patronymic", role = "") {
   return n.patronymic ? `${n.given} ${n.patronymic}` : n.given;
 }
 
+// Greeting by the recipient's gender; unknown gender gets the neutral «Сәлеметсіз бе».
+export function greeting(fullName, role = "") {
+  const g = role === "ана" ? "f" : role === "әке" ? "m" : nameParts(fullName).gender;
+  return g === "m" ? "Ассалаумағалейкум" : "Сәлеметсіз бе";
+}
+
 // A child's first name: "Арманұлы Рамазан" → "Рамазан".
 export const firstName = (full) => cap(clean(full).split(" ").at(-1) || "");
 // "Алдияр", "Алдияр мен Данияр", "А, Б мен В"
@@ -215,8 +221,8 @@ export function genitive(word) {
 /* ---------- templates ---------- */
 
 // Tags every broadcast has; a pasted table adds its own column names.
-export const BUILTIN_TAGS = ["Алушы", "Оқушы аты", "Оқушы аты-жөні", "Анасы", "Әкесі"];
-export const PEOPLE_TAGS = ["Алушы", "Аты", "Аты-жөні"]; // a list of people: each is their own recipient
+export const BUILTIN_TAGS = ["Сәлем", "Алушы", "Оқушы аты", "Оқушы аты-жөні", "Анасы", "Әкесі"];
+export const PEOPLE_TAGS = ["Сәлем", "Алушы", "Аты", "Аты-жөні"]; // a list of people: each is their own recipient
 const ALIASES = { "ата_ана": "Алушы", "оқушы": "Оқушы аты" }; // tags from the first version
 
 const TAG = /\{([^{}:]{1,40})(?::(ның))?\}/g;
@@ -300,6 +306,7 @@ export function messagesFor({ contacts, template = "", table = null, audience = 
     const one = m.students.length === 1 ? m.students[0] : null;
     const rel = (role) => (one ? contacts.find((c) => c.student === one && c.role === role)?.parent || "" : "");
     const values = {
+      "Сәлем": greeting(m.contact.parent, m.contact.role),
       "Алушы": addressName(m.contact.parent, naming, m.contact.role) || "ата-ана",
       "Оқушы аты": joinNames(m.students.map(firstName)),
       "Оқушы аты-жөні": joinNames(m.students),

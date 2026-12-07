@@ -523,8 +523,8 @@ function renderStep1() {
   const tagBtn = (label, tag, cls = "") => { const x = el("button", cls, "+ " + label); x.type = "button"; x.onclick = () => insertTag(tag); return x; };
   $("tags").replaceChildren(
     ...(isPeople(b.data.class)
-      ? [tagBtn("Алушы", "{Алушы}"), tagBtn("Аты", "{Аты}"), tagBtn("Аты (-ның)", "{Аты:ның}"), tagBtn("Аты-жөні", "{Аты-жөні}")]
-      : [tagBtn("Алушы", "{Алушы}"), tagBtn("Оқушы аты", "{Оқушы аты}"), tagBtn("Оқушы аты (-ның)", "{Оқушы аты:ның}"), tagBtn("Оқушы аты-жөні", "{Оқушы аты-жөні}"), tagBtn("Анасы", "{Анасы}"), tagBtn("Әкесі", "{Әкесі}")]),
+      ? [tagBtn("Сәлем", "{Сәлем}"), tagBtn("Алушы", "{Алушы}"), tagBtn("Аты", "{Аты}"), tagBtn("Аты (-ның)", "{Аты:ның}"), tagBtn("Аты-жөні", "{Аты-жөні}")]
+      : [tagBtn("Сәлем", "{Сәлем}"), tagBtn("Алушы", "{Алушы}"), tagBtn("Оқушы аты", "{Оқушы аты}"), tagBtn("Оқушы аты (-ның)", "{Оқушы аты:ның}"), tagBtn("Оқушы аты-жөні", "{Оқушы аты-жөні}"), tagBtn("Анасы", "{Анасы}"), tagBtn("Әкесі", "{Әкесі}")]),
     ...fieldsOf(b.data.class).columns.map((c) => tagBtn(c, `{${c}}`, "data")),
     ...(table ? table.headers.filter((_, i) => i !== match.col).map((h) => tagBtn(h, `{${h}}`, "data")) : []),
   );

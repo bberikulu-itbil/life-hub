@@ -1,7 +1,7 @@
 // Run: node --test test/broadcast.test.mjs   (all names and numbers below are made up)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizePhone, parseContacts, columnName, parseTable, matchTable, addressName, firstName, genitive, fill, unknownPlaceholders, plan, messagesFor, waLink, BUILTIN_TAGS, normalizeTelegram, parsePeople, tgLink, linkFor } from "../broadcast/lib.js";
+import { normalizePhone, parseContacts, columnName, parseTable, matchTable, addressName, greeting, firstName, genitive, fill, unknownPlaceholders, plan, messagesFor, waLink, BUILTIN_TAGS, normalizeTelegram, parsePeople, tgLink, linkFor } from "../broadcast/lib.js";
 
 const TABLE = [
   "Аты жөні\tАнасы\tАнасының номері\tӘкесі\tӘкесінің номері",
@@ -140,4 +140,13 @@ test("people lists: each person is the recipient, own columns become tags", () =
   const { messages, notes } = messagesFor({ contacts, template: "Құрметті {Алушы}! {Аты}, сіздің бөліміңіз: {Бөлім}.", audience: "all", naming: "title", fields: { "Ахметова Сара Нұрқызы": { "Бөлім": "Математика" } }, columns: ["Бөлім"] });
   assert.equal(messages[0].text, "Құрметті Сара апай! Сара, сіздің бөліміңіз: Математика.");
   assert.equal(notes.find((n) => n.student === "Бос жол").text, "нөмірі жоқ");
+});
+
+test("greeting follows the recipient's gender", () => {
+  assert.equal(greeting("Айтбекова Маржан Саматовна"), "Сәлеметсіз бе");
+  assert.equal(greeting("Шахаров Кунанбай Атамуратович"), "Ассалаумағалейкум");
+  assert.equal(greeting("Камигат Жанарбек", "әке"), "Ассалаумағалейкум");
+  assert.equal(greeting("Камигат Жанарбек"), "Сәлеметсіз бе"); // unknown gender: neutral
+  const contacts = [{ student: "Арманұлы Рамазан", parent: "Арманов Арман Серікұлы", role: "әке", phone: "77010000000" }];
+  assert.equal(messagesFor({ contacts, template: "{Сәлем}, {Алушы}!" }).messages[0].text, "Ассалаумағалейкум, Арман Серікұлы!");
 });
