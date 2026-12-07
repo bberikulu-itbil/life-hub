@@ -530,7 +530,7 @@ function renderStep1() {
   );
   if (table) {
     const who = member(b.data.class);
-    $("table-sum").textContent = `${table.rows.length} жол · ${table.headers.length} баған · ${match.byStudent.size} ${who} сәйкес келді`;
+    $("table-sum").textContent = `${table.rows.length} жол · ${table.headers.length} баған · ${new Set(match.byStudent.values()).size} ${who} сәйкес келді`;
     const w = [];
     if (match.col < 0) w.push("Аты-жөні бар баған табылмады: бір бағанда тізімдегідей аты-жөні тұрсын.");
     if (match.unmatched.length) w.push(`Тізімде жоқ аттар: ${match.unmatched.slice(0, 8).join(", ")}${match.unmatched.length > 8 ? "…" : ""}.`);

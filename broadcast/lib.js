@@ -153,6 +153,9 @@ export function matchTable(table, students) {
     const c = students.filter((s) => !byStudent.has(s) && near(r[col], s));
     if (c.length === 1) { byStudent.set(c[0], r); guessed.push([r[col], c[0]]); } else unmatched.push(r[col]);
   }
+  // The same child listed twice ("Рамазан Арманұлы" as themself, "Арманұлы Рамазан" under parents) shares one row.
+  const rowByKey = new Map([...byStudent].map(([s, r]) => [nameKey(s), r]));
+  for (const s of students) if (!byStudent.has(s) && rowByKey.has(nameKey(s))) byStudent.set(s, rowByKey.get(nameKey(s)));
   return { col, byStudent, unmatched, guessed, missing: students.filter((s) => !byStudent.has(s)) };
 }
 

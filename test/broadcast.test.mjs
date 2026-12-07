@@ -150,3 +150,16 @@ test("greeting follows the recipient's gender", () => {
   const contacts = [{ student: "Арманұлы Рамазан", parent: "Арманов Арман Серікұлы", role: "әке", phone: "77010000000" }];
   assert.equal(messagesFor({ contacts, template: "{Сәлем}, {Алушы}!" }).messages[0].text, "Ассалаумағалейкум, Арман Серікұлы!");
 });
+
+test("a child listed twice in different word order gets the same table row", () => {
+  const table = { headers: ["Аты-жөні", "Балл"], rows: [["Рамазан Арманұлы", "90"]] };
+  const m = matchTable(table, ["Арманұлы Рамазан", "Рамазан Арманұлы"]);
+  assert.deepEqual(m.missing, []);
+  const contacts = [
+    { student: "Арманұлы Рамазан", parent: "Айтбекова Маржан Саматовна", role: "ана", phone: "77010000000" },
+    { student: "Рамазан Арманұлы", parent: "Рамазан Арманұлы", role: "өзі", phone: null },
+  ];
+  const { messages } = messagesFor({ contacts, template: "{Сәлем}, {Алушы}! {Балл}", table });
+  assert.equal(messages[0].text, "Сәлеметсіз бе, Маржан Саматовна! 90");
+  assert.equal(messages[0].noRow, false);
+});
