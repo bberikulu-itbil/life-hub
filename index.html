@@ -86,6 +86,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .top h1 { font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: .55rem; min-width: 0; }
 .top h1 > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top .sp { flex: 1; }
+.top-acts { display: flex; gap: 2px; flex: none; }
+.top-acts .icon-btn { width: 38px; height: 38px; color: var(--mute); }
+.top-acts .icon-btn:hover { color: var(--ink); }
+.top-acts .icon-btn.armed { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.side .item.more { min-height: 32px; font-size: .86rem; }
 .menu-btn { display: none; }
 .crumb { display: flex; align-items: center; gap: .35rem; min-width: 0; }
 .crumb button { border: 0; background: none; padding: 0; font-weight: 500; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -313,6 +318,7 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: .88rem; }
       <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Мәзір"></button>
       <h1 id="title"></h1>
       <span class="sp"></span>
+      <div class="top-acts" id="top-acts" hidden></div>
       <div class="tabs glass" id="tabs-d" role="tablist"></div>
     </header>
     <div class="tabs-wrap"><div class="tabs glass" id="tabs-m" role="tablist"></div></div>
@@ -437,6 +443,7 @@ const P = {
   brain: '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24A2.5 2.5 0 0 1 9.5 2z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24A2.5 2.5 0 0 0 14.5 2z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
   send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
   ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
 };
@@ -454,10 +461,10 @@ function armed(btn) {
 }
 
 /* ---------- деректер: бәрі items кестесінде ---------- */
-// hub_project {name, desc, role, icon, color, maskPhones} · hub_chat {project | space | main, name, icon, msgs}
+// hub_project {name, desc, role, icon, color, maskPhones} · hub_chat {project | space | neither = standalone, name, icon, msgs, at}
 // hub_table {project, name, cols, rows} · hub_note {project, name, md} · hub_memory {space, text}
 const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory"];
-const H = { rows: [], loaded: false, main: null };
+const H = { rows: [], loaded: false };
 const of = (app, pred = () => true) => H.rows.filter((r) => r.app === app && pred(r.data));
 const projects = () => of("hub_project");
 const chatsOf = (pid) => of("hub_chat", (d) => d.project === pid);
@@ -465,20 +472,26 @@ const tablesOf = (pid) => of("hub_table", (d) => d.project === pid);
 const notesOf = (pid) => of("hub_note", (d) => d.project === pid);
 const memOf = (space) => of("hub_memory", (d) => d.space === space);
 const spaceChat = (space) => of("hub_chat", (d) => d.space === space)[0];
+// Standalone chats: questions that belong to no project or space. Newest first.
+const freeChats = () => of("hub_chat", (d) => !d.project && !d.space && !d.main).sort((a, b) => (b.data.at || Date.parse(b.created_at) || 0) - (a.data.at || Date.parse(a.created_at) || 0));
+const chatName = (text) => { const t = text.replace(/\s+/g, " ").trim(); return t.length > 40 ? t.slice(0, 38).trimEnd() + "…" : t || "Жаңа чат"; };
 const rowById = (id) => H.rows.find((r) => r.id === id);
 
 async function loadHub() {
   const { data, error } = await sb.from("items").select("id, app, data, created_at").in("app", HUB).order("created_at");
   if (error) { toast("Деректер жүктелмеді: " + error.message); H.rows = []; }
   else H.rows = data;
-  H.main = of("hub_chat", (d) => d.main)[0] || null;
-  if (!H.main && !error) {
-    // The old chat lived in this browser only; it moves into the account so every device sees it.
+  if (!error) {
+    // The main page is now a dispatcher with no thread: its old chat becomes a standalone one.
+    for (const m of of("hub_chat", (d) => d.main)) {
+      m.data.main = false; delete m.data.archived;
+      if (m.data.msgs?.length) { m.data.name = m.data.name === "Басты бет" ? "Бұрынғы чат" : m.data.name; await save(m); }
+      else await removeRows([m]);
+    }
+    // The oldest chat lived in this browser only; it moves into the account so every device sees it.
     const legacy = store.get("hub.chat", []).filter((m) => m.content && !m.error).map(({ role, content, actions, model }) => ({ role, content, actions, model }));
-    H.main = await create("hub_chat", { main: true, name: "Басты бет", msgs: legacy.slice(-40) }).catch(() => null);
-    if (H.main) localStorage.removeItem("hub.chat");
+    if (legacy.length && await create("hub_chat", { name: "Бұрынғы чат", msgs: legacy.slice(-40), at: Date.now() - 1 }).catch(() => null)) localStorage.removeItem("hub.chat");
   }
-  H.main ||= { id: null, app: "hub_chat", data: { main: true, msgs: [] } }; // offline: works, but is not saved
   H.loaded = true;
 }
 async function create(app, data) {
@@ -504,7 +517,8 @@ async function removeRows(rows) {
 /* ---------- күй және навигация ---------- */
 // kind: main | project | space | apps | settings
 const S = { kind: "main", id: null, chat: null, tab: "chat", table: 0, note: 0, editNote: false };
-let busy = null; // the chat row id (or "main") that waits for an answer
+let busy = null; // the chat row id (or "routing" / "new") that waits for an answer
+let showAllChats = false;
 let caps = {};
 const proj = () => rowById(S.id);
 const pIcon = (p, s = 26) => `<span class="sicon" style="background:${esc(p.data.color || COLORS[0])};width:${s}px;height:${s}px">${ic(p.data.icon || "hash", s * .58)}</span>`;
@@ -517,7 +531,7 @@ function go(next) {
 function renderSide() {
   const on = (k, id) => S.kind === k && S.id === id;
   const nav = (k, icon, label) => `<button class="item${S.kind === k ? " on" : ""}" type="button" data-nav="${k}">${ic(icon)}<span class="nm">${label}</span></button>`;
-  const ps = projects();
+  const ps = projects(), fc = freeChats();
   $("side").innerHTML = `
     <div class="brand">${logoHtml("lifehub", 30)}Life Hub</div>
     <button class="new-chat" type="button" data-new>${ic("edit", 18)}Жаңа чат</button>
@@ -526,6 +540,9 @@ function renderSide() {
     ${ps.length ? "" : `<div class="side-empty">Әзірге жоба жоқ. «+» басып құр.</div>`}
     ${ps.map((p) => `<button class="item${on("project", p.id) && !S.chat ? " on" : ""}" type="button" data-project="${p.id}">${pIcon(p)}<span class="nm">${esc(p.data.name)}</span></button>
       ${on("project", p.id) ? `<div class="sub">${chatsOf(p.id).map((c) => `<button class="item${S.chat === c.id ? " on" : ""}" type="button" data-chat="${c.id}">${ic(c.data.icon || "hash", 15)}<span class="nm">${esc(c.data.name)}</span></button>`).join("")}</div>` : ""}`).join("")}
+    ${fc.length ? `<div class="side-h">Чаттар</div>
+    ${fc.slice(0, showAllChats ? fc.length : 8).map((c) => `<button class="item${on("chat", c.id) ? " on" : ""}" type="button" data-free="${c.id}">${ic("chat", 15)}<span class="nm">${esc(c.data.name || "Чат")}</span></button>`).join("")}
+    ${fc.length > 8 ? `<button class="item more" type="button" data-more-chats><span class="nm muted">${showAllChats ? "Азырақ көрсету" : `Тағы ${fc.length - 8} чат`}</span></button>` : ""}` : ""}
     <div class="side-h">Кеңістіктер</div>
     ${Object.entries(APPS).map(([id, a]) => `<button class="item${on("space", id) ? " on" : ""}" type="button" data-space="${id}">${logoHtml(a.brand)}<span class="nm">${a.name}</span></button>`).join("")}
     <div class="side-foot">
@@ -542,29 +559,35 @@ function renderTop() {
   if (S.kind === "main") title = `${logoHtml("lifehub", 28)}<span>Басты бет</span>`;
   else if (S.kind === "apps") title = `${ic("grid", 22)}<span>Қосымшалар</span>`;
   else if (S.kind === "settings") title = `${ic("sliders", 22)}<span>Баптаулар</span>`;
+  else if (S.kind === "chat") title = `${ic("chat", 22)}<span>${esc(rowById(S.id)?.data.name || "Жаңа чат")}</span>`;
   else if (S.kind === "space") { title = `${logoHtml(APPS[S.id].brand, 28)}<span>${APPS[S.id].name}</span>`; tabs = [["chat", "Чат"], ["records", "Жазбалар"], ["memory", "Жад"]]; }
   else if (p) {
     title = `${pIcon(p, 28)}<span class="crumb">${c ? `<button type="button" data-project="${p.id}">${esc(p.data.name)}</button><span class="sep">›</span><span class="cur">${esc(c.data.name)}</span>` : `<span class="cur">${esc(p.data.name)}</span>`}</span>`;
     tabs = [["chat", "Чаттар"], ["data", "Деректер"], ["notes", "Жазбалар"], ["config", "Баптау"]];
   }
   $("title").innerHTML = title;
+  const acts = $("top-acts"), fc = S.kind === "chat" && rowById(S.id);
+  acts.hidden = !fc;
+  acts.innerHTML = fc ? `<button class="icon-btn" type="button" data-rename-chat aria-label="Чаттың атын өзгерту" title="Атын өзгерту">${ic("edit", 18)}</button><button class="icon-btn" type="button" data-del-free aria-label="Чатты өшіру" title="Өшіру (қайта басып растау)">${ic("trash", 18)}</button>` : "";
   const html = tabs.map(([id, l]) => `<button type="button" role="tab" aria-selected="${S.tab === id}" class="${S.tab === id ? "on" : ""}" data-tab="${id}">${l}</button>`).join("");
   for (const t of [$("tabs-d"), $("tabs-m")]) { t.innerHTML = html; t.hidden = !html; }
   $("tabs-m").parentElement.hidden = !html;
-  $("composer-wrap").hidden = !(S.tab === "chat" && ["main", "project", "space"].includes(S.kind));
+  $("composer-wrap").hidden = !(S.tab === "chat" && ["main", "project", "space", "chat"].includes(S.kind));
   $("input").placeholder = S.kind === "main" ? "Тапсырма жаз…"
+    : S.kind === "chat" ? "Кез келген сұрақ жаз…"
     : S.kind === "space" ? `${APPS[S.id].name} кеңістігіне жаз…`
     : c ? `«${c.data.name}» чатына жаз…` : p ? "Жобаға жаз…" : "Hub-қа жаз…";
   $("send").disabled = !!busy;
 }
 
 function render() {
-  if (S.kind === "project" && !proj()) Object.assign(S, { kind: "main", id: null, chat: null, tab: "chat" });
+  if (S.kind === "project" && !proj() || S.kind === "chat" && S.id && !rowById(S.id)) Object.assign(S, { kind: "main", id: null, chat: null, tab: "chat" });
   renderSide(); renderTop();
   $("settings").hidden = S.kind !== "settings";
   $("view").hidden = S.kind === "settings";
   const v = $("view");
   if (S.kind === "main") renderMain(v);
+  else if (S.kind === "chat") renderFreeChat(v);
   else if (S.kind === "apps") renderApps(v);
   else if (S.kind === "space") ({ chat: renderSpaceChat, records: renderRecords, memory: renderMemory })[S.tab](v);
   else if (S.kind === "project") ({ chat: renderProjectChats, data: renderData, notes: renderNotes, config: renderProjectConfig })[S.tab](v);
@@ -599,7 +622,7 @@ function thread(row, into) {
   const log = el("div", "log");
   log.setAttribute("aria-live", "polite");
   log.append(...(row?.data.msgs || []).map(bubble));
-  if (busy && busy === (row?.id ?? "main")) { const t = el("div", "msg assistant glass typing"); t.setAttribute("aria-label", "Hub ойланып жатыр"); t.innerHTML = "<i></i><i></i><i></i>"; log.append(t); }
+  if (busy && busy === (row?.id ?? "new")) { const t = el("div", "msg assistant glass typing"); t.setAttribute("aria-label", "Hub ойланып жатыр"); t.innerHTML = "<i></i><i></i><i></i>"; log.append(t); }
   into.append(log);
 }
 function localNow() {
@@ -616,13 +639,13 @@ async function ask(row, context) {
   if (error) return { role: "assistant", error: true, content: await errorText(error) };
   return { role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model };
 }
-function push(row, m) { row.data.msgs = [...(row.data.msgs || []), m].slice(-80); }
+function push(row, m) { row.data.msgs = [...(row.data.msgs || []), m].slice(-80); row.data.at = Date.now(); }
 function speakReply(m, byVoice) {
   if (!m.error && (speakOn || byVoice)) speak(m.content).then((done) => { if (done && byVoice) listen(true); });
 }
 // Runs one turn in a chat: the user's message is already in it.
 async function answerIn(row, context, byVoice) {
-  busy = row.id ?? "main"; render();
+  busy = row.id ?? "new"; render();
   const m = await ask(row, context);
   push(row, m); busy = null;
   await save(row); render();
@@ -650,33 +673,52 @@ function spaceContext(id) {
 }
 
 /* ---------- бағыттау ---------- */
-// The server asks a model which project chat fits; an older server without it (caps.projects) keeps everything on the main page.
-async function routeTo(text, chats) {
-  if (!caps.projects || !chats.length) return null;
-  const targets = chats.map((c) => { const p = rowById(c.data.project); return { id: c.id, label: `${p.data.name} › ${c.data.name}`, about: p.data.desc || "" }; });
+// The server asks a model which target fits and answers with its id (or null). An older server without it (caps.projects) routes nothing.
+async function routeTo(text, targets) {
+  if (!caps.projects || !targets.length) return null;
   const { data, error } = await sb.functions.invoke("assistant", { body: { action: "route", text, targets, models: store.get("hub.models", []) } });
-  return !error && data?.target ? rowById(data.target) : null;
+  return !error && targets.some((t) => t.id === data?.target) ? data.target : null;
 }
-const allProjectChats = () => projects().flatMap((p) => chatsOf(p.id));
+const chatTarget = (c) => { const p = rowById(c.data.project); return { id: c.id, label: `${p.data.name} › ${c.data.name}`, about: p.data.desc || "" }; };
+const mainTargets = () => [
+  ...projects().flatMap((p) => chatsOf(p.id)).map(chatTarget),
+  ...Object.entries(APPS).map(([id, a]) => ({ id: "space:" + id, label: `Space: ${a.name} (${a.app})`, about: a.sub })),
+];
+// The main page is a dispatcher: a task goes to a project chat or a space, anything else opens a new standalone chat.
 async function sendMain(text, byVoice) {
-  const main = H.main;
-  push(main, { role: "user", content: text });
-  busy = main.id ?? "main"; render();
-  const target = await routeTo(text, allProjectChats()).catch(() => null);
-  if (!target) { busy = null; return answerIn(main, "", byVoice); }
-  // The main page keeps a link; the work goes on inside that project's chat, which opens.
-  push(main, { role: "assistant", route: target.id });
-  busy = null; await save(main);
-  push(target, { role: "user", content: text, from: "main" });
-  if (S.kind === "main") go({ kind: "project", id: target.data.project, chat: target.id, tab: "chat" });
-  await answerIn(target, projectContext(rowById(target.data.project), target), byVoice);
+  busy = "routing"; render();
+  const id = await routeTo(text, mainTargets()).catch(() => null);
+  busy = null;
+  if (id?.startsWith("space:")) {
+    const sp = id.slice(6), c = spaceChat(sp) || await create("hub_chat", { space: sp, name: APPS[sp].name, msgs: [] });
+    push(c, { role: "user", content: text, from: "main" });
+    go({ kind: "space", id: sp, chat: null, tab: "chat" });
+    return answerIn(c, spaceContext(sp), byVoice);
+  }
+  const target = id && rowById(id);
+  if (target) {
+    push(target, { role: "user", content: text, from: "main" });
+    go({ kind: "project", id: target.data.project, chat: target.id, tab: "chat" });
+    return answerIn(target, projectContext(rowById(target.data.project), target), byVoice);
+  }
+  go({ kind: "chat", id: null, chat: null, tab: "chat" });
+  return sendFree(text, byVoice);
+}
+async function sendFree(text, byVoice) {
+  let c = S.id ? rowById(S.id) : null;
+  if (!c) {
+    c = await create("hub_chat", { name: chatName(text), msgs: [], at: Date.now() }).catch(() => ({ id: null, app: "hub_chat", data: { name: chatName(text), msgs: [] } }));
+    if (S.kind === "chat") S.id = c.id;
+  }
+  push(c, { role: "user", content: text });
+  await answerIn(c, "", byVoice);
 }
 async function sendProject(text, byVoice) {
   const p = proj(), chats = chatsOf(p.id);
   let c = S.chat ? rowById(S.chat) : null;
   if (!c) {
     busy = "routing"; render();
-    c = (await routeTo(text, chats).catch(() => null)) || chats[0] || await create("hub_chat", { project: p.id, name: "Жалпы", icon: "hash", msgs: [] });
+    c = rowById(await routeTo(text, chats.map(chatTarget)).catch(() => null)) || chats[0] || await create("hub_chat", { project: p.id, name: "Жалпы", icon: "hash", msgs: [] });
     busy = null; S.chat = c.id;
   }
   push(c, { role: "user", content: text });
@@ -694,6 +736,7 @@ async function send(text, byVoice = false) {
   try {
     if (S.kind === "project" && S.tab === "chat") await sendProject(text, byVoice);
     else if (S.kind === "space" && S.tab === "chat") await sendSpace(text, byVoice);
+    else if (S.kind === "chat") await sendFree(text, byVoice);
     else { if (S.kind !== "main") go({ kind: "main", id: null, chat: null, tab: "chat" }); await sendMain(text, byVoice); }
   } catch (e) { busy = null; toast("Қате: " + (e.message || e)); render(); }
 }
@@ -705,14 +748,14 @@ $("input").addEventListener("input", grow);
 /* ---------- басты бет ---------- */
 function renderMain(v) {
   v.replaceChildren();
-  if (H.main?.data.msgs?.length) return thread(H.main, v);
   const ps = projects();
   const sugg = [
     ...ps.slice(0, 2).map((p) => [chatsOf(p.id)[0] ? `${p.data.name}: жаңа тапсырма` : p.data.name, `→ ${p.data.name}`, p.id]),
     ["Кофеге 1500 теңге жұмсадым", "→ Қаржы"], ["Ертең не істеуім керек?", "→ Жоспар"], ["serendipity сөзін сөздікке қос", "→ Тіл үйрену"],
   ].slice(0, 4);
   v.innerHTML = `
-    <div class="hello">${logoHtml("lifehub", 64)}<h2>Сәлем! Не істейміз?</h2><p>Тапсырманы осында жаз. Қай жобаға, қай чатқа жататынын өзім анықтап, жұмысты сонда жалғастырамын.</p></div>
+    <div class="hello">${logoHtml("lifehub", 64)}<h2>Сәлем! Не істейміз?</h2><p>Тапсырманы осында жаз: қай жобаға, қай кеңістікке жататынын өзім анықтап, жұмысты сонда жалғастырамын. Ешқайсысына жатпаса, жаңа чат ашамын.</p></div>
+    ${busy === "routing" ? `<div class="tip routing">${ic("arrow", 16)}<span>Қай жерге жататынын анықтап жатырмын…</span></div>` : ""}
     <section class="brief glass">
       <div class="brief-h">${ic("sun", 18)}Бүгін <small>${esc(localNow().split(", ")[1])}, ${new Date().getDate()} ${["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"][new Date().getMonth()]}</small></div>
       <div class="brief-grid">
@@ -725,6 +768,14 @@ function renderMain(v) {
     ${!ps.length ? `<div class="tip">${ic("brain", 16)}<span>Жоба құрсаң (мыс., «Сынып жетекшілік»), басты беттегі тапсырмалар сол жобаның керекті чатына өзі түседі. <button class="btn link" type="button" data-add-project>Жоба құру</button></span></div>` : ""}
     <div class="sugg" style="margin-top:1rem">${sugg.map(([t, r, pid]) => `<button class="glass" type="button" ${pid ? `data-project="${pid}"` : `data-say="${esc(t)}"`}>${esc(t)}<small>${esc(r)}</small></button>`).join("")}</div>`;
   loadBrief();
+}
+/* ---------- жай чат ---------- */
+function renderFreeChat(v) {
+  v.replaceChildren();
+  const c = S.id ? rowById(S.id) : null;
+  if (c?.data.msgs?.length || busy === "new") return thread(c, v);
+  v.innerHTML = `<div class="hello">${logoHtml("lifehub", 56)}<h2>Жаңа чат</h2><p>Жобаға да, кеңістікке де жатпайтын кез келген сұрақ. Бұл чат ешқайда бағытталмайды.</p></div>
+    <div class="sugg">${["Сабаққа қызықты кіріспе ойлап бер", "Ата-аналар жиналысына кіріспе сөз жаз", "Демалыс күнге жоспар құр"].map((t) => `<button class="glass" type="button" data-say="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
 }
 async function monthTotals() {
   const d = new Date(), month = localNow().slice(0, 7), page = 1000;
@@ -995,6 +1046,12 @@ function modal(html, onSubmit) {
 }
 const closeModal = () => { $("modal").hidden = true; };
 $("modal").addEventListener("click", (e) => { if (e.target === $("modal")) closeModal(); });
+function renameModal(c) {
+  if (!c) return;
+  modal(`<h3>Чаттың аты</h3><label class="lb">Аты<input class="in" id="rn-name" value="${esc(c.data.name || "")}" required maxlength="80"></label>`, async (f) => {
+    c.data.name = f.querySelector("#rn-name").value.trim() || c.data.name; await save(c); render();
+  });
+}
 function projectModal() {
   modal(`<h3>Жаңа жоба</h3>
     <label class="lb">Аты<input class="in" id="pj-name" placeholder="мыс: Сынып жетекшілік · 7B" required maxlength="80"></label>
@@ -1037,11 +1094,11 @@ document.addEventListener("click", async (e) => {
   const d = t.dataset;
   if (t.id === "scrim") { document.body.classList.remove("drawer"); t.hidden = true; }
   else if (d.close !== undefined) closeModal();
-  else if (d.new !== undefined) {
-    // A new chat on the main page: the old one is kept in the account, only the main page starts clean.
-    if (H.main?.data.msgs?.length) { const old = H.main; old.data.main = false; old.data.archived = true; await save(old); H.main = await create("hub_chat", { main: true, name: "Басты бет", msgs: [] }).catch(() => ({ id: null, app: "hub_chat", data: { main: true, msgs: [] } })); }
-    go({ kind: "main", id: null, chat: null, tab: "chat" });
-  }
+  else if (d.new !== undefined) go({ kind: "chat", id: null, chat: null, tab: "chat" }); // a draft: saved on the first message
+  else if (d.free) go({ kind: "chat", id: d.free, chat: null, tab: "chat" });
+  else if (d.moreChats !== undefined) { showAllChats = !showAllChats; renderSide(); }
+  else if (d.renameChat !== undefined) renameModal(rowById(S.id));
+  else if (d.delFree !== undefined) { if (armed(t)) { const c = rowById(S.id); if (c && await removeRows([c])) { toast("Чат өшірілді"); go({ kind: "main", id: null }); } } }
   else if (d.nav) go({ kind: d.nav, id: null, chat: null, tab: "chat" });
   else if (d.project) go({ kind: "project", id: d.project, chat: null, tab: "chat", table: 0, note: 0, editNote: false });
   else if (d.chat) { const c = rowById(d.chat); if (c) go({ kind: "project", id: c.data.project, chat: c.id, tab: "chat" }); }
@@ -1361,7 +1418,7 @@ async function start(session) {
   checkVoice();
 }
 sb.auth.onAuthStateChange((_event, session) => {
-  if (!session) { startedFor = null; H.rows = []; H.loaded = false; H.main = null; $("app").hidden = true; $("login").hidden = false; return; }
+  if (!session) { startedFor = null; H.rows = []; H.loaded = false; S.kind = "main"; S.id = null; $("app").hidden = true; $("login").hidden = false; return; }
   setTimeout(() => start(session), 0); // outside the auth callback: supabase-js may wait on itself
 });
 $("logout").onclick = async () => { await sb.auth.signOut(); };
