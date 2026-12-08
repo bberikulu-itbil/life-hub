@@ -548,6 +548,8 @@ async function loadHub() {
   else H.rows = data;
   if (!error) {
     // The main page is now a dispatcher with no thread: its old chat becomes a standalone one.
+    // Chats the old "Жаңа чат" button archived kept the main page's name.
+    for (const m of of("hub_chat", (d) => !d.main && !d.project && !d.space && d.name === "Басты бет")) { m.data.name = "Бұрынғы чат"; delete m.data.archived; await save(m); }
     for (const m of of("hub_chat", (d) => d.main)) {
       m.data.main = false; delete m.data.archived;
       if (m.data.msgs?.length) { m.data.name = m.data.name === "Басты бет" ? "Бұрынғы чат" : m.data.name; await save(m); }
@@ -720,13 +722,16 @@ async function answerIn(row, context, byVoice) {
 
 /* ---------- контекст: жоба не кеңістік не біледі ---------- */
 // Phone numbers stay on the device unless the project allows them: free models may keep what they are sent.
-const maskPhones = (s) => String(s).replace(/\+?\d[\d\s()\-]{6,}\d/g, "[телефон]");
+const maskPhones = (s) => String(s).replace(/\+?\d[\d\s()\-]{6,}\d/g, (m) => /^\d{4}-\d{2}-\d{2}$/.test(m) ? m : "[телефон]");
+// Free models misread ISO dates when they write them out in Kazakh; the context gives both forms.
+const KK_MONTHS = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"];
+const kkDates = (s) => String(s).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m, y, mo, d) => +mo >= 1 && +mo <= 12 ? `${+d} ${KK_MONTHS[mo - 1]} ${y}` : m);
 function projectContext(p, chat) {
   const mask = p.data.maskPhones !== false ? maskPhones : (s) => String(s);
   const parts = [`Project: ${p.data.name}`, p.data.desc && `About: ${p.data.desc}`, p.data.role && `Your role in this project: ${p.data.role}`,
     chat && `Current chat: ${chat.data.name} (other chats: ${chatsOf(p.id).filter((c) => c !== chat).map((c) => c.data.name).join(", ") || "none"})`];
   for (const t of tablesOf(p.id)) {
-    const rows = (t.data.rows || []).slice(0, 200).map((r) => r.map((v) => mask(v).replace(/\s*\|\s*/g, " / ")).join(" | "));
+    const rows = (t.data.rows || []).slice(0, 200).map((r) => r.map((v) => kkDates(mask(v)).replace(/\s*\|\s*/g, " / ")).join(" | "));
     parts.push(`Table «${t.data.name}» (${(t.data.rows || []).length} rows)\n${(t.data.cols || []).join(" | ")}\n${rows.join("\n")}`);
   }
   for (const n of notesOf(p.id)) parts.push(`Note «${n.data.name}»\n${mask(n.data.md || "").slice(0, 4000)}`);

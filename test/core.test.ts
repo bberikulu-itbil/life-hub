@@ -190,3 +190,9 @@ test("toolsFor drops the save tools of switched-off apps only", () => {
   const names = toolsFor(["money"]).map((t) => t.function.name);
   assert.ok(!names.includes("add_transaction") && names.includes("list_items") && names.includes("add_task"));
 });
+
+test("rankFree puts strong free models before small and experimental ones", () => {
+  const list = ["~recursive/flint-latest:free", "recursive/flint-v1.1:free", "scaledown/toolcall:free", "liquid/lfm-3-1.7b:free",
+    "nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "google/gemma-4-31b-it:free"];
+  assert.deepEqual(rankFree(list).slice(0, 2), ["google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"]);
+});
