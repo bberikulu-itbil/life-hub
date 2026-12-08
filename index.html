@@ -2,8 +2,7 @@
 <html lang="kk" data-app="lifehub">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<script>addEventListener('gesturestart', e => e.preventDefault()); // iOS Safari user-scalable=no-ды елемейді: екі саусақпен үлкейтуді тоқтатамыз</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Life Hub</title>
 <meta name="theme-color" content="#eef1f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141925" media="(prefers-color-scheme: dark)">
@@ -13,130 +12,225 @@
 <link rel="stylesheet" href="brand/tokens.css">
 <style>
 html{touch-action:manipulation} /* екі рет басқанда үлкеймесін */
-/* Liquid Glass (Life Hub дизайн жүйесі): түсті бұлттар үстінде шыны беттер; акцент — Life Hub графиті, түс қосымша логотиптерінен келеді. */
+/* Liquid Glass (Life Hub дизайн жүйесі). Каркас: бүйір тізім (Басты бет, Жобалар, Кеңістіктер), ортада чат не жоба беті. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 html { background: var(--bg); }
-body { margin: 0; color: var(--ink); font: 16px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+body { margin: 0; color: var(--ink); font: 16px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; overflow: hidden; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; transition: background .4s;
   background: radial-gradient(38% 32% at 12% 8%, var(--blob1), transparent 70%), radial-gradient(34% 30% at 92% 22%, var(--blob2), transparent 70%), radial-gradient(44% 38% at 55% 98%, var(--blob3), transparent 70%); }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-h1, h2 { margin: 0; text-wrap: balance; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
 .ic { flex: none; }
 .logo { display: block; flex: none; border-radius: 22%; }
-
-/* шыны беттер */
+.muted { color: var(--mute); }
 .glass, .glass-2 { background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--gb); box-shadow: var(--shadow-glass); }
 .glass-2 { background: var(--sheen), var(--glass-2); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--glass-2); } }
 @media (prefers-reduced-transparency: reduce) { .glass, .glass-2 { background: var(--glass-2); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
-/* каркас: телефонда төменгі капсула, компьютерде бүйір панель */
-.gutter { padding-left: max(var(--gutter), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter), env(safe-area-inset-right, 0px)); }
-.view { height: 100%; max-width: 820px; margin: 0 auto; overflow-y: auto; padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-bottom: calc(var(--nav-h) + 26px + env(safe-area-inset-bottom, 0px)); }
-.hd { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-sm); margin: .3rem 0 1rem; }
-.hd h1, .empty h1, .login h1 { font-size: 2.05rem; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
-.sec-h { font-size: 1.2rem; font-weight: 700; margin: 1.6rem 0 .6rem; }
-.muted { color: var(--mute); }
-
-#nav { position: fixed; z-index: 10; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  height: var(--nav-h); max-width: 480px; margin: 0 auto; display: flex; gap: 2px; padding: 6px; border-radius: var(--r-nav); }
-#nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; background: none; border-radius: 26px; color: var(--mute); }
-#nav button span { font-size: .64rem; font-weight: 500; }
-#nav button.on { color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, transparent); }
-.nav-brand { display: none; }
-@media (min-width: 900px) {
-  body { padding-left: 252px; }
-  #nav { top: 16px; bottom: 16px; left: 16px; right: auto; width: var(--sidebar); height: auto; max-width: none; margin: 0; flex-direction: column; gap: 4px; padding: 14px 10px; border-radius: var(--r-sheet); }
-  #nav button { flex: none; flex-direction: row; justify-content: flex-start; gap: .75rem; padding: .65rem .9rem; border-radius: var(--r-btn); color: var(--ink); }
-  #nav button span { font-size: .95rem; }
-  #nav button.on { color: var(--acc); font-weight: 600; }
-  #nav [data-view="settings"] { margin-top: auto; }
-  .nav-brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.1rem; padding: .2rem .5rem .9rem; }
-  .view { padding-top: 26px; padding-bottom: 24px; }
-  .chat-bar { display: none !important; }
-}
-
 /* кіру */
-.login { display: grid; align-content: center; justify-items: start; gap: 1rem; padding-bottom: 32px; }
+.login { height: 100%; max-width: 820px; margin: 0 auto; overflow-y: auto; display: grid; align-content: center; justify-items: start; gap: 1rem; padding: calc(env(safe-area-inset-top, 0px) + 14px) max(var(--gutter), env(safe-area-inset-right, 0px)) 32px max(var(--gutter), env(safe-area-inset-left, 0px)); }
+.login h1 { font-size: 2.05rem; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
 .login p { margin: 0; color: var(--mute); }
 .form { display: grid; gap: .5rem; width: 100%; max-width: 400px; padding: 1.1rem; border-radius: var(--r-sec); }
 label { font-size: .88rem; color: var(--mute); }
-input, textarea { width: 100%; background: color-mix(in srgb, var(--glass-2) 85%, transparent); border: 1px solid var(--line); border-radius: var(--r-input); padding: .65rem .8rem; }
-input:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); outline-offset: 0; }
-.msg-line { min-height: 1.5em; margin: 0; font-size: .88rem; color: var(--mute); }
+input, textarea, select { background: color-mix(in srgb, var(--glass-2) 85%, transparent); border: 1px solid var(--line); border-radius: var(--r-input); padding: .6rem .8rem; }
+.form input, .in { width: 100%; }
+textarea.in { resize: vertical; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 0; }
+.msg-line { min-height: 1.5em; margin: 0; font-size: .88rem; color: var(--mute); white-space: pre-line; }
 
 /* батырмалар */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-xs); border: 1px solid var(--gb); background: var(--glass); border-radius: var(--r-btn); padding: .55rem 1rem; transition: transform .12s, opacity .2s; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--gap-xs); border: 1px solid var(--gb); background: var(--glass); border-radius: var(--r-btn); padding: .5rem .95rem; white-space: nowrap; transition: transform .12s, opacity .2s; font-size: .93rem; text-decoration: none; color: inherit; }
 .btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.primary { background: linear-gradient(160deg, var(--acc-2), var(--acc)); color: var(--acc-ink); border-color: transparent; box-shadow: var(--shadow-primary); font-weight: 600; }
 .btn.big { padding: .9rem 1rem; font-size: 1.06rem; font-weight: 600; border-radius: var(--r-card); }
+.btn.sm { padding: .3rem .7rem; font-size: .84rem; }
+.btn.ghost { background: none; border-color: var(--line); }
 .btn.link { border: 0; background: none; padding: .3rem 0; color: var(--acc); font-weight: 600; justify-self: start; }
-.back { display: inline-flex; align-items: center; gap: .1rem; border: 0; background: none; padding: .35rem 0; color: var(--acc); font-size: 1.05rem; font-weight: 500; }
-.icon-btn { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; color: var(--ink); }
+.btn.danger.armed { border-color: var(--warn); color: var(--warn); }
+.icon-btn { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; color: var(--ink); }
+.icon-btn:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.acts { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
 
-/* тізім */
-.list { list-style: none; margin: 0; padding: .25rem .9rem; border-radius: var(--r-list); }
-.lrow { display: flex; align-items: center; gap: var(--gap-md); width: 100%; border: 0; border-bottom: 1px solid var(--line); background: none; padding: .85rem 0; text-align: left; text-decoration: none; color: inherit; }
-.lrow:last-child { border-bottom: 0; }
-.lrow > span { flex: 1; min-width: 0; }
-.lrow > .tile-ic { flex: none; }
-.lrow small { display: block; color: var(--mute); font-size: .85rem; }
-.lrow .chev { color: var(--mute); }
-.tile-ic { flex: none; width: 40px; height: 40px; border-radius: 22%; display: grid; place-items: center; background: linear-gradient(160deg, var(--lifehub-acc-2), var(--lifehub-acc)); color: var(--lifehub-acc-ink); }
+/* каркас */
+.shell { display: flex; height: 100%; }
+.side { width: 272px; flex: none; margin: 12px 0 12px 12px; border-radius: var(--r-sheet); display: flex; flex-direction: column; padding: 14px 10px; gap: 2px; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.1rem; padding: .1rem .5rem .7rem; }
+.new-chat { display: flex; align-items: center; gap: .6rem; border: 1px solid var(--gb); background: var(--glass); border-radius: var(--r-btn); padding: .6rem .8rem; font-weight: 600; margin-bottom: .5rem; }
+.side-h { display: flex; justify-content: space-between; align-items: center; font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); padding: .8rem .7rem .3rem; }
+.side-h button { border: 0; background: none; color: var(--mute); padding: 2px; border-radius: 8px; display: grid; }
+.side-h button:hover { color: var(--ink); }
+.item { display: flex; align-items: center; gap: .7rem; width: 100%; border: 0; background: none; text-align: left; padding: .48rem .7rem; border-radius: var(--r-btn); color: var(--ink); text-decoration: none; }
+.item:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.item.on { background: color-mix(in srgb, var(--acc) 13%, transparent); color: var(--acc); font-weight: 600; }
+.item .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .nm small { display: block; font-size: .74rem; color: var(--mute); font-weight: 400; }
+.sicon { width: 26px; height: 26px; border-radius: 22%; display: grid; place-items: center; color: #fff; flex: none; }
+.sub { display: grid; gap: 1px; margin: 0 0 .3rem 1.55rem; padding-left: .55rem; border-left: 1px solid var(--line); }
+.sub .item { padding: .32rem .6rem; font-size: .9rem; }
+.sub .item .ic { opacity: .7; }
+.side-empty { font-size: .84rem; color: var(--mute); padding: .2rem .7rem .4rem; }
+.side-foot { margin-top: auto; padding-top: .6rem; border-top: 1px solid var(--line); display: grid; gap: 2px; }
+.me { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; font-size: .86rem; color: var(--mute); min-width: 0; }
+.me span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ava { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, var(--lifehub-acc-2), var(--lifehub-acc)); color: #fff; font-weight: 700; font-size: .8rem; }
 
-/* ассистент */
-.chat { display: flex; flex-direction: column; overflow: hidden; }
-.chat-bar { flex: none; display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.1rem; padding-bottom: .4rem; }
-.empty { flex: 1; overflow-y: auto; display: grid; align-content: center; gap: 1rem; padding-block: .5rem; }
-.empty p { margin: 0; color: var(--mute); max-width: 52ch; }
-.apps-line { display: flex; flex-wrap: wrap; gap: .4rem; }
-.apps-line span { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .75rem .2rem .25rem; border-radius: var(--r-pill); font-size: .88rem; }
-.log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: .75rem; padding-block: .5rem 1rem; }
-.msg { max-width: 88%; padding: .65rem .9rem; border-radius: var(--r-card); display: grid; gap: .5rem; min-width: 0; }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; }
+.top { display: flex; align-items: center; gap: .6rem; padding: calc(env(safe-area-inset-top, 0px) + 14px) 20px 8px; min-height: 60px; }
+.top h1 { font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.top h1 > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .sp { flex: 1; }
+.menu-btn { display: none; }
+.crumb { display: flex; align-items: center; gap: .35rem; min-width: 0; }
+.crumb button { border: 0; background: none; padding: 0; font-weight: 500; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumb button:hover { color: var(--ink); }
+.crumb .sep { color: var(--mute); opacity: .6; }
+.crumb .cur { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabs { display: inline-flex; gap: 2px; padding: 4px; border-radius: 99px; flex: none; }
+.tabs button { border: 0; background: none; padding: .35rem .9rem; border-radius: 99px; font-size: .9rem; color: var(--mute); font-weight: 500; }
+.tabs button.on { background: var(--glass-2); color: var(--ink); box-shadow: 0 1px 4px var(--sh); }
+.scroll { flex: 1; overflow-y: auto; }
+.col { max-width: 800px; margin: 0 auto; padding: 8px 20px 24px; }
+
+/* чат */
+.hello { display: grid; justify-items: center; text-align: center; gap: .7rem; padding: 5vh 0 1.2rem; }
+.hello h2 { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.hello p { margin: 0; color: var(--mute); max-width: 470px; }
+.brief { border-radius: var(--r-sec); padding: 1rem 1.1rem; display: grid; gap: .6rem; margin-bottom: 1rem; }
+.brief-h { display: flex; align-items: center; gap: .5rem; font-weight: 700; }
+.brief-h small { margin-left: auto; color: var(--mute); font-weight: 400; }
+.brief-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.bstat { background: color-mix(in srgb, var(--glass-2) 70%, transparent); border: 1px solid var(--line); border-radius: var(--r-card); padding: .7rem .8rem; display: grid; gap: .15rem; text-align: left; }
+.bstat b { font-size: 1.25rem; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.bstat small { color: var(--mute); font-size: .8rem; display: flex; align-items: center; gap: .35rem; }
+.sugg { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.sugg button { text-align: left; border-radius: var(--r-card); padding: .75rem .9rem; font-size: .92rem; display: grid; gap: .1rem; }
+.sugg button small { color: var(--mute); font-size: .78rem; }
+.log { display: flex; flex-direction: column; gap: .8rem; padding-top: .5rem; }
+.msg { max-width: 88%; padding: .65rem .95rem; border-radius: 20px; display: grid; gap: .5rem; min-width: 0; }
 .msg .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.user { align-self: flex-end; background: linear-gradient(160deg, var(--acc-2), var(--acc)); color: var(--acc-ink); border-bottom-right-radius: var(--r-xs); }
 .msg.assistant, .msg.err { align-self: flex-start; border-bottom-left-radius: var(--r-xs); }
 .msg.err { border-color: var(--warn); color: var(--warn); font-size: .95rem; }
-.meta { font: .8rem var(--font-mono); color: var(--mute); overflow-wrap: anywhere; }
-.acts { display: flex; flex-wrap: wrap; gap: .4rem; }
-.chip { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-pill); padding: .2rem .75rem; font-size: .88rem; background: var(--glass-2); }
+.msg .from { font-size: .72rem; opacity: .85; display: flex; align-items: center; gap: .25rem; }
+.meta { font: .76rem var(--font-mono); color: var(--mute); overflow-wrap: anywhere; }
+.chip { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-pill); padding: .2rem .75rem; font-size: .86rem; background: var(--glass-2); }
 .chip:has(img) { padding-left: .25rem; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.bad { border-color: var(--warn); color: var(--warn); text-decoration: line-through; }
+.route { display: inline-flex; align-items: center; gap: .45rem; font-size: .86rem; font-weight: 600; padding: .3rem .75rem .3rem .35rem; border-radius: 99px; background: color-mix(in srgb, var(--acc) 12%, transparent); color: var(--acc); justify-self: start; border: 0; max-width: 100%; text-align: left; }
 .typing { display: inline-flex; gap: 5px; padding: 14px 16px; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--mute); animation: blink 1.2s infinite both; }
 .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-.voice-msg { flex: none; margin: 0 0 .4rem; font-size: .88rem; color: var(--mute); }
-.composer { flex: none; display: flex; align-items: flex-end; gap: .3rem; padding: .35rem; border-radius: var(--r-sheet); }
+.composer-wrap { padding: 4px 20px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+.voice-msg { max-width: 800px; margin: 0 auto .4rem; font-size: .88rem; color: var(--mute); }
+.composer { max-width: 800px; margin: 0 auto; display: flex; align-items: flex-end; gap: .3rem; padding: .35rem; border-radius: var(--r-sheet); }
 .composer:focus-within { box-shadow: var(--shadow-glass), 0 0 0 2px var(--acc); }
-.composer textarea { flex: 1; min-width: 0; resize: none; max-height: 160px; min-height: 44px; border: 0; background: none; padding: .62rem .35rem; line-height: 1.4; }
+.composer textarea { flex: 1; min-width: 0; resize: none; max-height: 160px; min-height: 42px; border: 0; background: none; padding: .6rem .35rem; line-height: 1.4; }
 .composer textarea:focus-visible { outline: none; }
-.lang-btn { flex: none; height: 44px; min-width: 52px; padding: 0 .6rem; border-radius: 22px; border: 1px solid var(--line); background: var(--glass-2); font-size: .8rem; font-weight: 700; letter-spacing: .04em; }
+.lang-btn { flex: none; height: 42px; min-width: 52px; padding: 0 .6rem; border-radius: 21px; border: 1px solid var(--line); background: var(--glass-2); font-size: .8rem; font-weight: 700; letter-spacing: .04em; }
 .send { background: linear-gradient(160deg, var(--acc-2), var(--acc)); color: var(--acc-ink); box-shadow: var(--shadow-primary); }
+.send:hover { background: linear-gradient(160deg, var(--acc-2), var(--acc)); }
 .send:disabled { opacity: .45; cursor: default; }
 .mic.on { background: var(--warn); color: #fff; animation: pulse 1.4s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--warn) 25%, transparent); } }
 
-/* қосымшалар */
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-@media (min-width: 560px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .5rem; text-align: left; padding: .9rem; border-radius: var(--r-list); min-width: 0; transition: transform .12s; }
+/* жоба */
+.p-head { display: flex; gap: .9rem; align-items: center; margin: .3rem 0 1rem; }
+.p-head h2 { font-size: 1.4rem; }
+.p-head p { margin: .15rem 0 0; color: var(--mute); font-size: .92rem; }
+.pills { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.pill { display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--line); background: color-mix(in srgb, var(--glass-2) 70%, transparent); border-radius: 99px; padding: .3rem .75rem; font-size: .85rem; color: var(--ink); }
+.clist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
+.citem { text-align: left; border-radius: var(--r-card); padding: .85rem .9rem; display: grid; gap: .35rem; align-content: start; }
+.citem b { display: flex; align-items: center; gap: .5rem; }
+.citem small { color: var(--mute); font-size: .82rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.citem.new { border: 1px dashed var(--line); background: none; box-shadow: none; place-content: center; justify-items: center; color: var(--mute); min-height: 92px; }
+.tip { display: flex; gap: .55rem; align-items: flex-start; font-size: .86rem; color: var(--mute); padding: .65rem .8rem; border-radius: 14px; background: color-mix(in srgb, var(--acc) 7%, transparent); margin-top: .8rem; }
+.tip .ic { color: var(--acc); margin-top: 2px; }
+.tip.warn { background: color-mix(in srgb, var(--star) 14%, transparent); }
+.tip.warn .ic { color: var(--star-ink); }
+
+/* кестелер */
+.tbar { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .8rem; }
+.chipset { display: flex; gap: .35rem; flex-wrap: wrap; }
+.chipset button { border: 1px solid var(--line); background: color-mix(in srgb, var(--glass-2) 60%, transparent); border-radius: 99px; padding: .3rem .8rem; font-size: .88rem; display: inline-flex; gap: .4rem; align-items: center; }
+.chipset button.on { background: var(--acc); color: var(--acc-ink); border-color: transparent; font-weight: 600; }
+.chipset button small { opacity: .7; font-size: .76rem; }
+.search { display: flex; align-items: center; gap: .4rem; margin-left: auto; padding: .1rem .7rem; border-radius: 99px; border: 1px solid var(--line); background: color-mix(in srgb, var(--glass-2) 70%, transparent); color: var(--mute); }
+.search input { border: 0; background: none; outline: none; width: 150px; font-size: .88rem; color: var(--ink); padding: .35rem 0; }
+.tbl-wrap { overflow-x: auto; border-radius: var(--r-card); border: 1px solid var(--line); background: color-mix(in srgb, var(--glass-2) 75%, transparent); }
+table.tbl { border-collapse: collapse; width: 100%; font-size: .88rem; }
+.tbl th { text-align: left; font-weight: 600; color: var(--mute); font-size: .78rem; padding: .55rem .75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl td { padding: .5rem .75rem; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 60px; }
+.tbl td[contenteditable]:focus { outline: 2px solid var(--acc); outline-offset: -2px; background: var(--paper); }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover td { background: color-mix(in srgb, var(--acc) 5%, transparent); }
+.tbl .num { color: var(--mute); width: 1%; min-width: 0; }
+.tbl .x { width: 1%; min-width: 0; padding: 0 .3rem; }
+.tbl .x button { border: 0; background: none; color: var(--mute); border-radius: 8px; padding: 3px; display: grid; opacity: 0; }
+.tbl tr:hover .x button, .tbl .x button:focus-visible, .tbl .x button.armed { opacity: 1; }
+.tbl .x button.armed { color: var(--warn); }
+.tfoot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; font-size: .84rem; color: var(--mute); }
+.empty-box { text-align: center; color: var(--mute); padding: 2rem 1rem; border: 1px dashed var(--line); border-radius: var(--r-card); }
+
+/* жазбалар */
+.notes { display: grid; grid-template-columns: 220px 1fr; gap: .8rem; align-items: start; }
+.nlist { display: grid; gap: 2px; }
+.ndoc { border-radius: var(--r-sec); padding: 1.1rem 1.3rem; min-width: 0; }
+.ndoc-h { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem; font-size: .84rem; color: var(--mute); }
+.ndoc-h .sp { flex: 1; }
+.md { overflow-wrap: anywhere; }
+.md h1 { font-size: 1.45rem; margin: 0 0 .6rem; }
+.md h2 { font-size: 1.1rem; margin: 1.1rem 0 .4rem; }
+.md h3 { font-size: 1rem; margin: .9rem 0 .3rem; }
+.md p { margin: .35rem 0; }
+.md ul { margin: .3rem 0; padding-left: 1.3rem; }
+.md code { font-family: var(--font-mono); font-size: .85em; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: .05rem .35rem; border-radius: 6px; }
+.ndoc textarea { width: 100%; min-height: 340px; font-family: var(--font-mono); font-size: .86rem; }
+
+/* карталар, қосқыштар */
+.card { border-radius: var(--r-sec); padding: var(--sec-pad); display: grid; gap: .7rem; margin-bottom: var(--sec-gap); }
+.card h2 { font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: .5rem; }
+.card h2 small { margin-left: auto; font-weight: 400; color: var(--mute); font-size: .82rem; }
+.hint { margin: 0; color: var(--mute); font-size: .88rem; max-width: 62ch; }
+.lb { display: grid; gap: .3rem; }
+.tool { display: flex; align-items: center; gap: .7rem; padding: .55rem .7rem; border-radius: 14px; background: color-mix(in srgb, var(--glass-2) 60%, transparent); border: 1px solid var(--line); }
+.tool .nm { flex: 1; min-width: 0; color: var(--ink); font-size: .95rem; }
+.tool .nm small { display: block; color: var(--mute); font-size: .78rem; }
+.sw { position: relative; width: 44px; height: 26px; flex: none; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.sw i { position: absolute; inset: 0; border-radius: 99px; background: color-mix(in srgb, var(--ink) 18%, transparent); transition: background .2s; }
+.sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.sw input:checked + i { background: var(--good); }
+.sw input:checked + i::after { transform: translateX(18px); }
+.tag { font-size: .72rem; font-weight: 600; border-radius: 99px; padding: .05rem .55rem; white-space: nowrap; }
+.tag.good { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good-ink); }
+.tag.off { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--mute); }
+.mem { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.mem li { display: flex; align-items: flex-start; gap: .6rem; padding: .6rem .7rem; border-radius: 14px; background: color-mix(in srgb, var(--glass-2) 60%, transparent); border: 1px solid var(--line); font-size: .93rem; }
+.mem li span { flex: 1; overflow-wrap: anywhere; }
+.mem li button { border: 0; background: none; color: var(--mute); padding: 2px; border-radius: 8px; display: grid; }
+.mem li button:hover, .mem li button.armed { color: var(--warn); }
+.add-row { display: flex; gap: .5rem; }
+.add-row input { flex: 1; min-width: 0; }
+
+/* қосымшалар мен жазбалар */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .75rem; }
+.tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .5rem; text-align: left; padding: .9rem; border-radius: var(--r-list); min-width: 0; transition: transform .12s; color: inherit; text-decoration: none; }
 .tile:active { transform: scale(.97); }
-.tile .logo { margin-bottom: .6rem; }
+.tile .logo, .tile .sicon { margin-bottom: .6rem; }
 .tile .count { grid-column: 2; grid-row: 1; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tile b, .tile small { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile b { font-size: 1.04rem; }
 .tile small { color: var(--mute); font-size: .85rem; }
-.detail-head { display: flex; align-items: center; gap: .8rem; margin: .4rem 0 1rem; }
-.detail-head > div { flex: 1; min-width: 0; }
-.detail-head h1 { font-size: 1.6rem; line-height: 1.2; font-weight: 800; letter-spacing: -.02em; }
-.detail-head small { color: var(--mute); }
+.list { list-style: none; margin: 0; padding: .25rem .9rem; border-radius: var(--r-list); }
 .summary { margin: 0 0 .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: start; gap: .25rem .75rem; padding: .8rem 0; border-bottom: 1px solid var(--line); }
 .row:last-child { border-bottom: 0; }
@@ -151,32 +245,54 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); out
 .note { color: var(--mute); padding: 1rem 0; }
 
 /* баптаулар */
-.sec { border-radius: var(--r-sec); padding: 1.05rem var(--sec-pad); margin: 0 0 var(--sec-gap); display: grid; gap: .6rem; }
-.sec h2 { display: flex; align-items: center; gap: .5rem; font-size: 1.2rem; font-weight: 700; }
-.hint { margin: 0; color: var(--mute); font-size: .88rem; max-width: 60ch; }
-.actions { display: flex; flex-wrap: wrap; gap: var(--gap-sm); }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chips button { font: .8rem var(--font-mono); background: var(--glass-2); border: 1px solid var(--line); border-radius: var(--r-pill); padding: .3rem .7rem; overflow-wrap: anywhere; text-align: left; }
 .stat { margin: 0; font-variant-numeric: tabular-nums; white-space: pre-line; }
 .check { display: flex; align-items: center; gap: .7rem; font-size: .95rem; color: var(--ink); }
 .check input { width: 20px; height: 20px; accent-color: var(--acc); }
+.prov { display: flex; align-items: center; gap: .7rem; padding: .6rem .7rem; border-radius: 14px; background: color-mix(in srgb, var(--glass-2) 60%, transparent); border: 1px solid var(--line); }
+.prov .nm { flex: 1; min-width: 0; }
+.prov .nm small { display: block; color: var(--mute); font-size: .8rem; }
+.pmark { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: .82rem; color: #fff; }
 
-@media (prefers-reduced-motion: reduce) { .typing i, .mic.on { animation: none; } .btn, .tile { transition: none; } }
+/* модаль, хабарлама */
+.backdrop { position: fixed; inset: 0; background: var(--backdrop); -webkit-backdrop-filter: var(--blur-backdrop); backdrop-filter: var(--blur-backdrop); z-index: 30; display: grid; place-items: center; padding: 16px; }
+.modal { width: 100%; max-width: 460px; max-height: calc(100% - 20px); overflow-y: auto; border-radius: var(--r-sheet); padding: 1.2rem; display: grid; gap: .8rem; }
+.modal h3 { font-size: 1.2rem; }
+.toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--toast); color: #fff; padding: .55rem 1rem; border-radius: 99px; font-size: .9rem; z-index: 40; max-width: calc(100% - 32px); }
+
+/* телефон */
+@media (max-width: 860px) {
+  .side { position: fixed; z-index: 25; top: 0; bottom: 0; left: 0; margin: 0; border-radius: 0 var(--r-sheet) var(--r-sheet) 0; width: min(300px, 86vw); transform: translateX(-105%); transition: transform .25s; padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  body.drawer .side { transform: none; }
+  .scrim { position: fixed; inset: 0; z-index: 24; background: var(--backdrop); }
+  .menu-btn { display: grid; }
+  .top { padding-left: 8px; padding-right: 10px; }
+  .col { padding-left: 14px; padding-right: 14px; }
+  .composer-wrap { padding-left: 10px; padding-right: 10px; }
+  .brief-grid { grid-template-columns: 1fr 1fr; }
+  .brief-grid .bstat:last-child { grid-column: span 2; }
+  .sugg { grid-template-columns: 1fr; }
+  #tabs-d { display: none !important; }
+  .tabs-wrap { padding: 0 14px 6px; overflow-x: auto; }
+  .notes { grid-template-columns: 1fr; }
+  .nlist { display: flex; overflow-x: auto; gap: .3rem; }
+  .nlist .item { width: auto; flex: none; border: 1px solid var(--line); border-radius: 99px; padding: .35rem .8rem; }
+  .nlist .item small { display: none; }
+  .search { margin-left: 0; width: 100%; }
+  .search input { width: 100%; }
+  .crumb button { max-width: 30vw; }
+}
+@media (min-width: 861px) { .scrim { display: none; } .tabs-wrap { display: none; } }
+@media (prefers-reduced-motion: reduce) { .typing i, .mic.on { animation: none; } .btn, .tile, .side { transition: none; } }
 </style>
 </head>
 <body>
-<nav id="nav" class="glass-2" aria-label="Бөлімдер" hidden>
-  <div class="nav-brand"><img class="logo" src="brand/logos/lifehub.svg" width="30" height="30" alt="">Life Hub</div>
-  <button type="button" data-view="chat"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Ассистент</span></button>
-  <button type="button" data-view="apps"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Қосымшалар</span></button>
-  <button type="button" data-view="settings"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>Баптаулар</span></button>
-</nav>
-
-<main id="login" class="view login gutter" hidden>
+<main id="login" class="login" hidden>
   <img class="logo" src="brand/logos/lifehub.svg" width="64" height="64" alt="">
   <div style="display:grid;gap:.3rem">
     <h1>Life Hub</h1>
-    <p>Барлық қосымшаларыңның басқару орталығы.</p>
+    <p>Барлық қосымшаларың мен жобаларыңның басқару орталығы.</p>
   </div>
   <form id="login-form" class="form glass">
     <label for="email">Email</label>
@@ -189,90 +305,79 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); out
   </form>
 </main>
 
-<main id="chat" class="view chat gutter" hidden>
-  <div class="chat-bar"><img class="logo" src="brand/logos/lifehub.svg" width="28" height="28" alt="">Life Hub</div>
-  <div id="empty" class="empty">
-    <img class="logo" src="brand/logos/lifehub.svg" width="72" height="72" alt="">
-    <h1>Сәлем! Не істейміз?</h1>
-    <p>Маған кез келген тапсырманы жаз — мен оны керекті қосымшаға өзім жіберемін.</p>
-    <div class="apps-line" id="apps-line"></div>
-    <div class="list glass" id="suggest"></div>
-  </div>
-  <div id="log" class="log" aria-live="polite"></div>
-  <p id="voice-msg" class="voice-msg" role="status" hidden></p>
-  <form id="composer" class="composer glass">
-    <button id="lang" class="lang-btn" type="button" aria-label="Сөйлеу тілін ауыстыру">ҚАЗ</button>
-    <textarea id="input" rows="1" placeholder="Hub-қа жаз…" aria-label="Хабарлама"></textarea>
-    <button id="mic" class="icon-btn mic" type="button" aria-label="Дауыспен айту" hidden>
-      <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
-    </button>
-    <button id="send" class="icon-btn send" type="submit" aria-label="Жіберу">
-      <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-    </button>
-  </form>
-</main>
-
-<main id="apps" class="view gutter" hidden>
-  <div id="apps-home">
-    <div class="hd"><h1>Қосымшалар</h1></div>
-    <div id="grid" class="grid"></div>
-    <h2 class="sec-h">MiniApp-тар</h2>
-    <div class="list glass">
-      <a class="lrow" href="broadcast/">
-        <span class="tile-ic"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></span>
-        <span>Broadcast<small>Топтарға жеке хабар: WhatsApp, Telegram</small></span>
-        <svg class="ic chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-      </a>
+<div class="shell" id="app" hidden>
+  <aside class="side glass-2" id="side" aria-label="Бүйір тізім"></aside>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu-btn" id="menu" type="button" aria-label="Мәзір"></button>
+      <h1 id="title"></h1>
+      <span class="sp"></span>
+      <div class="tabs glass" id="tabs-d" role="tablist"></div>
+    </header>
+    <div class="tabs-wrap"><div class="tabs glass" id="tabs-m" role="tablist"></div></div>
+    <div class="scroll" id="scroll">
+      <div class="col">
+        <div id="view"></div>
+        <div id="settings" hidden>
+          <section class="card glass">
+            <h2>ЖИ провайдерлері</h2>
+            <p class="hint">Hub модельдерді ретімен сынайды: біреуі жауап бермесе немесе лимиті бітсе, келесісіне өзі ауысады. Кілттер Supabase-те (Edge Functions → Secrets) құпия сақталады, бетке ешқашан келмейді.</p>
+            <div id="providers" style="display:grid;gap:.45rem"></div>
+          </section>
+          <section class="card glass">
+            <h2>Модельдер</h2>
+            <p class="hint">OpenRouter-дегі өз модельдерің, ретімен. Тізімнің соңына OpenRouter-дің тегін модельдері өзі қосылады, сондықтан бос қалдыруға да болады.</p>
+            <label for="models">Менің модельдерім, әр жолға біреу</label>
+            <textarea id="models" class="in" rows="4" placeholder="провайдер/модель-атауы"></textarea>
+            <div class="acts">
+              <button id="save-models" class="btn primary" type="button">Сақтау</button>
+              <button id="show-free" class="btn" type="button">Тегін модельдерді көрсету</button>
+            </div>
+            <p id="models-msg" class="msg-line" role="status"></p>
+            <div id="free-list" class="chips"></div>
+          </section>
+          <section class="card glass">
+            <h2>Дауыс</h2>
+            <label class="check"><input id="speak" type="checkbox"> Жазған хабарға да жауапты дауыстап оқу</label>
+            <label for="tts-voice">Қазақша дауыс</label>
+            <select id="tts-voice" class="in">
+              <option value="raya">Рая · ISSAI, құрылғыда, тегін (бір рет 21 МБ)</option>
+              <option value="iseke">Исеке · ISSAI, құрылғыда, тегін (бір рет 28 МБ)</option>
+              <option value="browser">Браузер дауысы</option>
+            </select>
+            <p id="voice-info" class="hint"></p>
+          </section>
+          <section class="card glass">
+            <h2>Бүгінгі лимит</h2>
+            <p id="quota" class="stat">Тексерілмеді</p>
+            <div class="acts"><button id="check-quota" class="btn" type="button">Тексеру</button></div>
+          </section>
+          <section class="card glass">
+            <h2>Аккаунт</h2>
+            <p id="acct" class="hint"></p>
+            <div class="acts"><button id="logout" class="btn" type="button">Шығу</button></div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div class="composer-wrap" id="composer-wrap">
+      <p id="voice-msg" class="voice-msg" role="status" hidden></p>
+      <form id="composer" class="composer glass">
+        <button id="lang" class="lang-btn" type="button" aria-label="Сөйлеу тілін ауыстыру">ҚАЗ</button>
+        <textarea id="input" rows="1" placeholder="Hub-қа жаз…" aria-label="Хабарлама"></textarea>
+        <button id="mic" class="icon-btn mic" type="button" aria-label="Дауыспен айту" hidden>
+          <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+        </button>
+        <button id="send" class="icon-btn send" type="submit" aria-label="Жіберу">
+          <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
     </div>
   </div>
-  <div id="detail" hidden>
-    <button id="back" class="back" type="button"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>Қосымшалар</button>
-    <div class="detail-head">
-      <img id="detail-logo" class="logo" width="52" height="52" alt="">
-      <div><h1 id="detail-title"></h1><small id="detail-sub"></small></div>
-      <a id="open-app" class="btn" hidden>Ашу</a>
-    </div>
-    <p id="summary" class="summary" hidden></p>
-    <ul id="rows" class="list glass"></ul>
-  </div>
-</main>
-
-<main id="settings" class="view gutter" hidden>
-  <div class="hd"><h1>Баптаулар</h1></div>
-  <section class="sec glass">
-    <h2>Модельдер</h2>
-    <p class="hint">Hub модельдерді осы ретпен сынайды: біреуі жауап бермесе немесе лимиті бітсе, келесісіне ауысады. Тізімнің соңына OpenRouter-дің тегін модельдері өзі қосылады, сондықтан бос қалдыруға да болады.</p>
-    <label for="models">Менің модельдерім, әр жолға біреу</label>
-    <textarea id="models" rows="4" placeholder="провайдер/модель-атауы"></textarea>
-    <div class="actions">
-      <button id="save-models" class="btn primary" type="button">Сақтау</button>
-      <button id="show-free" class="btn" type="button">Тегін модельдерді көрсету</button>
-    </div>
-    <p id="models-msg" class="msg-line" role="status"></p>
-    <div id="free-list" class="chips"></div>
-  </section>
-  <section class="sec glass">
-    <h2>Дауыс</h2>
-    <label class="check"><input id="speak" type="checkbox"> Жазған хабарға да жауапты дауыстап оқу</label>
-    <label for="tts-voice">Қазақша дауыс</label>
-    <select id="tts-voice" class="input">
-      <option value="raya">Рая · ISSAI, құрылғыда, тегін (бір рет 21 МБ)</option>
-      <option value="iseke">Исеке · ISSAI, құрылғыда, тегін (бір рет 28 МБ)</option>
-      <option value="browser">Браузер дауысы</option>
-    </select>
-    <p id="voice-info" class="hint"></p>
-  </section>
-  <section class="sec glass">
-    <h2>Бүгінгі лимит</h2>
-    <p id="quota" class="stat">Тексерілмеді</p>
-    <div class="actions"><button id="check-quota" class="btn" type="button">Тексеру</button></div>
-  </section>
-  <section class="sec glass">
-    <h2>Аккаунт</h2>
-    <p id="acct" class="hint"></p>
-    <div class="actions"><button id="logout" class="btn" type="button">Шығу</button></div>
-  </section>
-</main>
+</div>
+<div class="backdrop" id="modal" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script>
@@ -286,86 +391,193 @@ const HEALTH = { meal: "Тамақ", water: "Су", workout: "Жаттығу", s
 const join = (...xs) => xs.filter(Boolean).join(" · ");
 
 // Display side of the app registry; the assistant's side lives in the server function (core.ts).
-// brand: the app's logo in brand/logos/ and its palette in brand/tokens.css.
+// Each app is also a space in the sidebar: a chat that leans on that app, its records and a memory of its own.
 const APPS = {
-  lang:   { brand: "sozdik", name: "Sozdik", sub: "Тіл үйрену", tool: "add_word", url: "../til/", hint: "ubiquitous сөзін сөздікке қос", title: (d) => d.word, detail: (d) => join(d.translation, d.example) },
-  books:  { brand: "kitapp", name: "Kitapp", sub: "Кітаптар", tool: "add_book", url: "kitapp/", hint: "«Абай жолы» кітабын оқып жатырмын", title: (d) => d.title, detail: (d) => join(d.author, STATUS[d.status]) },
-  money:  { brand: "finsaulyq", name: "FinSaulyq", sub: "Қаржы", tool: "add_transaction", url: "finsaulyq/", hint: "Түскі асқа 2500 теңге жұмсадым", title: (d) => `${d.kind === "income" ? "+" : "−"}${money(d.amount)} ${cur(d.currency)}`, detail: (d) => join(d.category, d.note) },
-  jo_task: { brand: "jospar", name: "Jospar", sub: "Тапсырмалар", tool: "add_task", url: "jospar/", hint: "Жұмада 18:00-де 7B сыныбымен сынып сағаты", title: (d) => d.title, detail: (d) => join(d.due, d.time), check: true },
-  health: { brand: "densaulyq", name: "Densaulyq", sub: "Денсаулық", tool: "add_health_log", hint: "Бүгін 30 минут жүгірдім", title: (d) => join(HEALTH[d.type] || d.type, d.value), detail: (d) => d.note },
-  ideas:  { brand: "mindspace", name: "MindSpace", sub: "Ойлар мен зерттеулер", tool: "add_note", url: "mindspace/", hint: "Идея: олимпиада есептерінің банкі", title: (d) => d.text, detail: (d) => (d.tags || []).map((t) => "#" + t).join(" ") },
+  money:  { brand: "finsaulyq", name: "Қаржы", app: "FinSaulyq", sub: "Кіріс пен шығыс", tool: "add_transaction", url: "finsaulyq/", hint: "Түскі асқа 2500 теңге жұмсадым", title: (d) => `${d.kind === "income" ? "+" : "−"}${money(d.amount)} ${cur(d.currency)}`, detail: (d) => join(d.category, d.note), sugg: ["Кофеге 1500 теңге жұмсадым", "Бұл айда қанша жұмсадым?"] },
+  books:  { brand: "kitapp", name: "Кітаптар", app: "Kitapp", sub: "Оқу", tool: "add_book", url: "kitapp/", hint: "«Абай жолы» кітабын оқып жатырмын", title: (d) => d.title, detail: (d) => join(d.author, STATUS[d.status]), sugg: ["«Абай жолы» кітабын оқып жатырмын", "Қай кітаптарды оқыдым?"] },
+  jo_task: { brand: "jospar", name: "Жоспар", app: "Jospar", sub: "Тапсырмалар", tool: "add_task", url: "jospar/", hint: "Жұмада 18:00-де 7B сыныбымен сынып сағаты", title: (d) => d.title, detail: (d) => join(d.due, d.time), check: true, sugg: ["Ертең не істеуім керек?", "Жұмада 15:00-де әдістемелік бірлестік"] },
+  lang:   { brand: "sozdik", name: "Тіл үйрену", app: "Sozdik", sub: "Сөздік", tool: "add_word", url: "../til/", hint: "ubiquitous сөзін сөздікке қос", title: (d) => d.word, detail: (d) => join(d.translation, d.example), sugg: ["serendipity сөзін сөздікке қос", "Соңғы қосқан сөздерім"] },
+  ideas:  { brand: "mindspace", name: "Ойлар", app: "MindSpace", sub: "Ойлар мен зерттеулер", tool: "add_note", url: "mindspace/", hint: "Идея: олимпиада есептерінің банкі", title: (d) => d.text, detail: (d) => (d.tags || []).map((t) => "#" + t).join(" "), sugg: ["Идея: олимпиада есептерінің банкі", "#олимпиада тегіндегі ойларым"] },
+  health: { brand: "densaulyq", name: "Денсаулық", app: "Densaulyq", sub: "Тамақ, су, жаттығу, ұйқы", tool: "add_health_log", hint: "Бүгін 30 минут жүгірдім", title: (d) => join(HEALTH[d.type] || d.type, d.value), detail: (d) => d.note, sugg: ["Бүгін 30 минут жүгірдім", "2 стақан су іштім"] },
 };
 const TOOL_APP = Object.fromEntries(Object.entries(APPS).map(([id, a]) => [a.tool, id]));
-const SUGGEST = ["serendipity сөзін сөздікке қос", "Кофеге 1500 теңге жұмсадым", "Ертең 18:00-де ата-аналар жиналысы", "Бұл айда қанша жұмсадым?"];
 
+/* ---------- кішкене көмекшілер ---------- */
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage off: keep working in memory */ } },
 };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const logoHtml = (brand, s = 26) => `<img class="logo" src="brand/logos/${brand}.svg" width="${s}" height="${s}" alt="">`;
 const logo = (id, size) => { const i = el("img", "logo"); i.src = `brand/logos/${APPS[id].brand}.svg`; i.width = i.height = size; i.alt = ""; return i; };
-const CHEVRON = '<svg class="ic chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
-const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
-let chat = store.get("hub.chat", []);
-let busy = false;
-let view = "chat";
-
-/* ---------- views ---------- */
-function show(next) {
-  view = next;
-  for (const v of ["login", "chat", "apps", "settings"]) $(v).hidden = v !== next;
-  $("nav").hidden = next === "login";
-  for (const b of $("nav").querySelectorAll("button")) { b.classList.toggle("on", b.dataset.view === next); b.setAttribute("aria-current", b.dataset.view === next ? "page" : "false"); }
-  if (next === "apps") loadGrid();
-  if (next === "chat") renderChat();
+const P = {
+  menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+  hash: '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z"/><path d="M20 17v5H6.5A2.5 2.5 0 0 1 4 19.5"/>',
+  star: '<path d="M12 2l2.4 7.2H22l-6 4.5 2.3 7.3-6.3-4.6-6.3 4.6L8 13.7 2 9.2h7.6z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  arrow: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+  table: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  brain: '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24A2.5 2.5 0 0 1 9.5 2z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24A2.5 2.5 0 0 0 14.5 2z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
+  ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+};
+const ic = (n, s = 20, w = 2) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.hash}</svg>`;
+const ICONS = ["users", "user", "trophy", "target", "heart", "book", "star", "image", "hash"];
+const COLORS = ["#2563eb", "#d97706", "#9333ea", "#0f766e", "#be2f63", "#4b5563"];
+let toastT;
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => ($("toast").hidden = true), 2600); }
+// Two-step delete button: the first tap arms it, the second within 3 s does it.
+function armed(btn) {
+  if (btn.classList.contains("armed")) return true;
+  btn.classList.add("armed"); const t = btn.dataset.armText; if (t) { btn.dataset.text = btn.innerHTML; btn.textContent = t; }
+  setTimeout(() => { btn.classList.remove("armed"); if (btn.dataset.text) btn.innerHTML = btn.dataset.text; }, 3000);
+  return false;
 }
-for (const b of $("nav").querySelectorAll("button")) b.onclick = () => show(b.dataset.view);
 
-/* ---------- auth ---------- */
-let signup = false;
-$("mode-btn").onclick = () => {
-  signup = !signup;
-  $("login-btn").textContent = signup ? "Тіркелу" : "Кіру";
-  $("mode-btn").textContent = signup ? "Аккаунт бар ма? Кіру" : "Аккаунт жоқ па? Тіркелу";
-  $("password").autocomplete = signup ? "new-password" : "current-password";
-};
-$("login-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const email = $("email").value.trim(), password = $("password").value;
-  $("login-btn").disabled = true;
-  $("login-msg").textContent = "Күте тұр…";
-  const { data, error } = signup ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
-  $("login-btn").disabled = false;
-  if (error) {
-    const known = { "Invalid login credentials": "Email немесе құпиясөз қате.", "Email not confirmed": "Алдымен поштаңдағы растау сілтемесін бас." };
-    $("login-msg").textContent = known[error.message] || error.message;
-  } else if (signup && !data.session) {
-    $("login-msg").textContent = "Поштаңа растау хаты жіберілді. Сілтемені бас та, осында қайта кір.";
-  } else {
-    $("login-msg").textContent = "";
+/* ---------- деректер: бәрі items кестесінде ---------- */
+// hub_project {name, desc, role, icon, color, maskPhones} · hub_chat {project | space | main, name, icon, msgs}
+// hub_table {project, name, cols, rows} · hub_note {project, name, md} · hub_memory {space, text}
+const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory"];
+const H = { rows: [], loaded: false, main: null };
+const of = (app, pred = () => true) => H.rows.filter((r) => r.app === app && pred(r.data));
+const projects = () => of("hub_project");
+const chatsOf = (pid) => of("hub_chat", (d) => d.project === pid);
+const tablesOf = (pid) => of("hub_table", (d) => d.project === pid);
+const notesOf = (pid) => of("hub_note", (d) => d.project === pid);
+const memOf = (space) => of("hub_memory", (d) => d.space === space);
+const spaceChat = (space) => of("hub_chat", (d) => d.space === space)[0];
+const rowById = (id) => H.rows.find((r) => r.id === id);
+
+async function loadHub() {
+  const { data, error } = await sb.from("items").select("id, app, data, created_at").in("app", HUB).order("created_at");
+  if (error) { toast("Деректер жүктелмеді: " + error.message); H.rows = []; }
+  else H.rows = data;
+  H.main = of("hub_chat", (d) => d.main)[0] || null;
+  if (!H.main && !error) {
+    // The old chat lived in this browser only; it moves into the account so every device sees it.
+    const legacy = store.get("hub.chat", []).filter((m) => m.content && !m.error).map(({ role, content, actions, model }) => ({ role, content, actions, model }));
+    H.main = await create("hub_chat", { main: true, name: "Басты бет", msgs: legacy.slice(-40) }).catch(() => null);
+    if (H.main) localStorage.removeItem("hub.chat");
   }
-};
-sb.auth.onAuthStateChange((_event, session) => {
-  const email = session?.user?.email ?? "";
-  $("acct").textContent = email ? `Кірген: ${email}` : "";
-  show(session ? (view === "login" ? "chat" : view) : "login");
-  if (session && !serverStt) setTimeout(checkVoice, 0); // outside the auth callback: supabase-js may wait on itself
-});
-$("logout").onclick = async () => {
-  chat = [];
-  store.set("hub.chat", chat);
-  await sb.auth.signOut();
-};
+  H.main ||= { id: null, app: "hub_chat", data: { main: true, msgs: [] } }; // offline: works, but is not saved
+  H.loaded = true;
+}
+async function create(app, data) {
+  const { data: row, error } = await sb.from("items").insert({ app, data }).select("id, app, data, created_at").single();
+  if (error) throw error;
+  H.rows.push(row);
+  return row;
+}
+async function save(row) {
+  if (!row?.id) return;
+  const { error } = await sb.from("items").update({ data: row.data }).eq("id", row.id);
+  if (error) toast("Сақталмады: " + error.message);
+}
+const saveTimers = new Map();
+const saveSoon = (row) => { clearTimeout(saveTimers.get(row.id)); saveTimers.set(row.id, setTimeout(() => save(row), 700)); };
+async function removeRows(rows) {
+  const ids = rows.map((r) => r.id).filter(Boolean);
+  if (ids.length) { const { error } = await sb.from("items").delete().in("id", ids); if (error) return toast("Өшірілмеді: " + error.message), false; }
+  H.rows = H.rows.filter((r) => !ids.includes(r.id));
+  return true;
+}
 
-/* ---------- chat ---------- */
+/* ---------- күй және навигация ---------- */
+// kind: main | project | space | apps | settings
+const S = { kind: "main", id: null, chat: null, tab: "chat", table: 0, note: 0, editNote: false };
+let busy = null; // the chat row id (or "main") that waits for an answer
+let caps = {};
+const proj = () => rowById(S.id);
+const pIcon = (p, s = 26) => `<span class="sicon" style="background:${esc(p.data.color || COLORS[0])};width:${s}px;height:${s}px">${ic(p.data.icon || "hash", s * .58)}</span>`;
+function go(next) {
+  Object.assign(S, next);
+  document.body.classList.remove("drawer"); $("scrim").hidden = true;
+  render();
+}
+
+function renderSide() {
+  const on = (k, id) => S.kind === k && S.id === id;
+  const nav = (k, icon, label) => `<button class="item${S.kind === k ? " on" : ""}" type="button" data-nav="${k}">${ic(icon)}<span class="nm">${label}</span></button>`;
+  const ps = projects();
+  $("side").innerHTML = `
+    <div class="brand">${logoHtml("lifehub", 30)}Life Hub</div>
+    <button class="new-chat" type="button" data-new>${ic("edit", 18)}Жаңа чат</button>
+    <button class="item${S.kind === "main" ? " on" : ""}" type="button" data-nav="main">${logoHtml("lifehub")}<span class="nm">Басты бет</span></button>
+    <div class="side-h">Жобалар <button type="button" aria-label="Жоба қосу" data-add-project>${ic("plus", 16)}</button></div>
+    ${ps.length ? "" : `<div class="side-empty">Әзірге жоба жоқ. «+» басып құр.</div>`}
+    ${ps.map((p) => `<button class="item${on("project", p.id) && !S.chat ? " on" : ""}" type="button" data-project="${p.id}">${pIcon(p)}<span class="nm">${esc(p.data.name)}</span></button>
+      ${on("project", p.id) ? `<div class="sub">${chatsOf(p.id).map((c) => `<button class="item${S.chat === c.id ? " on" : ""}" type="button" data-chat="${c.id}">${ic(c.data.icon || "hash", 15)}<span class="nm">${esc(c.data.name)}</span></button>`).join("")}</div>` : ""}`).join("")}
+    <div class="side-h">Кеңістіктер</div>
+    ${Object.entries(APPS).map(([id, a]) => `<button class="item${on("space", id) ? " on" : ""}" type="button" data-space="${id}">${logoHtml(a.brand)}<span class="nm">${a.name}</span></button>`).join("")}
+    <div class="side-foot">
+      ${nav("apps", "grid", "Қосымшалар")}
+      ${nav("settings", "sliders", "Баптаулар")}
+      <div class="me"><span class="ava">${esc((H.email || "?")[0].toUpperCase())}</span><span>${esc(H.email || "")}</span></div>
+    </div>`;
+}
+
+function renderTop() {
+  let title = "", tabs = [];
+  const p = S.kind === "project" ? proj() : null, c = S.chat ? rowById(S.chat) : null;
+  document.documentElement.dataset.app = S.kind === "space" ? APPS[S.id].brand : "lifehub";
+  if (S.kind === "main") title = `${logoHtml("lifehub", 28)}<span>Басты бет</span>`;
+  else if (S.kind === "apps") title = `${ic("grid", 22)}<span>Қосымшалар</span>`;
+  else if (S.kind === "settings") title = `${ic("sliders", 22)}<span>Баптаулар</span>`;
+  else if (S.kind === "space") { title = `${logoHtml(APPS[S.id].brand, 28)}<span>${APPS[S.id].name}</span>`; tabs = [["chat", "Чат"], ["records", "Жазбалар"], ["memory", "Жад"]]; }
+  else if (p) {
+    title = `${pIcon(p, 28)}<span class="crumb">${c ? `<button type="button" data-project="${p.id}">${esc(p.data.name)}</button><span class="sep">›</span><span class="cur">${esc(c.data.name)}</span>` : `<span class="cur">${esc(p.data.name)}</span>`}</span>`;
+    tabs = [["chat", "Чаттар"], ["data", "Деректер"], ["notes", "Жазбалар"], ["config", "Баптау"]];
+  }
+  $("title").innerHTML = title;
+  const html = tabs.map(([id, l]) => `<button type="button" role="tab" aria-selected="${S.tab === id}" class="${S.tab === id ? "on" : ""}" data-tab="${id}">${l}</button>`).join("");
+  for (const t of [$("tabs-d"), $("tabs-m")]) { t.innerHTML = html; t.hidden = !html; }
+  $("tabs-m").parentElement.hidden = !html;
+  $("composer-wrap").hidden = !(S.tab === "chat" && ["main", "project", "space"].includes(S.kind));
+  $("input").placeholder = S.kind === "main" ? "Тапсырма жаз…"
+    : S.kind === "space" ? `${APPS[S.id].name} кеңістігіне жаз…`
+    : c ? `«${c.data.name}» чатына жаз…` : p ? "Жобаға жаз…" : "Hub-қа жаз…";
+  $("send").disabled = !!busy;
+}
+
+function render() {
+  if (S.kind === "project" && !proj()) Object.assign(S, { kind: "main", id: null, chat: null, tab: "chat" });
+  renderSide(); renderTop();
+  $("settings").hidden = S.kind !== "settings";
+  $("view").hidden = S.kind === "settings";
+  const v = $("view");
+  if (S.kind === "main") renderMain(v);
+  else if (S.kind === "apps") renderApps(v);
+  else if (S.kind === "space") ({ chat: renderSpaceChat, records: renderRecords, memory: renderMemory })[S.tab](v);
+  else if (S.kind === "project") ({ chat: renderProjectChats, data: renderData, notes: renderNotes, config: renderProjectConfig })[S.tab](v);
+  if (S.tab === "chat") $("scroll").scrollTop = $("scroll").scrollHeight; else if (!render.keep) $("scroll").scrollTop = 0;
+}
+
+/* ---------- чат ---------- */
 function chip(a) {
   const id = TOOL_APP[a.tool] ?? a.args?.app;
   const c = el("span", "chip" + (a.ok ? "" : " bad"));
   if (id && APPS[id]) c.append(logo(id, 20));
-  const label = TOOL_APP[a.tool] ? `${APPS[id].name} · ${APPS[id].title(a.args || {}) ?? ""}`
-    : a.tool === "list_items" ? `${APPS[id]?.name ?? "Қосымша"} · қаралды`
+  const label = TOOL_APP[a.tool] ? `${APPS[id].app} · ${APPS[id].title(a.args || {}) ?? ""}`
+    : a.tool === "list_items" ? `${APPS[id]?.app ?? "Қосымша"} · қаралды`
     : a.tool === "update_item" ? "Жазба жаңартылды" : a.tool;
   c.append(el("span", "", label));
   if (!a.ok) c.title = a.error || "Сақталмады";
@@ -373,18 +585,22 @@ function chip(a) {
 }
 function bubble(m) {
   const b = el("div", "msg " + (m.error ? "err glass" : m.role === "user" ? "user" : "assistant glass"));
+  if (m.from) b.insertAdjacentHTML("beforeend", `<span class="from">${ic("arrow", 11)} Басты беттен</span>`);
+  if (m.route) {
+    const c = rowById(m.route), p = c && rowById(c.data.project);
+    b.insertAdjacentHTML("beforeend", c && p ? `<button class="route" type="button" data-chat="${c.id}">${pIcon(p, 20)}${esc(p.data.name)} › ${esc(c.data.name)} ${ic("arrow", 14)}</button><span class="muted" style="font-size:.88rem">Жұмысты сол чатта жалғастырдым.</span>` : `<span class="muted">Чат өшірілген.</span>`);
+  }
   if (m.content) { const t = el("div", "text"); t.innerHTML = esc(m.content).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); b.append(t); }
   if (m.actions?.length) { const row = el("div", "acts"); row.append(...m.actions.map(chip)); b.append(row); }
   if (m.model) b.append(el("div", "meta", m.model));
   return b;
 }
-function renderChat() {
-  $("empty").hidden = chat.length > 0 || busy;
-  $("log").hidden = !$("empty").hidden;
-  $("log").replaceChildren(...chat.map(bubble));
-  if (busy) { const t = el("div", "msg assistant glass typing"); t.setAttribute("aria-label", "Hub ойланып жатыр"); t.innerHTML = "<i></i><i></i><i></i>"; $("log").append(t); }
-  $("log").scrollTop = $("log").scrollHeight;
-  $("send").disabled = busy;
+function thread(row, into) {
+  const log = el("div", "log");
+  log.setAttribute("aria-live", "polite");
+  log.append(...(row?.data.msgs || []).map(bubble));
+  if (busy && busy === (row?.id ?? "main")) { const t = el("div", "msg assistant glass typing"); t.setAttribute("aria-label", "Hub ойланып жатыр"); t.innerHTML = "<i></i><i></i><i></i>"; log.append(t); }
+  into.append(log);
 }
 function localNow() {
   const d = new Date(), p = (n) => String(n).padStart(2, "0");
@@ -394,29 +610,489 @@ function localNow() {
 async function errorText(error) {
   try { return (await error.context.json()).error || error.message; } catch { return "Байланыс қатесі: " + error.message; }
 }
+const historyOf = (row) => (row.data.msgs || []).filter((m) => !m.error && m.content).map(({ role, content }) => ({ role, content })).slice(-20);
+async function ask(row, context) {
+  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), models: store.get("hub.models", []), now: localNow(), ...(context && { context }) } });
+  if (error) return { role: "assistant", error: true, content: await errorText(error) };
+  return { role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model };
+}
+function push(row, m) { row.data.msgs = [...(row.data.msgs || []), m].slice(-80); }
+function speakReply(m, byVoice) {
+  if (!m.error && (speakOn || byVoice)) speak(m.content).then((done) => { if (done && byVoice) listen(true); });
+}
+// Runs one turn in a chat: the user's message is already in it.
+async function answerIn(row, context, byVoice) {
+  busy = row.id ?? "main"; render();
+  const m = await ask(row, context);
+  push(row, m); busy = null;
+  await save(row); render();
+  speakReply(m, byVoice);
+}
+
+/* ---------- контекст: жоба не кеңістік не біледі ---------- */
+// Phone numbers stay on the device unless the project allows them: free models may keep what they are sent.
+const maskPhones = (s) => String(s).replace(/\+?\d[\d\s()\-]{6,}\d/g, "[телефон]");
+function projectContext(p, chat) {
+  const mask = p.data.maskPhones !== false ? maskPhones : (s) => String(s);
+  const parts = [`Project: ${p.data.name}`, p.data.desc && `About: ${p.data.desc}`, p.data.role && `Your role in this project: ${p.data.role}`,
+    chat && `Current chat: ${chat.data.name} (other chats: ${chatsOf(p.id).filter((c) => c !== chat).map((c) => c.data.name).join(", ") || "none"})`];
+  for (const t of tablesOf(p.id)) {
+    const rows = (t.data.rows || []).slice(0, 200).map((r) => r.map((v) => mask(v).replace(/\s*\|\s*/g, " / ")).join(" | "));
+    parts.push(`Table «${t.data.name}» (${(t.data.rows || []).length} rows)\n${(t.data.cols || []).join(" | ")}\n${rows.join("\n")}`);
+  }
+  for (const n of notesOf(p.id)) parts.push(`Note «${n.data.name}»\n${mask(n.data.md || "").slice(0, 4000)}`);
+  return parts.filter(Boolean).join("\n\n");
+}
+function spaceContext(id) {
+  const a = APPS[id], mem = memOf(id);
+  return [`Space: ${a.name} (${a.app}, ${a.sub}). Save what the user tells you here with the ${a.tool} tool; read records with list_items app=${id}.`,
+    mem.length && `Remember:\n${mem.map((m) => `- ${m.data.text}`).join("\n")}`].filter(Boolean).join("\n\n");
+}
+
+/* ---------- бағыттау ---------- */
+// The server asks a model which project chat fits; an older server without it (caps.projects) keeps everything on the main page.
+async function routeTo(text, chats) {
+  if (!caps.projects || !chats.length) return null;
+  const targets = chats.map((c) => { const p = rowById(c.data.project); return { id: c.id, label: `${p.data.name} › ${c.data.name}`, about: p.data.desc || "" }; });
+  const { data, error } = await sb.functions.invoke("assistant", { body: { action: "route", text, targets, models: store.get("hub.models", []) } });
+  return !error && data?.target ? rowById(data.target) : null;
+}
+const allProjectChats = () => projects().flatMap((p) => chatsOf(p.id));
+async function sendMain(text, byVoice) {
+  const main = H.main;
+  push(main, { role: "user", content: text });
+  busy = main.id ?? "main"; render();
+  const target = await routeTo(text, allProjectChats()).catch(() => null);
+  if (!target) { busy = null; return answerIn(main, "", byVoice); }
+  // The main page keeps a link; the work goes on inside that project's chat, which opens.
+  push(main, { role: "assistant", route: target.id });
+  busy = null; await save(main);
+  push(target, { role: "user", content: text, from: "main" });
+  if (S.kind === "main") go({ kind: "project", id: target.data.project, chat: target.id, tab: "chat" });
+  await answerIn(target, projectContext(rowById(target.data.project), target), byVoice);
+}
+async function sendProject(text, byVoice) {
+  const p = proj(), chats = chatsOf(p.id);
+  let c = S.chat ? rowById(S.chat) : null;
+  if (!c) {
+    busy = "routing"; render();
+    c = (await routeTo(text, chats).catch(() => null)) || chats[0] || await create("hub_chat", { project: p.id, name: "Жалпы", icon: "hash", msgs: [] });
+    busy = null; S.chat = c.id;
+  }
+  push(c, { role: "user", content: text });
+  await answerIn(c, projectContext(p, c), byVoice);
+}
+async function sendSpace(text, byVoice) {
+  const id = S.id;
+  const c = spaceChat(id) || await create("hub_chat", { space: id, name: APPS[id].name, msgs: [] });
+  push(c, { role: "user", content: text });
+  await answerIn(c, spaceContext(id), byVoice);
+}
 async function send(text, byVoice = false) {
   text = text.trim();
-  if (!text || busy) return;
-  chat.push({ role: "user", content: text });
-  busy = true;
-  renderChat();
-  const history = chat.filter((m) => !m.error && m.content).map(({ role, content }) => ({ role, content }));
-  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: history, models: store.get("hub.models", []), now: localNow() } });
-  busy = false;
-  if (error) chat.push({ role: "assistant", error: true, content: await errorText(error) });
-  else chat.push({ role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model });
-  // A spoken question gets a spoken answer, then the mic listens again: a conversation without taps.
-  if (!error && (speakOn || byVoice)) speak(chat.at(-1).content).then((done) => { if (done && byVoice) listen(true); });
-  chat = chat.slice(-40);
-  store.set("hub.chat", chat);
-  renderChat();
+  if (!text || busy || !H.loaded) return;
+  try {
+    if (S.kind === "project" && S.tab === "chat") await sendProject(text, byVoice);
+    else if (S.kind === "space" && S.tab === "chat") await sendSpace(text, byVoice);
+    else { if (S.kind !== "main") go({ kind: "main", id: null, chat: null, tab: "chat" }); await sendMain(text, byVoice); }
+  } catch (e) { busy = null; toast("Қате: " + (e.message || e)); render(); }
 }
 $("composer").onsubmit = (e) => { e.preventDefault(); unlockSpeech(); const t = $("input").value; $("input").value = ""; grow(); send(t); };
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); } });
 const grow = () => { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; };
 $("input").addEventListener("input", grow);
-$("apps-line").append(...Object.keys(APPS).map((id) => { const s = el("span", "glass-2"); s.append(logo(id, 24), APPS[id].name); return s; }));
-$("suggest").append(...SUGGEST.map((s) => { const b = el("button", "lrow"); b.type = "button"; b.append(el("span", "", s)); b.insertAdjacentHTML("beforeend", CHEVRON); b.onclick = () => send(s); return b; }));
+
+/* ---------- басты бет ---------- */
+function renderMain(v) {
+  v.replaceChildren();
+  if (H.main?.data.msgs?.length) return thread(H.main, v);
+  const ps = projects();
+  const sugg = [
+    ...ps.slice(0, 2).map((p) => [chatsOf(p.id)[0] ? `${p.data.name}: жаңа тапсырма` : p.data.name, `→ ${p.data.name}`, p.id]),
+    ["Кофеге 1500 теңге жұмсадым", "→ Қаржы"], ["Ертең не істеуім керек?", "→ Жоспар"], ["serendipity сөзін сөздікке қос", "→ Тіл үйрену"],
+  ].slice(0, 4);
+  v.innerHTML = `
+    <div class="hello">${logoHtml("lifehub", 64)}<h2>Сәлем! Не істейміз?</h2><p>Тапсырманы осында жаз. Қай жобаға, қай чатқа жататынын өзім анықтап, жұмысты сонда жалғастырамын.</p></div>
+    <section class="brief glass">
+      <div class="brief-h">${ic("sun", 18)}Бүгін <small>${esc(localNow().split(", ")[1])}, ${new Date().getDate()} ${["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"][new Date().getMonth()]}</small></div>
+      <div class="brief-grid">
+        <button class="bstat" type="button" data-space="jo_task"><small>${logoHtml("jospar", 16)}Бүгінгі тапсырма</small><b id="b-tasks">…</b><small id="b-tasks-sub">Jospar</small></button>
+        <button class="bstat" type="button" data-space="money"><small>${logoHtml("finsaulyq", 16)}Осы айда жұмсалды</small><b id="b-money">…</b><small>FinSaulyq</small></button>
+        <button class="bstat" type="button" data-space="books"><small>${logoHtml("kitapp", 16)}Оқып жатырмын</small><b id="b-books">…</b><small id="b-books-sub">Kitapp</small></button>
+      </div>
+    </section>
+    ${caps.projects === false ? `<div class="tip warn">${ic("lock", 16)}<span>Серверді жаңарту керек: жобаға бағыттау және жоба деректерін ЖИ-ге беру әлі қосылмаған. README → «Жобалар» бөлімін қара.</span></div>` : ""}
+    ${!ps.length ? `<div class="tip">${ic("brain", 16)}<span>Жоба құрсаң (мыс., «Сынып жетекшілік»), басты беттегі тапсырмалар сол жобаның керекті чатына өзі түседі. <button class="btn link" type="button" data-add-project>Жоба құру</button></span></div>` : ""}
+    <div class="sugg" style="margin-top:1rem">${sugg.map(([t, r, pid]) => `<button class="glass" type="button" ${pid ? `data-project="${pid}"` : `data-say="${esc(t)}"`}>${esc(t)}<small>${esc(r)}</small></button>`).join("")}</div>`;
+  loadBrief();
+}
+async function monthTotals() {
+  const d = new Date(), month = localNow().slice(0, 7), page = 1000;
+  const from = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
+  const day = (iso) => { const t = new Date(iso), p = (n) => String(n).padStart(2, "0"); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`; };
+  const total = { income: 0, expense: 0 };
+  // A row's month is its data.date (the transaction's day, as FinSaulyq counts it), else the local day it was saved. Tenge only.
+  for (let i = 0; ; i += page) {
+    const { data, error } = await sb.from("items").select("id, data, created_at").eq("app", "money")
+      .or(`data->>date.gte.${month}-01,and(data->>date.is.null,created_at.gte."${from}")`).order("id").range(i, i + page - 1);
+    if (error) return null;
+    for (const r of data) {
+      if ((r.data.date || day(r.created_at)).slice(0, 7) !== month) continue;
+      if (r.data.currency && r.data.currency !== "KZT") continue;
+      total[r.data.kind === "income" ? "income" : "expense"] += Number(r.data.amount) || 0;
+    }
+    if (data.length < page) break;
+  }
+  return total;
+}
+async function loadBrief() {
+  const today = localNow().slice(0, 10), set = (id, t) => { if ($(id)) $(id).textContent = t; };
+  const [tasks, books, total] = await Promise.all([
+    sb.from("items").select("data").eq("app", "jo_task").eq("done", false).eq("data->>due", today).limit(50),
+    sb.from("items").select("data").eq("app", "books").eq("data->>status", "reading").limit(20),
+    monthTotals(),
+  ]);
+  if (!tasks.error) {
+    set("b-tasks", String(tasks.data.length));
+    const next = tasks.data.filter((r) => r.data.time).sort((a, b) => a.data.time.localeCompare(b.data.time))[0];
+    set("b-tasks-sub", next ? `${next.data.time} · ${next.data.title}` : tasks.data[0]?.data.title || "бос күн");
+  } else set("b-tasks", "–");
+  if (!books.error) { set("b-books", String(books.data.length)); set("b-books-sub", books.data[0]?.data.title || "Kitapp"); } else set("b-books", "–");
+  set("b-money", total ? `${money(total.expense)} ₸` : "–");
+}
+
+/* ---------- жоба: чаттар ---------- */
+function renderProjectChats(v) {
+  const p = proj();
+  v.replaceChildren();
+  if (S.chat) return thread(rowById(S.chat), v);
+  const cs = chatsOf(p.id), ts = tablesOf(p.id);
+  const last = (c) => (c.data.msgs || []).filter((m) => m.role === "user").at(-1)?.content || "Әзірге бос";
+  v.innerHTML = `
+    <div class="p-head">${pIcon(p, 52)}<div><h2>${esc(p.data.name)}</h2>${p.data.desc ? `<p>${esc(p.data.desc)}</p>` : ""}</div></div>
+    <div class="pills">
+      <button class="pill" type="button" data-tab="data">${ic("table", 15)}${ts.length} кесте · ${ts.reduce((a, t) => a + (t.data.rows || []).length, 0)} жол</button>
+      <button class="pill" type="button" data-tab="notes">${ic("file", 15)}${notesOf(p.id).length} жазба</button>
+      <span class="pill">${ic("chat", 15)}${cs.length} чат</span>
+    </div>
+    <div class="clist">
+      ${cs.map((c) => `<button class="citem glass" type="button" data-chat="${c.id}"><b>${ic(c.data.icon || "hash", 17)}${esc(c.data.name)}</b><small>${esc(last(c))}</small></button>`).join("")}
+      <button class="citem new" type="button" data-new-chat>${ic("plus", 20)}Жаңа чат</button>
+    </div>
+    <div class="tip">${ic("brain", 16)}<span>${busy === "routing" ? "Керекті чатты таңдап жатырмын…" : "Жоба деңгейінде жазсаң, керекті чатты өзім таңдаймын. Барлық чат осы жобаның кестелері мен жазбаларын көреді."}</span></div>`;
+}
+
+/* ---------- жоба: деректер (кестелер) ---------- */
+function renderData(v) {
+  const p = proj(), ts = tablesOf(p.id), t = ts[S.table] || ts[0];
+  if (!t) {
+    v.innerHTML = `<div class="empty-box">${ic("table", 28)}<p>Бұл жобада әзірге кесте жоқ. Кесте — жоба туралы деректер: оқушылар, ата-аналар, жарыстар…</p><button class="btn primary" type="button" data-new-table>${ic("plus", 16)}Кесте құру</button></div>`;
+    return;
+  }
+  S.table = ts.indexOf(t);
+  const cols = t.data.cols || [], rows = t.data.rows || [];
+  v.innerHTML = `
+    <div class="tbar">
+      <div class="chipset">${ts.map((x, i) => `<button type="button" class="${i === S.table ? "on" : ""}" data-table="${i}">${ic("table", 14)}${esc(x.data.name)} <small>${(x.data.rows || []).length}</small></button>`).join("")}<button type="button" data-new-table>${ic("plus", 14)}Кесте</button></div>
+      <label class="search">${ic("search", 15)}<input id="tsearch" placeholder="Іздеу" aria-label="Кестеден іздеу"></label>
+    </div>
+    <div class="tbl-wrap"><table class="tbl" id="tbl">
+      <thead><tr><th class="num">#</th>${cols.map((c, i) => `<th contenteditable="true" data-col="${i}">${esc(c)}</th>`).join("")}<th class="x"><button type="button" aria-label="Баған қосу" data-add-col>${ic("plus", 15)}</button></th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr><td class="num">${i + 1}</td>${cols.map((_, j) => `<td contenteditable="true">${esc(r[j] ?? "")}</td>`).join("")}<td class="x"><button type="button" aria-label="Жолды өшіру" data-del-row="${i}">${ic("x", 15)}</button></td></tr>`).join("")}</tbody>
+    </table></div>
+    <div class="tfoot"><span>${rows.length} жол · ұяшықты басып өзгерт, өзі сақталады</span>
+      <span class="acts"><button class="btn sm" type="button" data-add-row>${ic("plus", 15)}Жол қосу</button><button class="btn sm ghost" type="button" data-import>${ic("upload", 15)}Excel-ден қою</button><button class="btn sm ghost danger" type="button" data-del-table data-arm-text="Иә, кестені өшіру">Кестені өшіру</button></span></div>
+    <div class="tip">${ic("brain", 16)}<span>Ассистент осы жобаның чаттарында бұл кестені оқиды: «Ерланның анасы қай тілде хабар алады?», «Желтоқсанда кімнің туған күні бар?». ${p.data.maskPhones !== false ? "Телефон нөмірлері ЖИ-ге жіберілмейді (Баптау қойындысында өзгертуге болады)." : ""}</span></div>`;
+  $("tsearch").oninput = (e) => { const q = e.target.value.toLowerCase(); for (const tr of $("tbl").tBodies[0].rows) tr.hidden = !!q && !tr.textContent.toLowerCase().includes(q); };
+}
+// Cell and header edits go to the table row as you type, saved shortly after.
+document.addEventListener("input", (e) => {
+  const cell = e.target.closest?.("#tbl td[contenteditable], #tbl th[contenteditable]"); if (!cell) return;
+  const t = tablesOf(S.id)[S.table];
+  if (cell.tagName === "TH") t.data.cols[+cell.dataset.col] = cell.textContent.trim();
+  else { const r = cell.parentElement.rowIndex - 1, c = cell.cellIndex - 1; (t.data.rows[r] ||= [])[c] = cell.textContent; }
+  saveSoon(t);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.closest?.("#tbl [contenteditable]")) { e.preventDefault(); e.target.blur(); } });
+// Pasted cells from Excel or Google Sheets: tab-separated lines, the first one the column names.
+function parseGrid(text) {
+  const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim());
+  const sep = lines.some((l) => l.includes("\t")) ? "\t" : lines.some((l) => l.includes(";")) ? ";" : ",";
+  return lines.map((l) => l.split(sep).map((x) => x.trim().replace(/^"(.*)"$/, "$1")));
+}
+
+/* ---------- жоба: жазбалар (MD) ---------- */
+function md(src) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
+  let out = "", list = false;
+  for (const line of String(src).split("\n")) {
+    const li = line.match(/^\s*[-*] (.*)/);
+    if (!li && list) { out += "</ul>"; list = false; }
+    if (li) { if (!list) { out += "<ul>"; list = true; } out += `<li>${inline(li[1])}</li>`; }
+    else if (line.startsWith("### ")) out += `<h3>${inline(line.slice(4))}</h3>`;
+    else if (line.startsWith("## ")) out += `<h2>${inline(line.slice(3))}</h2>`;
+    else if (line.startsWith("# ")) out += `<h1>${inline(line.slice(2))}</h1>`;
+    else if (line.trim()) out += `<p>${inline(line)}</p>`;
+  }
+  return out + (list ? "</ul>" : "");
+}
+function renderNotes(v) {
+  const p = proj(), ns = notesOf(p.id), n = ns[S.note] || ns[0];
+  if (n) S.note = ns.indexOf(n);
+  v.innerHTML = `<div class="notes">
+    <nav class="nlist">${ns.map((x, i) => `<button class="item${i === S.note ? " on" : ""}" type="button" data-note="${i}">${ic("file", 17)}<span class="nm">${esc(x.data.name)}<small>${new Date(x.created_at).toLocaleDateString("kk-KZ")}</small></span></button>`).join("")}
+      <button class="item" type="button" data-new-note>${ic("plus", 17)}<span class="nm muted">Жаңа жазба</span></button></nav>
+    ${n ? `<article class="ndoc glass">
+      <div class="ndoc-h">${ic("file", 15)}${S.editNote ? `<input class="in" id="note-name" value="${esc(n.data.name)}" aria-label="Жазбаның аты" style="max-width:260px">` : esc(n.data.name)}<span class="sp"></span>
+        ${S.editNote ? `<button class="btn sm ghost danger" type="button" data-del-note data-arm-text="Иә, өшіру">Өшіру</button>` : ""}
+        <button class="btn sm${S.editNote ? " primary" : ""}" type="button" data-edit-note>${S.editNote ? "Сақтау" : "Өзгерту"}</button></div>
+      ${S.editNote ? `<textarea class="in" id="note-src" aria-label="Жазба мәтіні (Markdown)">${esc(n.data.md || "")}</textarea><p class="hint">Markdown: # тақырып, ## бөлім, - тізім, **қалың**</p>` : `<div class="md">${md(n.data.md || "") || '<p class="muted">Бос жазба.</p>'}</div>`}
+    </article>` : `<div class="empty-box">${ic("file", 28)}<p>Жазбалар — жоба туралы еркін мәтін: ережелер, жоспар, шешімдер. Ассистент бәрін оқиды.</p></div>`}</div>`;
+}
+
+/* ---------- жоба: баптау ---------- */
+function renderProjectConfig(v) {
+  const p = proj(), d = p.data;
+  v.innerHTML = `
+    <section class="card glass">
+      <h2>Жоба туралы</h2>
+      <label class="lb">Аты<input class="in" id="pc-name" value="${esc(d.name)}"></label>
+      <label class="lb">Сипаттамасы · басты бет тапсырманы осыған қарап жобаға жібереді<textarea class="in" id="pc-desc" rows="2">${esc(d.desc || "")}</textarea></label>
+      <label class="lb">Ассистенттің рөлі мен нұсқаулығы<textarea class="in" id="pc-role" rows="4" placeholder="мыс: Ата-аналарға сыпайы, қысқа жаз. Хабарды жібермес бұрын менен сұра.">${esc(d.role || "")}</textarea></label>
+      <div class="lb">Белгісі<div class="acts" id="pc-icons">${ICONS.map((i) => `<button type="button" class="icon-btn" data-pick-icon="${i}" aria-label="${i}" style="${(d.icon || "hash") === i ? `background:${esc(d.color)};color:#fff` : ""}">${ic(i, 18)}</button>`).join("")}</div>
+        <div class="acts">${COLORS.map((c) => `<button type="button" class="icon-btn" data-pick-color="${c}" aria-label="түс ${c}" style="background:${c};width:28px;height:28px;${d.color === c ? "box-shadow:0 0 0 3px var(--bg),0 0 0 5px " + c : ""}"></button>`).join("")}</div></div>
+      <label class="tool"><span class="nm">Телефон нөмірлерін ЖИ-ге жібермеу<small>ассистент кестелерді оқиды, бірақ нөмірлердің орнына [телефон] көреді</small></span><span class="sw"><input type="checkbox" id="pc-mask" ${d.maskPhones !== false ? "checked" : ""}><i></i></span></label>
+      <div class="acts"><button class="btn primary" type="button" data-save-project>Сақтау</button></div>
+    </section>
+    <section class="card glass">
+      <h2>Чаттар <small>${chatsOf(p.id).length}</small></h2>
+      ${chatsOf(p.id).map((c) => `<div class="tool"><span>${ic(c.data.icon || "hash", 17)}</span><input class="in" value="${esc(c.data.name)}" data-rename-chat="${c.id}" aria-label="Чаттың аты"><button class="btn sm ghost danger" type="button" data-del-chat="${c.id}" data-arm-text="Иә">Өшіру</button></div>`).join("")}
+      <div class="acts"><button class="btn sm" type="button" data-new-chat>${ic("plus", 15)}Чат қосу</button></div>
+    </section>
+    <section class="card glass">
+      <h2>Жобаны өшіру</h2>
+      <p class="hint">Жоба, оның барлық чаты, кестелері мен жазбалары біржола өшеді. Қайтару мүмкін емес.</p>
+      <div class="acts"><button class="btn ghost danger" type="button" data-del-project data-arm-text="Иә, бәрін біржола өшіру">Жобаны өшіру</button></div>
+    </section>`;
+}
+
+/* ---------- жаңа жоба: үлгілер ---------- */
+const TPL = {
+  class: { label: "Сынып жетекшілік", icon: "users", color: "#2563eb", desc: "Сынып жетекшілік: ата-аналармен байланыс, оқушылар, тәрбие сағаттары.",
+    role: "Сен сынып жетекшісіне көмекшісің. Ата-аналарға сыпайы, қысқа жаз. Деректерді «Оқушылар» мен «Ата-аналар» кестелерінен ал. Хабарды жібермес бұрын менен сұра.",
+    chats: [["Ата-аналар", "users"], ["Оқушылар", "user"], ["Тәрбие сағаты", "heart"]],
+    tables: [["Оқушылар", ["Аты-жөні", "Туған күні", "Телефон", "Ескерту"]], ["Ата-аналар", ["Аты-жөні", "Оқушы", "Кім", "Телефон", "Тілі", "Байланыс"]], ["Тәрбие сағаттары", ["Күні", "Тақырып", "Жауапты", "Күйі"]]],
+    note: ["Сынып туралы.md", "# Сынып туралы\n\n- **Оқушы саны:** \n- **Кабинет:** \n- **Сынып сағаты:** \n\n## Ата-аналар комитеті\n- \n\n## Ескертулер\n- "] },
+  olymp: { label: "Олимпиада / жарыс", icon: "trophy", color: "#d97706", desc: "Олимпиадаға жауапкершілік: есептер, менің дайындығым, оқушылар, постерлер, ата-аналар.",
+    role: "Сен олимпиадаға жауапты мұғалімге көмекшісің. Есептерді деңгейімен ұсын, постер мәтінін қысқа әрі әсерлі жаз, ата-аналарға кезең күндерін нақты жаз.",
+    chats: [["Олимпиада есептері", "hash"], ["Менің дайындығым", "target"], ["Оқушылар", "user"], ["Постерлер", "image"], ["Ата-аналар", "users"]],
+    tables: [["Олимпиадашылар", ["Аты-жөні", "Сынып", "Деңгей", "Нәтиже", "Ата-ана телефоны"]], ["Жарыстар", ["Атауы", "Кезең", "Күні", "Орны", "Тіркелу"]], ["Есептер банкі", ["№", "Тақырып", "Сынып", "Деңгей", "Дереккөз"]]],
+    note: ["Олимпиада ережелері.md", "# Олимпиада ережелері\n\n## Кезеңдер\n- Мектеп: \n- Аудан: \n- Облыс: \n\n## Талаптар\n- "] },
+  event: { label: "Іс-шара", icon: "star", color: "#9333ea", desc: "Іс-шараны ұйымдастыру: сценарий, қатысушылар, хабарландырулар, шығын.",
+    role: "Сен іс-шара ұйымдастырушысына көмекшісің.", chats: [["Ұйымдастыру", "hash"], ["Постерлер", "image"], ["Хабарландырулар", "send"]],
+    tables: [["Қатысушылар", ["Аты-жөні", "Телефон", "Рөлі"]], ["Шығындар", ["Атауы", "Сомасы", "Кім төледі"]]], note: ["Сценарий.md", "# Сценарий\n\n- "] },
+  blank: { label: "Бос жоба", icon: "hash", color: "#4b5563", desc: "", role: "", chats: [["Жалпы", "hash"]], tables: [], note: null },
+};
+async function createProject(name, desc, tplKey) {
+  const t = TPL[tplKey];
+  const p = await create("hub_project", { name, desc: desc || t.desc, role: t.role, icon: t.icon, color: t.color, maskPhones: true });
+  for (const [n, icon] of t.chats) await create("hub_chat", { project: p.id, name: n, icon, msgs: [] });
+  for (const [n, cols] of t.tables) await create("hub_table", { project: p.id, name: n, cols, rows: [] });
+  if (t.note) await create("hub_note", { project: p.id, name: t.note[0], md: t.note[1] });
+  return p;
+}
+
+/* ---------- кеңістік ---------- */
+function renderSpaceChat(v) {
+  const a = APPS[S.id], c = spaceChat(S.id);
+  v.replaceChildren();
+  if (c?.data.msgs?.length || busy === c?.id) return thread(c, v);
+  v.innerHTML = `<div class="hello">${logoHtml(a.brand, 64)}<h2>${a.name}</h2><p>${a.app} қосымшасымен байланысты чат. Мұнда жазғаның ${a.app}-қа сақталады, «Жад» қойындысындағыларды есте ұстаймын.</p></div>
+    <div class="sugg">${a.sugg.map((t) => `<button class="glass" type="button" data-say="${esc(t)}">${esc(t)}<small>${a.app}</small></button>`).join("")}</div>
+    ${a.url ? `<div class="acts" style="justify-content:center;margin-top:1rem"><a class="btn" href="${a.url}">${ic("ext", 16)}${a.app} қосымшасын ашу</a></div>` : ""}`;
+}
+function renderMemory(v) {
+  const ms = memOf(S.id);
+  v.innerHTML = `<section class="card glass">
+      <h2>${ic("brain", 20)}Кеңістік жады <small>${ms.length}</small></h2>
+      <p class="hint">Ассистент осы кеңістікте жауап бергенде бұларды есте ұстайды: бюджет, мақсат, әдеттер. Қате болса, өшір.</p>
+      <ul class="mem">${ms.length ? ms.map((m) => `<li><span>${esc(m.data.text)}</span><button type="button" aria-label="Өшіру" data-forget="${m.id}">${ic("x", 16)}</button></li>`).join("") : `<li><span class="muted">Әзірге бос.</span></li>`}</ul>
+      <form class="add-row" id="mem-form"><input class="in" id="mem-in" placeholder="мыс: Айлық бюджет 250 000 ₸" aria-label="Жаңа дерек"><button class="btn primary" type="submit">Қосу</button></form>
+    </section>`;
+}
+
+/* ---------- қосымшалар ---------- */
+function renderApps(v) {
+  v.innerHTML = `<div class="grid" id="grid"></div>
+    <h2 style="font-size:1.1rem;margin:1.4rem 0 .6rem">MiniApp-тар</h2>
+    <div class="grid"><a class="tile glass" href="broadcast/"><span class="sicon" style="background:linear-gradient(160deg,var(--lifehub-acc-2),var(--lifehub-acc));width:44px;height:44px">${ic("send", 22)}</span><b>Broadcast</b><small>Топтарға жеке хабар: WhatsApp, Telegram</small></a></div>`;
+  loadGrid();
+}
+async function loadGrid() {
+  const counts = await Promise.all(Object.keys(APPS).map((id) => sb.from("items").select("id", { count: "exact", head: true }).eq("app", id)));
+  if (!$("grid")) return;
+  $("grid").replaceChildren(...Object.entries(APPS).map(([id, a], i) => {
+    const t = el("button", "tile glass"); t.type = "button"; t.dataset.space = id; t.dataset.tabTo = "records";
+    const n = counts[i].error ? "–" : String(counts[i].count ?? 0);
+    const c = el("span", "count", n); c.setAttribute("aria-label", `${n} жазба`);
+    t.append(logo(id, 44), c, el("b", "", a.app), el("small", "", a.sub));
+    return t;
+  }));
+}
+async function renderRecords(v) {
+  const id = S.id, a = APPS[id];
+  v.innerHTML = `${a.url ? `<div class="acts" style="margin-bottom:.8rem"><a class="btn sm" href="${a.url}">${ic("ext", 15)}${a.app} ашу</a></div>` : ""}<p id="summary" class="summary" hidden></p><ul id="rows" class="list glass"><li class="note">Жүктеліп жатыр…</li></ul>`;
+  const { data, error } = await sb.from("items").select("id, data, done, created_at").eq("app", id).order("created_at", { ascending: false }).limit(200);
+  if (S.kind !== "space" || S.id !== id || S.tab !== "records") return;
+  if (error) return $("rows").replaceChildren(el("li", "note", "Жүктелмеді: " + error.message));
+  if (!data.length) return $("rows").replaceChildren(el("li", "note", `Әзірге бос. Чатқа жазып көр: «${a.hint}»`));
+  $("rows").replaceChildren(...data.map((r) => recRow(id, r)));
+  if (id === "money") {
+    const t = await monthTotals();
+    if (t && $("summary")) { $("summary").textContent = `Осы ай: шығын ${money(t.expense)} ₸ · кіріс ${money(t.income)} ₸`; $("summary").hidden = false; }
+  }
+}
+function recRow(id, r) {
+  const a = APPS[id];
+  const li = el("li", "row" + (a.check ? "" : " plain") + (r.done ? " done" : ""));
+  if (a.check) {
+    const box = el("input"); box.type = "checkbox"; box.checked = r.done; box.setAttribute("aria-label", "Орындалды");
+    box.onchange = async () => {
+      li.classList.toggle("done", box.checked);
+      // Jospar орындалған күнін data.doneAt-тан алады (аналитика үшін); бағана — «орындалды» белгісінің негізі
+      const upd = { done: box.checked, ...(id === "jo_task" && { data: { ...r.data, doneAt: box.checked ? localNow().slice(0, 10) : "" } }) };
+      const { error } = await sb.from("items").update(upd).eq("id", r.id);
+      if (error) { box.checked = !box.checked; li.classList.toggle("done", box.checked); } else if (upd.data) r.data = upd.data;
+    };
+    li.append(box);
+  }
+  const main = el("div");
+  main.append(el("div", "row-title", a.title(r.data) || "—"));
+  const sub = a.detail(r.data);
+  if (sub) main.append(el("div", "row-sub", sub));
+  const del = el("button", "del", "Жою"); del.type = "button";
+  del.onclick = async () => {
+    if (!del.classList.contains("armed")) { del.classList.add("armed"); del.textContent = "Иә, жою"; setTimeout(() => { del.classList.remove("armed"); del.textContent = "Жою"; }, 3000); return; }
+    const { error } = await sb.from("items").delete().eq("id", r.id);
+    if (!error) li.remove();
+  };
+  const time = el("time", "", new Date(r.created_at).toLocaleDateString("kk-KZ", { day: "2-digit", month: "2-digit" }));
+  time.dateTime = r.created_at;
+  li.append(main, time, del);
+  return li;
+}
+
+/* ---------- модальдар ---------- */
+function modal(html, onSubmit) {
+  $("modal").innerHTML = `<form class="modal glass-2" id="mform">${html}<div class="acts" style="justify-content:flex-end"><button class="btn ghost" type="button" data-close>Бас тарту</button><button class="btn primary" type="submit" id="m-ok">Дайын</button></div></form>`;
+  $("modal").hidden = false;
+  $("mform").querySelector("input, textarea, select")?.focus();
+  $("mform").onsubmit = async (e) => {
+    e.preventDefault();
+    $("m-ok").disabled = true;
+    try { await onSubmit($("mform")); $("modal").hidden = true; } catch (err) { toast("Қате: " + (err.message || err)); $("m-ok").disabled = false; }
+  };
+}
+const closeModal = () => { $("modal").hidden = true; };
+$("modal").addEventListener("click", (e) => { if (e.target === $("modal")) closeModal(); });
+function projectModal() {
+  modal(`<h3>Жаңа жоба</h3>
+    <label class="lb">Аты<input class="in" id="pj-name" placeholder="мыс: Сынып жетекшілік · 7B" required maxlength="80"></label>
+    <label class="lb">Үлгі<select class="in" id="pj-tpl">${Object.entries(TPL).map(([k, t]) => `<option value="${k}">${t.label}${t.tables.length ? ` · ${t.chats.length} чат, ${t.tables.length} кесте` : ""}</option>`).join("")}</select></label>
+    <label class="lb">Сипаттамасы (міндетті емес) · басты бет тапсырманы осыған қарап жобаға жібереді<textarea class="in" id="pj-desc" rows="2" placeholder="Бос қалдырсаң, үлгінің сипаттамасы алынады"></textarea></label>`,
+    async () => { const p = await createProject($("pj-name").value.trim(), $("pj-desc").value.trim(), $("pj-tpl").value); go({ kind: "project", id: p.id, chat: null, tab: "chat", table: 0, note: 0 }); });
+}
+function tableModal() {
+  modal(`<h3>Жаңа кесте</h3>
+    <label class="lb">Аты<input class="in" id="tb-name" placeholder="мыс: Үйірмелер" required maxlength="60"></label>
+    <label class="lb">Бағандар, үтір арқылы<input class="in" id="tb-cols" placeholder="Аты-жөні, Телефон, Ескерту" required></label>`,
+    async () => {
+      const cols = $("tb-cols").value.split(",").map((s) => s.trim()).filter(Boolean);
+      await create("hub_table", { project: S.id, name: $("tb-name").value.trim(), cols, rows: [] });
+      go({ tab: "data", table: tablesOf(S.id).length - 1 });
+    });
+}
+function importModal() {
+  const t = tablesOf(S.id)[S.table];
+  modal(`<h3>«${esc(t.data.name)}» кестесіне қою</h3>
+    <p class="hint">Excel не Google Sheets-тен ұяшықтарды көшіріп, осында қой. Бірінші жол баған аттары болса, белгіле.</p>
+    <textarea class="in" id="im-text" rows="8" placeholder="Аты-жөні&#9;Телефон&#10;Әлихан Серікұлы&#9;+7 …" required></textarea>
+    <label class="check"><input type="checkbox" id="im-head" checked> Бірінші жол — баған аттары</label>
+    <label class="check"><input type="checkbox" id="im-replace"> Бұрынғы жолдарды ауыстыру (әйтпесе соңына қосылады)</label>`,
+    async () => {
+      let grid = parseGrid($("im-text").value);
+      if (!grid.length) throw new Error("бос");
+      if ($("im-head").checked) { const head = grid.shift(); if (!t.data.cols?.length || $("im-replace").checked) t.data.cols = head; }
+      const n = Math.max(t.data.cols.length, ...grid.map((r) => r.length));
+      while (t.data.cols.length < n) t.data.cols.push(`Баған ${t.data.cols.length + 1}`);
+      t.data.rows = [...($("im-replace").checked ? [] : t.data.rows || []), ...grid];
+      await save(t); toast(`${grid.length} жол қосылды`); render();
+    });
+}
+
+/* ---------- басу оқиғалары ---------- */
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("button, a[data-nav], #scrim");
+  if (!t || !$("app").contains(t) && !$("modal").contains(t)) return;
+  const d = t.dataset;
+  if (t.id === "scrim") { document.body.classList.remove("drawer"); t.hidden = true; }
+  else if (d.close !== undefined) closeModal();
+  else if (d.new !== undefined) {
+    // A new chat on the main page: the old one is kept in the account, only the main page starts clean.
+    if (H.main?.data.msgs?.length) { const old = H.main; old.data.main = false; old.data.archived = true; await save(old); H.main = await create("hub_chat", { main: true, name: "Басты бет", msgs: [] }).catch(() => ({ id: null, app: "hub_chat", data: { main: true, msgs: [] } })); }
+    go({ kind: "main", id: null, chat: null, tab: "chat" });
+  }
+  else if (d.nav) go({ kind: d.nav, id: null, chat: null, tab: "chat" });
+  else if (d.project) go({ kind: "project", id: d.project, chat: null, tab: "chat", table: 0, note: 0, editNote: false });
+  else if (d.chat) { const c = rowById(d.chat); if (c) go({ kind: "project", id: c.data.project, chat: c.id, tab: "chat" }); }
+  else if (d.space) go({ kind: "space", id: d.space, chat: null, tab: d.tabTo || "chat" });
+  else if (d.tab) go({ tab: d.tab, ...(d.tab !== "chat" && { chat: null }), editNote: false });
+  else if (d.say) send(d.say);
+  else if (d.addProject !== undefined) projectModal();
+  else if (d.newChat !== undefined) {
+    const c = await create("hub_chat", { project: S.id, name: `Чат ${chatsOf(S.id).length + 1}`, icon: "hash", msgs: [] });
+    go({ chat: c.id, tab: "chat" });
+  }
+  else if (d.table) go({ table: +d.table });
+  else if (d.newTable !== undefined) tableModal();
+  else if (d.import !== undefined) importModal();
+  else if (d.addRow !== undefined) { const tb = tablesOf(S.id)[S.table]; (tb.data.rows ||= []).push(tb.data.cols.map(() => "")); await save(tb); render.keep = true; render(); render.keep = false; $("tbl").tBodies[0].lastElementChild.cells[1]?.focus(); }
+  else if (d.addCol !== undefined) { const tb = tablesOf(S.id)[S.table]; tb.data.cols.push(`Баған ${tb.data.cols.length + 1}`); await save(tb); render.keep = true; render(); render.keep = false; }
+  else if (d.delRow) { if (!armed(t)) return; const tb = tablesOf(S.id)[S.table]; tb.data.rows.splice(+d.delRow, 1); await save(tb); render.keep = true; render(); render.keep = false; }
+  else if (d.delTable !== undefined) { if (!armed(t)) return; if (await removeRows([tablesOf(S.id)[S.table]])) go({ table: 0 }); }
+  else if (d.note) go({ note: +d.note, editNote: false });
+  else if (d.newNote !== undefined) { await create("hub_note", { project: S.id, name: `Жазба ${notesOf(S.id).length + 1}.md`, md: "# \n" }); go({ note: notesOf(S.id).length - 1, editNote: true }); }
+  else if (d.editNote !== undefined) {
+    if (S.editNote) { const n = notesOf(S.id)[S.note]; n.data.name = $("note-name").value.trim() || n.data.name; n.data.md = $("note-src").value; await save(n); }
+    go({ editNote: !S.editNote });
+  }
+  else if (d.delNote !== undefined) { if (!armed(t)) return; if (await removeRows([notesOf(S.id)[S.note]])) go({ note: 0, editNote: false }); }
+  else if (d.pickIcon) { proj().data.icon = d.pickIcon; await save(proj()); render(); }
+  else if (d.pickColor) { proj().data.color = d.pickColor; await save(proj()); render(); }
+  else if (d.saveProject !== undefined) {
+    const p = proj();
+    Object.assign(p.data, { name: $("pc-name").value.trim() || p.data.name, desc: $("pc-desc").value.trim(), role: $("pc-role").value.trim(), maskPhones: $("pc-mask").checked });
+    for (const inp of document.querySelectorAll("[data-rename-chat]")) { const c = rowById(inp.dataset.renameChat); const n = inp.value.trim(); if (c && n && n !== c.data.name) { c.data.name = n; await save(c); } }
+    await save(p); toast("Сақталды"); render();
+  }
+  else if (d.delChat) { if (!armed(t)) return; if (await removeRows([rowById(d.delChat)])) render(); }
+  else if (d.delProject !== undefined) {
+    if (!armed(t)) return;
+    const id = S.id;
+    if (await removeRows([...chatsOf(id), ...tablesOf(id), ...notesOf(id), rowById(id)])) { toast("Жоба өшірілді"); go({ kind: "main", id: null, chat: null, tab: "chat" }); }
+  }
+  else if (d.forget) { if (await removeRows([rowById(d.forget)])) render(); }
+});
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "mem-form") return;
+  e.preventDefault();
+  const v = $("mem-in").value.trim(); if (!v) return;
+  await create("hub_memory", { space: S.id, text: v }).catch((err) => toast("Сақталмады: " + err.message));
+  render();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeModal(); document.body.classList.remove("drawer"); $("scrim").hidden = true; } });
+$("menu").innerHTML = ic("menu", 22);
+$("menu").onclick = () => { document.body.classList.add("drawer"); $("scrim").hidden = false; };
 
 /* ---------- voice ---------- */
 // Browser speech: recognition goes to the browser maker's service (Google in Chrome, Apple in Safari); no server code needed.
@@ -442,9 +1118,12 @@ $("mic").onclick = () => {
 };
 async function checkVoice() {
   const { data } = await sb.functions.invoke("assistant", { body: { action: "caps" } }).catch(() => ({}));
+  // caps also says whether this server knows projects (context and routing); an older one answers without it.
+  caps = data ? { ...data, projects: !!data.projects } : {};
   serverStt = !!data?.stt && !!window.MediaRecorder;
   $("mic").hidden = !serverStt && !Rec;
-  voiceInfo();
+  voiceInfo(); renderProviders();
+  if (S.kind === "main" && H.loaded) render();
 }
 // auto: started by itself after a spoken answer; then silence ends the conversation quietly
 function listen(auto = false) {
@@ -606,85 +1285,16 @@ $("speak").onchange = () => { speakOn = $("speak").checked; store.set("hub.speak
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();
 
-/* ---------- apps ---------- */
-async function loadGrid() {
-  $("detail").hidden = true;
-  $("apps-home").hidden = false;
-  const counts = await Promise.all(Object.keys(APPS).map((id) => sb.from("items").select("id", { count: "exact", head: true }).eq("app", id)));
-  $("grid").replaceChildren(...Object.entries(APPS).map(([id, a], i) => {
-    const t = el("button", "tile glass");
-    t.type = "button";
-    const n = counts[i].error ? "–" : String(counts[i].count ?? 0);
-    const c = el("span", "count", n); c.setAttribute("aria-label", `${n} жазба`);
-    t.append(logo(id, 44), c, el("b", "", a.name), el("small", "", a.sub));
-    t.onclick = () => openApp(id);
-    return t;
-  }));
+/* ---------- баптаулар ---------- */
+function renderProviders() {
+  const row = (mark, color, name, on, sub) => `<div class="prov"><span class="pmark" style="background:${color}">${mark}</span><span class="nm"><b>${name}</b> <span class="tag ${on ? "good" : "off"}">${on ? "қосылған" : "қосылмаған"}</span><small>${sub}</small></span></div>`;
+  $("providers").innerHTML = [
+    row("G", "#f55036", "Groq", caps.groq, caps.groq ? "Бірінші сыналады: gpt-oss-120b, kimi-k2, llama-3.3 · дауысты тану (Whisper)" : "Supabase Secrets-ке GROQ_API_KEY қоссаң, тегін әрі жылдам модельдер мен дауысты тану қосылады"),
+    row("OR", "#6b5cff", "OpenRouter", caps.openrouter ?? true, "Groq жауап бермесе не лимиті бітсе: сенің модельдерің, сосын тегін модельдер"),
+    row("+", "#4b5563", "Gemini, OpenAI, Anthropic", false, "Кілтті осы беттен қосу келесі кезеңде (кілт серверде шифрланып сақталады)"),
+    caps.projects === false ? `<div class="tip warn">${ic("lock", 16)}<span>Сервер ескі нұсқада: жобаға бағыттау мен жоба деректері ЖИ-ге әлі берілмейді. Edge Function «assistant»-ты қайта жариялау керек.</span></div>` : "",
+  ].join("");
 }
-async function openApp(id) {
-  const a = APPS[id];
-  $("apps-home").hidden = true;
-  $("detail").hidden = false;
-  $("detail-logo").src = `brand/logos/${a.brand}.svg`;
-  $("detail-title").textContent = a.name;
-  $("detail-sub").textContent = a.sub;
-  $("open-app").hidden = !a.url;
-  if (a.url) $("open-app").href = a.url;
-  $("summary").hidden = true;
-  $("apps").scrollTop = 0;
-  $("rows").replaceChildren(el("li", "note", "Жүктеліп жатыр…"));
-  const { data, error } = await sb.from("items").select("id, data, done, created_at").eq("app", id).order("created_at", { ascending: false }).limit(200);
-  if (error) return $("rows").replaceChildren(el("li", "note", "Жүктелмеді: " + error.message));
-  if (!data.length) return $("rows").replaceChildren(el("li", "note", `Әзірге бос. Ассистентке жазып көр: «${a.hint}»`));
-  if (id === "money") {
-    const month = localNow().slice(0, 7);
-    const sum = (kind) => data.filter((r) => r.created_at.slice(0, 7) === month && (r.data.kind === "income") === (kind === "income")).reduce((t, r) => t + (Number(r.data.amount) || 0), 0);
-    $("summary").textContent = `Осы ай: шығын ${money(sum("expense"))} ₸ · кіріс ${money(sum("income"))} ₸`;
-    $("summary").hidden = false;
-  }
-  $("rows").replaceChildren(...data.map((r) => row(id, r)));
-}
-function row(id, r) {
-  const a = APPS[id];
-  const li = el("li", "row" + (a.check ? "" : " plain") + (r.done ? " done" : ""));
-  if (a.check) {
-    const box = el("input");
-    box.type = "checkbox";
-    box.checked = r.done;
-    box.setAttribute("aria-label", "Орындалды");
-    box.onchange = async () => {
-      li.classList.toggle("done", box.checked);
-      // Jospar орындалған күнін data.doneAt-тан алады (аналитика үшін); бағана — «орындалды» белгісінің негізі
-      const upd = { done: box.checked, ...(id === "jo_task" && { data: { ...r.data, doneAt: box.checked ? localNow().slice(0, 10) : "" } }) };
-      const { error } = await sb.from("items").update(upd).eq("id", r.id);
-      if (error) { box.checked = !box.checked; li.classList.toggle("done", box.checked); } else if (upd.data) r.data = upd.data;
-    };
-    li.append(box);
-  }
-  const main = el("div");
-  main.append(el("div", "row-title", a.title(r.data) || "—"));
-  const sub = a.detail(r.data);
-  if (sub) main.append(el("div", "row-sub", sub));
-  const del = el("button", "del", "Жою");
-  del.type = "button";
-  del.onclick = async () => {
-    if (!del.classList.contains("armed")) {
-      del.classList.add("armed");
-      del.textContent = "Иә, жою";
-      setTimeout(() => { del.classList.remove("armed"); del.textContent = "Жою"; }, 3000);
-      return;
-    }
-    const { error } = await sb.from("items").delete().eq("id", r.id);
-    if (!error) li.remove();
-  };
-  const time = el("time", "", new Date(r.created_at).toLocaleDateString("kk-KZ", { day: "2-digit", month: "2-digit" }));
-  time.dateTime = r.created_at;
-  li.append(main, time, del);
-  return li;
-}
-$("back").onclick = loadGrid;
-
-/* ---------- settings ---------- */
 $("models").value = store.get("hub.models", []).join("\n");
 $("save-models").onclick = () => {
   const list = $("models").value.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -697,8 +1307,7 @@ $("show-free").onclick = async () => {
   if (error) return ($("models-msg").textContent = await errorText(error));
   $("models-msg").textContent = `Құрал шақыра алатын тегін модельдер: ${data.models.length}. Тізімге қосу үшін бас.`;
   $("free-list").replaceChildren(...data.models.map((m) => {
-    const b = el("button", "", m);
-    b.type = "button";
+    const b = el("button", "", m); b.type = "button";
     b.onclick = () => { $("models").value = ($("models").value.trim() + "\n" + m).trim(); };
     return b;
   }));
@@ -713,6 +1322,49 @@ $("check-quota").onclick = async () => {
   if (data.usage_daily != null) lines.push(`Бүгінгі шығын: $${Number(data.usage_daily).toFixed(4)}`);
   $("quota").textContent = lines.join("\n");
 };
+renderProviders();
+
+/* ---------- кіру ---------- */
+let signup = false;
+$("mode-btn").onclick = () => {
+  signup = !signup;
+  $("login-btn").textContent = signup ? "Тіркелу" : "Кіру";
+  $("mode-btn").textContent = signup ? "Аккаунт бар ма? Кіру" : "Аккаунт жоқ па? Тіркелу";
+  $("password").autocomplete = signup ? "new-password" : "current-password";
+};
+$("login-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const email = $("email").value.trim(), password = $("password").value;
+  $("login-btn").disabled = true;
+  $("login-msg").textContent = "Күте тұр…";
+  const { data, error } = signup ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
+  $("login-btn").disabled = false;
+  if (error) {
+    const known = { "Invalid login credentials": "Email немесе құпиясөз қате.", "Email not confirmed": "Алдымен поштаңдағы растау сілтемесін бас." };
+    $("login-msg").textContent = known[error.message] || error.message;
+  } else if (signup && !data.session) {
+    $("login-msg").textContent = "Поштаңа растау хаты жіберілді. Сілтемені бас та, осында қайта кір.";
+  } else {
+    $("login-msg").textContent = "";
+  }
+};
+let startedFor = null;
+async function start(session) {
+  if (startedFor === session.user.id) return;
+  startedFor = session.user.id;
+  H.email = session.user.email || "";
+  $("acct").textContent = H.email ? `Кірген: ${H.email}` : "";
+  $("login").hidden = true; $("app").hidden = false;
+  render(); // empty frame at once; the projects arrive next
+  await loadHub();
+  render();
+  checkVoice();
+}
+sb.auth.onAuthStateChange((_event, session) => {
+  if (!session) { startedFor = null; H.rows = []; H.loaded = false; H.main = null; $("app").hidden = true; $("login").hidden = false; return; }
+  setTimeout(() => start(session), 0); // outside the auth callback: supabase-js may wait on itself
+});
+$("logout").onclick = async () => { await sb.auth.signOut(); };
 </script>
 </body>
 </html>

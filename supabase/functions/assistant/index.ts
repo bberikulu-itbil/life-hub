@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
-import { GROQ_CHAT, buildChain, callGroq, callOpenRouter, transcribe, cleanHistory, freeToolModels, parseTranslation, runLoop, runTool, systemPrompt, templateMessages, translateMessages } from "./core.ts";
+import { GROQ_CHAT, buildChain, callGroq, callOpenRouter, contextPrompt, parseRoute, routeMessages, transcribe, cleanHistory, freeToolModels, parseTranslation, runLoop, runTool, systemPrompt, templateMessages, translateMessages, type RouteTarget } from "./core.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -46,7 +46,24 @@ Deno.serve(async (req) => {
     return json({ ok: res.ok, free: d.free_model_daily_requests ?? null, usage_daily: d.usage_daily ?? null, limit_remaining: d.limit_remaining ?? null });
   }
   if (body.action === "models") return json({ models: await freeToolModels() });
-  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq });
+  // projects: this version takes a project's context and routes messages (the page checks it before using either).
+  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq, openrouter: true, projects: true });
+
+  if (body.action === "route") {
+    const text = String(body.text ?? "").trim();
+    const targets: RouteTarget[] = (Array.isArray(body.targets) ? body.targets : []).filter((t: any) => t && typeof t.id === "string" && typeof t.label === "string");
+    if (!text || !targets.length) return json({ target: null });
+    const messages = routeMessages(text, targets), ids = targets.map((t) => t.id);
+    const chain = buildChain(body.models, await freeToolModels().catch(() => []));
+    try {
+      const { message, model } = groq && !body.models?.length
+        ? await callGroq(groq, GROQ_CHAT, messages, fetch, []).catch(() => callOpenRouter(key, chain, messages, fetch, []))
+        : await callOpenRouter(key, chain, messages, fetch, []);
+      return json({ target: parseRoute(String(message.content ?? ""), ids), model });
+    } catch {
+      return json({ target: null }); // routing is a convenience: on failure the message stays on the main page
+    }
+  }
 
   if (body.action === "template") {
     const info = String(body.info ?? "").trim();
@@ -85,7 +102,7 @@ Deno.serve(async (req) => {
   const chain = buildChain(body.models, await freeToolModels().catch(() => []));
   try {
     const out = await runLoop(
-      [{ role: "system", content: systemPrompt(String(body.now ?? "").slice(0, 80)) }, ...history],
+      [{ role: "system", content: systemPrompt(String(body.now ?? "").slice(0, 80)) + contextPrompt(body.context) }, ...history],
       // Groq's free models first (stronger, faster); OpenRouter's chain when Groq is missing or refuses (rate limit).
       (messages) => groq && !body.models?.length ? callGroq(groq, GROQ_CHAT, messages).catch(() => callOpenRouter(key, chain, messages)) : callOpenRouter(key, chain, messages),
       (name, args) => runTool(db, name, args, String(body.now ?? "").slice(0, 10)),
