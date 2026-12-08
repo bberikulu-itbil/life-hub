@@ -466,3 +466,6 @@ details.sec>summary{display:flex;flex-direction:column;gap:.2rem;list-style:none
 .jb-row{display:flex;align-items:center;gap:.6rem;padding:.65rem 0;border-bottom:1px solid var(--line)}
 .jb-row:last-of-type{border-bottom:0}.jb-row>div{flex:1;min-width:0}.jb-row .prog{margin-top:.4rem}
 #jbBody h4{margin:1rem 0 .2rem;font-size:.95rem}
+
+/* iOS Safari 16px-тен кіші өріске басқанда бетті өзі үлкейтеді. Енді экранды үлкейтуге рұқсат бар, сондықтан тек iOS-та өрістер кемінде 16px болады. */
+@supports (-webkit-touch-callout:none){input,textarea,select{font-size:max(16px,1em)!important}}

@@ -220,3 +220,6 @@
 [data-app="jospar"]{--acc:var(--jospar-acc);--acc-2:var(--jospar-acc-2);--acc-ink:var(--jospar-acc-ink);--blob1:var(--jospar-blob1);--blob2:var(--jospar-blob2);--blob3:var(--jospar-blob3)}
 [data-app="mindspace"]{--acc:var(--mindspace-acc);--acc-2:var(--mindspace-acc-2);--acc-ink:var(--mindspace-acc-ink);--blob1:var(--mindspace-blob1);--blob2:var(--mindspace-blob2);--blob3:var(--mindspace-blob3)}
 [data-app="densaulyq"]{--acc:var(--densaulyq-acc);--acc-2:var(--densaulyq-acc-2);--acc-ink:var(--densaulyq-acc-ink);--blob1:var(--densaulyq-blob1);--blob2:var(--densaulyq-blob2);--blob3:var(--densaulyq-blob3)}
+
+/* iOS Safari 16px-тен кіші өріске басқанда бетті өзі үлкейтеді. Енді экранды үлкейтуге рұқсат бар, сондықтан тек iOS-та өрістер кемінде 16px болады. */
+@supports (-webkit-touch-callout:none){input,textarea,select{font-size:max(16px,1em)!important}}
