@@ -80,6 +80,12 @@ export const TOOLS = [
   }),
 ];
 
+// The tools without the apps the user switched off in settings (their save tools; reading stays).
+export function toolsFor(off: unknown) {
+  const tools = new Set((Array.isArray(off) ? off : []).map((id) => APPS[String(id)]?.tool).filter(Boolean));
+  return tools.size ? TOOLS.filter((t) => !tools.has(t.function.name)) : TOOLS;
+}
+
 // Free models often invent Kazakh words; these rules and examples keep translations to real dictionary Kazakh.
 const KK_RULE = "Kazakh translations must be real, common literary Kazakh words as in an English–Kazakh dictionary (never Russian, never invented or misspelled words). Give 1–3 main senses, comma-separated, lowercase; verbs in the -у/-ю infinitive (abandon → тастап кету, бас тарту; confuse → шатастыру, абдырату; bring about → тудыру, туғызу; expense → шығын, шығыс). If unsure of a sense, leave it out.";
 
@@ -303,6 +309,70 @@ export async function callGroq(key: string, models: string[], messages: any[], f
   }
   throw new Error(last);
 }
+// Providers with an OpenAI-compatible chat API. Keys come from Supabase secrets (env) or from the settings page,
+// where they are stored encrypted (encryptKey) in the user's own items; the page never sees a key back.
+// Claude models are reached through OpenRouter (anthropic/...), so they need no provider of their own.
+export type Provider = { name: string; base: string; env?: string; model: string; free?: boolean; prefer?: RegExp[] };
+export const PROVIDERS: Record<string, Provider> = {
+  groq: { name: "Groq", base: GROQ, env: "GROQ_API_KEY", model: GROQ_CHAT[0], free: true },
+  openrouter: { name: "OpenRouter", base: OPENROUTER, env: "OPENROUTER_API_KEY", model: "", free: true },
+  gemini: { name: "Google Gemini", base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash", free: true, prefer: [/gemini-[\d.]+-flash$/, /flash/] },
+  openai: { name: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-5-mini", prefer: [/^gpt-[\d.]+-mini$/, /mini/] },
+  deepseek: { name: "DeepSeek", base: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+  mistral: { name: "Mistral", base: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
+};
+export const DEFAULT_ORDER = ["groq", "openrouter", "gemini", "openai", "deepseek", "mistral"];
+// The user's order of known providers, every provider exactly once.
+export function providerOrder(order: unknown): string[] {
+  const mine = (Array.isArray(order) ? order : []).map(String).filter((id) => PROVIDERS[id]);
+  return [...new Set([...mine, ...DEFAULT_ORDER])];
+}
+
+// One chat request to an OpenAI-compatible provider.
+export async function callCompat(base: string, key: string, model: string, messages: any[], fetcher: typeof fetch = fetch, tools: unknown[] = TOOLS) {
+  const res = await fetcher(`${base}/chat/completions`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages, ...(tools.length ? { tools } : {}) }),
+  });
+  const body: any = await res.json().catch(() => ({}));
+  const message = Array.isArray(body) ? null : body.choices?.[0]?.message;
+  if (res.ok && message) return { message, model: String(body.model ?? model) };
+  const err = Array.isArray(body) ? body[0]?.error : body.error;
+  throw new Error(err?.message ?? `HTTP ${res.status}`);
+}
+// The provider's chat models (to check a new key and pick a default).
+export async function listModels(base: string, key: string, fetcher: typeof fetch = fetch): Promise<string[]> {
+  const res = await fetcher(`${base}/models`, { headers: { Authorization: `Bearer ${key}` } });
+  const body: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((Array.isArray(body) ? body[0]?.error : body.error)?.message ?? `HTTP ${res.status}`);
+  return (body.data ?? []).map((m: any) => String(m.id).replace(/^models\//, ""))
+    .filter((id: string) => !/embed|whisper|tts|audio|image|dall-e|moderation|realtime|transcribe|search|vision-preview|guard/i.test(id));
+}
+export function pickModel(p: Provider, models: string[], wanted = ""): string {
+  if (wanted && (models.includes(wanted) || !models.length)) return wanted;
+  if (models.includes(p.model)) return p.model;
+  for (const re of p.prefer ?? []) { const m = models.filter((x) => re.test(x)).sort().at(-1); if (m) return m; }
+  return models[0] ?? p.model;
+}
+
+// AES-GCM with a key derived from the HUB_SECRET secret: the stored value is useless without the server.
+async function aes(secret: string) {
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export async function encryptKey(secret: string, text: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aes(secret), new TextEncoder().encode(text)));
+  return b64(iv) + "." + b64(ct);
+}
+export async function decryptKey(secret: string, stored: string): Promise<string> {
+  const [iv, ct] = String(stored).split(".");
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await aes(secret), unb64(ct)));
+}
+
 // Speech to text with Whisper on Groq. lang: "kk" or "en"; the prompt nudges spelling toward Kazakh letters.
 export async function transcribe(key: string, audio: Blob, lang: string, fetcher: typeof fetch = fetch): Promise<string> {
   const f = new FormData();

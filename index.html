@@ -267,7 +267,33 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: .88rem; }
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--toast); color: #fff; padding: .55rem 1rem; border-radius: 99px; font-size: .9rem; z-index: 40; max-width: calc(100% - 32px); }
 
 /* телефон */
+/* баптаулар */
+.set-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 1rem; align-items: start; }
+.set-layout[hidden] { display: none; }
+.set-nav { display: grid; gap: 2px; position: sticky; top: 0; }
+.prov { flex-wrap: wrap; }
+.prov.off { opacity: .7; }
+.prov .nm b { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.prov .pacts { display: flex; gap: .35rem; align-items: center; }
+.prov .res { flex-basis: 100%; font-size: .82rem; color: var(--mute); padding-left: calc(30px + 34px + 1.4rem); }
+.prov .res.bad { color: var(--warn); }
+.ord { display: grid; flex: none; }
+.ord button { border: 0; background: none; color: var(--mute); padding: 0 2px; line-height: 0; border-radius: 6px; }
+.ord button:hover:not(:disabled) { color: var(--ink); }
+.ord button:disabled { opacity: .25; cursor: default; }
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .84rem; color: var(--mute); }
+.chain span.n { padding: .25rem .65rem; border-radius: 99px; color: var(--ink); background: color-mix(in srgb, var(--glass-2) 80%, transparent); border: 1px solid var(--line); }
+.agrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; }
+.agrid .app { display: flex; align-items: center; gap: .7rem; padding: .7rem; border-radius: 16px; background: color-mix(in srgb, var(--glass-2) 60%, transparent); border: 1px solid var(--line); }
+.agrid .app .nm { flex: 1; min-width: 0; }
+.agrid .app .nm small { display: block; color: var(--mute); font-size: .78rem; }
+.tools { display: grid; gap: .4rem; }
+code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7%, transparent); padding: .05rem .35rem; border-radius: 6px; }
 @media (max-width: 860px) {
+  .set-layout { grid-template-columns: 1fr; }
+  .set-nav { position: static; display: flex; overflow-x: auto; gap: .3rem; padding-bottom: .2rem; }
+  .set-nav .item { flex: none; width: auto; }
+  .prov .res { padding-left: 0; }
   .side { position: fixed; z-index: 25; top: 0; bottom: 0; left: 0; margin: 0; border-radius: 0 var(--r-sheet) var(--r-sheet) 0; width: min(300px, 86vw); transform: translateX(-105%); transition: transform .25s; padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
   body.drawer .side { transform: none; }
   .scrim { position: fixed; inset: 0; z-index: 24; background: var(--backdrop); }
@@ -325,45 +351,80 @@ table.tbl { border-collapse: collapse; width: 100%; font-size: .88rem; }
     <div class="scroll" id="scroll">
       <div class="col">
         <div id="view"></div>
-        <div id="settings" hidden>
-          <section class="card glass">
-            <h2>ЖИ провайдерлері</h2>
-            <p class="hint">Hub модельдерді ретімен сынайды: біреуі жауап бермесе немесе лимиті бітсе, келесісіне өзі ауысады. Кілттер Supabase-те (Edge Functions → Secrets) құпия сақталады, бетке ешқашан келмейді.</p>
-            <div id="providers" style="display:grid;gap:.45rem"></div>
-          </section>
-          <section class="card glass">
-            <h2>Модельдер</h2>
-            <p class="hint">OpenRouter-дегі өз модельдерің, ретімен. Тізімнің соңына OpenRouter-дің тегін модельдері өзі қосылады, сондықтан бос қалдыруға да болады.</p>
-            <label for="models">Менің модельдерім, әр жолға біреу</label>
-            <textarea id="models" class="in" rows="4" placeholder="провайдер/модель-атауы"></textarea>
-            <div class="acts">
-              <button id="save-models" class="btn primary" type="button">Сақтау</button>
-              <button id="show-free" class="btn" type="button">Тегін модельдерді көрсету</button>
+        <div id="settings" class="set-layout" hidden>
+          <nav class="set-nav" id="set-nav" aria-label="Баптау бөлімдері"></nav>
+          <div>
+            <div class="pane" data-pane="providers">
+              <section class="card glass">
+                <h2>Ауысу реті</h2>
+                <p class="hint">Hub провайдерлерді осы ретпен сынайды. Біреуі жауап бермесе немесе лимиті бітсе, келесісіне өзі ауысады. Ретін ↑↓ батырмаларымен өзгертесің.</p>
+                <div class="chain" id="chain"></div>
+              </section>
+              <section class="card glass">
+                <h2>Провайдерлер <small id="prov-count"></small></h2>
+                <div id="providers" style="display:grid;gap:.45rem"></div>
+                <div class="tip"><span>Кілт бірден серверге кетеді де, шифрланып сақталады. Бет кілттің өзін ешқашан көрмейді, тек соңғы 4 таңбасын көрсетеді. Claude модельдері OpenRouter арқылы қосылады: төмендегі тізімге <code>anthropic/claude-haiku-5-5</code> сияқты жаз.</span></div>
+              </section>
+              <section class="card glass">
+                <h2>OpenRouter модельдері</h2>
+                <p class="hint">OpenRouter-дегі өз модельдерің, ретімен. Тізімнің соңына OpenRouter-дің тегін модельдері өзі қосылады, сондықтан бос қалдыруға да болады.</p>
+                <label for="models">Менің модельдерім, әр жолға біреу</label>
+                <textarea id="models" class="in" rows="4" placeholder="провайдер/модель-атауы"></textarea>
+                <div class="acts">
+                  <button id="save-models" class="btn primary" type="button">Сақтау</button>
+                  <button id="show-free" class="btn" type="button">Тегін модельдерді көрсету</button>
+                  <button id="check-quota" class="btn" type="button">Бүгінгі лимит</button>
+                </div>
+                <p id="models-msg" class="msg-line" role="status"></p>
+                <p id="quota" class="stat"></p>
+                <div id="free-list" class="chips"></div>
+              </section>
             </div>
-            <p id="models-msg" class="msg-line" role="status"></p>
-            <div id="free-list" class="chips"></div>
-          </section>
-          <section class="card glass">
-            <h2>Дауыс</h2>
-            <label class="check"><input id="speak" type="checkbox"> Жазған хабарға да жауапты дауыстап оқу</label>
-            <label for="tts-voice">Қазақша дауыс</label>
-            <select id="tts-voice" class="in">
-              <option value="raya">Рая · ISSAI, құрылғыда, тегін (бір рет 21 МБ)</option>
-              <option value="iseke">Исеке · ISSAI, құрылғыда, тегін (бір рет 28 МБ)</option>
-              <option value="browser">Браузер дауысы</option>
-            </select>
-            <p id="voice-info" class="hint"></p>
-          </section>
-          <section class="card glass">
-            <h2>Бүгінгі лимит</h2>
-            <p id="quota" class="stat">Тексерілмеді</p>
-            <div class="acts"><button id="check-quota" class="btn" type="button">Тексеру</button></div>
-          </section>
-          <section class="card glass">
-            <h2>Аккаунт</h2>
-            <p id="acct" class="hint"></p>
-            <div class="acts"><button id="logout" class="btn" type="button">Шығу</button></div>
-          </section>
+            <div class="pane" data-pane="apps" hidden>
+              <section class="card glass">
+                <h2>Қосымшалар <small>ассистент жаза алатын жерлер</small></h2>
+                <p class="hint">Өшірілген қосымшаға ассистент жазба қоспайды, бірақ бар жазбаларын оқи береді.</p>
+                <div class="tools" id="app-tools"></div>
+              </section>
+              <section class="card glass">
+                <h2>Сыртқы байланыстар <small>жақында</small></h2>
+                <div class="agrid">
+                  <div class="app"><span class="pmark" style="background:#229ed9">TG</span><span class="nm"><b>Telegram-бот</b><small>Hub-қа Telegram-нан жазу</small></span><span class="tag off">жақында</span></div>
+                  <div class="app"><span class="pmark" style="background:#4285f4">31</span><span class="nm"><b>Google Calendar</b><small>Jospar тапсырмалары күнтізбеде</small></span><span class="tag off">жақында</span></div>
+                  <div class="app"><span class="pmark" style="background:#0f9d58">GS</span><span class="nm"><b>Google Sheets</b><small>Жоба кестелерін синхрондау</small></span><span class="tag off">жақында</span></div>
+                </div>
+              </section>
+            </div>
+            <div class="pane" data-pane="voice" hidden>
+              <section class="card glass">
+                <h2>Дауыс</h2>
+                <label class="tool"><span class="nm">Жазған хабарға да дауыспен жауап беру</span><span class="sw"><input id="speak" type="checkbox"><i></i></span></label>
+                <label class="tool"><span class="nm">Сөйлесу режимі<small>дауыспен сұрасаң, жауаптан кейін микрофон өзі қайта тыңдайды</small></span><span class="sw"><input id="talk" type="checkbox"><i></i></span></label>
+                <label for="tts-voice">Қазақша дауыс</label>
+                <select id="tts-voice" class="in">
+                  <option value="raya">Рая · ISSAI, құрылғыда, тегін (бір рет 21 МБ)</option>
+                  <option value="iseke">Исеке · ISSAI, құрылғыда, тегін (бір рет 28 МБ)</option>
+                  <option value="browser">Браузер дауысы</option>
+                </select>
+                <p id="voice-info" class="hint"></p>
+              </section>
+            </div>
+            <div class="pane" data-pane="brief" hidden>
+              <section class="card glass">
+                <h2>Таңғы шолу</h2>
+                <p class="hint">Басты беттегі «Бүгін» блогында не көрінетінін таңда.</p>
+                <div class="tools" id="brief-tools"></div>
+              </section>
+            </div>
+            <div class="pane" data-pane="account" hidden>
+              <section class="card glass">
+                <h2>Аккаунт</h2>
+                <p id="acct" class="hint"></p>
+                <div class="tool"><span class="nm">Барлық деректер<small>чаттар, жобалар, кестелер, жазбалар және қосымшалардың жазбалары, JSON файл</small></span><button id="export" class="btn sm" type="button">Жүктеп алу</button></div>
+                <div class="acts"><button id="logout" class="btn" type="button">Шығу</button></div>
+              </section>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -443,6 +504,10 @@ const P = {
   brain: '<path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24A2.5 2.5 0 0 1 9.5 2z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24A2.5 2.5 0 0 0 14.5 2z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2.5 2.5"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
+  up: '<polyline points="18 15 12 9 6 15"/>',
+  down: '<polyline points="6 9 12 15 18 9"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
   send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',
   ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
@@ -585,6 +650,7 @@ function render() {
   renderSide(); renderTop();
   $("settings").hidden = S.kind !== "settings";
   $("view").hidden = S.kind === "settings";
+  if (S.kind === "settings") renderSettings();
   const v = $("view");
   if (S.kind === "main") renderMain(v);
   else if (S.kind === "chat") renderFreeChat(v);
@@ -635,13 +701,13 @@ async function errorText(error) {
 }
 const historyOf = (row) => (row.data.msgs || []).filter((m) => !m.error && m.content).map(({ role, content }) => ({ role, content })).slice(-20);
 async function ask(row, context) {
-  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), models: store.get("hub.models", []), now: localNow(), ...(context && { context }) } });
+  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), toolsOff: store.get("hub.toolsOff", []), now: localNow(), ...(context && { context }) } });
   if (error) return { role: "assistant", error: true, content: await errorText(error) };
   return { role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model };
 }
 function push(row, m) { row.data.msgs = [...(row.data.msgs || []), m].slice(-80); row.data.at = Date.now(); }
 function speakReply(m, byVoice) {
-  if (!m.error && (speakOn || byVoice)) speak(m.content).then((done) => { if (done && byVoice) listen(true); });
+  if (!m.error && (speakOn || byVoice)) speak(m.content).then((done) => { if (done && byVoice && store.get("hub.talk", true)) listen(true); });
 }
 // Runs one turn in a chat: the user's message is already in it.
 async function answerIn(row, context, byVoice) {
@@ -676,7 +742,7 @@ function spaceContext(id) {
 // The server asks a model which target fits and answers with its id (or null). An older server without it (caps.projects) routes nothing.
 async function routeTo(text, targets) {
   if (!caps.projects || !targets.length) return null;
-  const { data, error } = await sb.functions.invoke("assistant", { body: { action: "route", text, targets, models: store.get("hub.models", []) } });
+  const { data, error } = await sb.functions.invoke("assistant", { body: { action: "route", text, targets, ...aiOpts() } });
   return !error && targets.some((t) => t.id === data?.target) ? data.target : null;
 }
 const chatTarget = (c) => { const p = rowById(c.data.project); return { id: c.id, label: `${p.data.name} › ${c.data.name}`, about: p.data.desc || "" }; };
@@ -767,6 +833,11 @@ function renderMain(v) {
     ${caps.projects === false ? `<div class="tip warn">${ic("lock", 16)}<span>Серверді жаңарту керек: жобаға бағыттау және жоба деректерін ЖИ-ге беру әлі қосылмаған. README → «Жобалар» бөлімін қара.</span></div>` : ""}
     ${!ps.length ? `<div class="tip">${ic("brain", 16)}<span>Жоба құрсаң (мыс., «Сынып жетекшілік»), басты беттегі тапсырмалар сол жобаның керекті чатына өзі түседі. <button class="btn link" type="button" data-add-project>Жоба құру</button></span></div>` : ""}
     <div class="sugg" style="margin-top:1rem">${sugg.map(([t, r, pid]) => `<button class="glass" type="button" ${pid ? `data-project="${pid}"` : `data-say="${esc(t)}"`}>${esc(t)}<small>${esc(r)}</small></button>`).join("")}</div>`;
+  // Settings → Таңғы шолу chooses the cards; with none the block goes.
+  const on = briefOn(), cards = [...v.querySelectorAll(".bstat")];
+  cards.forEach((b) => { b.hidden = !on[{ jo_task: "tasks", money: "money", books: "books" }[b.dataset.space]]; b.classList.toggle("bstat", !b.hidden); });
+  const shown = cards.filter((b) => !b.hidden).length;
+  if (!shown) v.querySelector(".brief").remove(); else v.querySelector(".brief-grid").style.gridTemplateColumns = shown < 3 ? `repeat(${shown}, 1fr)` : "";
   loadBrief();
 }
 /* ---------- жай чат ---------- */
@@ -1336,6 +1407,8 @@ function voiceInfo() {
 }
 $("voice-info").style.whiteSpace = "pre-line";
 $("speak").checked = speakOn;
+$("talk").checked = store.get("hub.talk", true);
+$("talk").onchange = () => store.set("hub.talk", $("talk").checked);
 $("tts-voice").value = ttsVoice();
 $("tts-voice").onchange = () => { store.set("hub.tts", $("tts-voice").value); voiceInfo(); unlockSpeech(); speak("Сәлем! Мен Life Hub ассистентімін."); };
 $("speak").onchange = () => { speakOn = $("speak").checked; store.set("hub.speak", speakOn); if (!speakOn) stopSpeaking(); };
@@ -1343,14 +1416,100 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();
 
 /* ---------- баптаулар ---------- */
+const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["account", "user", "Аккаунт"]];
+const PMARK = { groq: ["G", "#f55036"], openrouter: ["OR", "#6b5cff"], gemini: ["Gm", "#4285f4"], openai: ["AI", "#10a37f"], deepseek: ["DS", "#4d6bfe"], mistral: ["M", "#fa520f"] };
+const PSUB = { groq: "тегін, өте жылдам · дауысты тану (Whisper) осы кілтпен", openrouter: "тегін модельдер + өз модельдерің (Claude, GPT, Gemini…)", gemini: "тегін лимиті бар, қазақшасы жақсы", openai: "ақылы", deepseek: "арзан", mistral: "тегін лимиті бар" };
+let provList = null; // from the server: [{id, name, free, connected, source, last4, model}]
+const provRes = {}; // last check result per provider
+const aiOpts = () => ({ models: store.get("hub.models", []), order: store.get("hub.order", []), off: store.get("hub.provOff", []) });
+function renderSettings() {
+  S.set ||= "providers";
+  $("set-nav").innerHTML = SET_NAV.map(([id, i, l]) => `<button class="item${S.set === id ? " on" : ""}" type="button" data-set="${id}">${ic(i, 18)}<span class="nm">${l}</span></button>`).join("");
+  for (const p of document.querySelectorAll("#settings .pane")) p.hidden = p.dataset.pane !== S.set;
+  if (S.set === "providers") { renderProviders(); if (!provList) loadProviders(); }
+  if (S.set === "apps") renderAppTools();
+  if (S.set === "brief") renderBriefTools();
+}
+async function loadProviders() {
+  const { data, error } = await sb.functions.invoke("assistant", { body: { action: "providers", order: store.get("hub.order", []) } });
+  provList = !error && data?.providers ? data.providers : [];
+  caps.keys = !!data?.keys;
+  renderProviders();
+}
 function renderProviders() {
-  const row = (mark, color, name, on, sub) => `<div class="prov"><span class="pmark" style="background:${color}">${mark}</span><span class="nm"><b>${name}</b> <span class="tag ${on ? "good" : "off"}">${on ? "қосылған" : "қосылмаған"}</span><small>${sub}</small></span></div>`;
-  $("providers").innerHTML = [
-    row("G", "#f55036", "Groq", caps.groq, caps.groq ? "Бірінші сыналады: gpt-oss-120b, kimi-k2, llama-3.3 · дауысты тану (Whisper)" : "Supabase Secrets-ке GROQ_API_KEY қоссаң, тегін әрі жылдам модельдер мен дауысты тану қосылады"),
-    row("OR", "#6b5cff", "OpenRouter", caps.openrouter ?? true, "Groq жауап бермесе не лимиті бітсе: сенің модельдерің, сосын тегін модельдер"),
-    row("+", "#4b5563", "Gemini, OpenAI, Anthropic", false, "Кілтті осы беттен қосу келесі кезеңде (кілт серверде шифрланып сақталады)"),
-    caps.projects === false ? `<div class="tip warn">${ic("lock", 16)}<span>Сервер ескі нұсқада: жобаға бағыттау мен жоба деректері ЖИ-ге әлі берілмейді. Edge Function «assistant»-ты қайта жариялау керек.</span></div>` : "",
-  ].join("");
+  const off = store.get("hub.provOff", []);
+  if (caps.projects === false || (provList && !provList.length)) {
+    $("providers").innerHTML = `<div class="tip warn">${ic("lock", 16)}<span>Сервер ескі нұсқада: провайдерлерді осы беттен басқару, жобаға бағыттау және жоба деректерін ЖИ-ге беру әлі қосылмаған. Edge Function «assistant»-ты қайта жариялау керек.</span></div>`;
+    $("chain").textContent = "Groq → OpenRouter"; $("prov-count").textContent = ""; return;
+  }
+  if (!provList) { $("providers").innerHTML = `<p class="hint">Жүктеліп жатыр…</p>`; return; }
+  const live = provList.filter((p) => p.connected && !off.includes(p.id));
+  $("chain").innerHTML = live.length ? live.map((p, i) => `${i ? ic("arrow", 14) : ""}<span class="n">${i + 1}. ${esc(p.name)}</span>`).join("") : "Бірде-бір провайдер қосылмаған: ассистент жауап бере алмайды.";
+  $("prov-count").textContent = `${provList.filter((p) => p.connected).length} қосылған`;
+  $("providers").innerHTML = provList.map((p, i) => {
+    const [mark, color] = PMARK[p.id] || ["?", "#4b5563"], on = p.connected && !off.includes(p.id), r = provRes[p.id];
+    const tags = p.connected ? `<span class="tag good">${p.source === "settings" ? `кілт ••••${esc(p.last4)}` : "Supabase secret"}</span>${p.free ? '<span class="tag off">тегін</span>' : ""}${off.includes(p.id) ? '<span class="tag off">өшірулі</span>' : ""}` : '<span class="tag off">қосылмаған</span>';
+    const sub = p.connected ? `${p.id === "openrouter" ? "модельдер тізбегі төменде" : p.id === "groq" && p.source !== "settings" ? "gpt-oss-120b → kimi-k2 → llama-3.3" : esc(p.model)} · ${PSUB[p.id] || ""}` : PSUB[p.id] || "";
+    const acts = p.connected
+      ? `<button class="btn sm" type="button" data-ptest="${p.id}">Тексеру</button>${p.source === "settings" ? `<button class="btn sm ghost" type="button" data-pkey="${p.id}" title="Кілтті не модельді ауыстыру">${ic("edit", 15)}</button><button class="btn sm ghost" type="button" data-pdel="${p.id}" data-arm-text="Иә, өшір" title="Кілтті өшіру">${ic("trash", 15)}</button>` : `<button class="btn sm ghost" type="button" data-pkey="${p.id}" title="Өз кілтіңді қосу">${ic("key", 15)}</button>`}<span class="sw" title="Ауысу ретіне қосу"><input type="checkbox" data-poff="${p.id}" ${on ? "checked" : ""} aria-label="${esc(p.name)} қосулы"><i></i></span>`
+      : `<button class="btn sm primary" type="button" data-pkey="${p.id}" ${caps.keys ? "" : "disabled title=\"Серверде HUB_SECRET жоқ\""}>${ic("plus", 15)}Кілт қосу</button>`;
+    return `<div class="prov${on ? "" : " off"}">
+      <div class="ord"><button type="button" aria-label="Жоғары" data-pup="${i}" ${i ? "" : "disabled"}>${ic("up", 18, 2.4)}</button><button type="button" aria-label="Төмен" data-pdn="${i}" ${i < provList.length - 1 ? "" : "disabled"}>${ic("down", 18, 2.4)}</button></div>
+      <span class="pmark" style="background:${color}">${mark}</span>
+      <div class="nm"><b>${esc(p.name)} ${tags}</b><small>${sub}</small></div>
+      <div class="pacts">${acts}</div>
+      ${r ? `<div class="res${r.ok ? "" : " bad"}" role="status">${r.wait ? "Тексеріліп жатыр…" : r.ok ? `Жұмыс істейді · ${esc(r.model)} · ${(r.ms / 1000).toFixed(1)} с · «${esc(r.reply)}»` : `Қате: ${esc(r.error)}`}</div>` : ""}
+    </div>`;
+  }).join("") + (caps.keys ? "" : `<div class="tip warn">${ic("lock", 16)}<span>Кілттерді осы беттен қосу үшін серверде HUB_SECRET құпиясы керек.</span></div>`);
+}
+function keyModal(id) {
+  const p = provList.find((x) => x.id === id);
+  modal(`<h3>${esc(p.name)} кілті</h3>
+    <label class="lb">API кілті<input class="in" id="k-key" type="password" autocomplete="off" spellcheck="false" placeholder="кілтті осында қой" required></label>
+    ${id === "openrouter" ? "" : `<label class="lb">Модель · бос қалса, өзім таңдаймын<input class="in" id="k-model" value="${p.source === "settings" ? esc(p.model) : ""}" placeholder="${esc(p.model)}"></label>`}
+    <div class="tip">${ic("lock", 16)}<span>Кілт серверде тексеріліп, шифрланып сақталады. Браузерде қалмайды.</span></div>`, async (f) => {
+    const { data, error } = await sb.functions.invoke("assistant", { body: { action: "set_key", provider: id, key: f.querySelector("#k-key").value, model: f.querySelector("#k-model")?.value || "" } });
+    if (error) throw new Error(await errorText(error));
+    toast(`${p.name} қосылды${data.model ? ` · ${data.model}` : ""}`);
+    provList = null; await loadProviders(); checkVoice();
+  });
+}
+function moveProvider(i, d) {
+  const ids = provList.map((p) => p.id), [x] = ids.splice(i, 1);
+  ids.splice(i + d, 0, x);
+  store.set("hub.order", ids);
+  provList = ids.map((id) => provList.find((p) => p.id === id));
+  renderProviders();
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("#settings button, #set-nav button"); if (!t) return;
+  const d = t.dataset;
+  if (d.set) go({ set: d.set });
+  else if (d.pup) moveProvider(+d.pup, -1);
+  else if (d.pdn) moveProvider(+d.pdn, 1);
+  else if (d.pkey) keyModal(d.pkey);
+  else if (d.pdel) { if (armed(t)) { await sb.functions.invoke("assistant", { body: { action: "del_key", provider: d.pdel } }); toast("Кілт өшірілді"); provList = null; loadProviders(); checkVoice(); } }
+  else if (d.ptest) {
+    provRes[d.ptest] = { wait: true }; renderProviders();
+    const { data, error } = await sb.functions.invoke("assistant", { body: { action: "test", provider: d.ptest, order: store.get("hub.order", []) } });
+    provRes[d.ptest] = error ? { ok: false, error: await errorText(error) } : data; renderProviders();
+  }
+});
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.dataset.poff) { const off = new Set(store.get("hub.provOff", [])); t.checked ? off.delete(t.dataset.poff) : off.add(t.dataset.poff); store.set("hub.provOff", [...off]); renderProviders(); }
+  else if (t.dataset.toolOff) { const off = new Set(store.get("hub.toolsOff", [])); t.checked ? off.delete(t.dataset.toolOff) : off.add(t.dataset.toolOff); store.set("hub.toolsOff", [...off]); }
+  else if (t.dataset.brief) { store.set("hub.brief", { ...briefOn(), [t.dataset.brief]: t.checked }); }
+});
+function renderAppTools() {
+  const off = store.get("hub.toolsOff", []);
+  $("app-tools").innerHTML = Object.entries(APPS).map(([id, a]) => `<label class="tool">${logoHtml(a.brand, 32)}<span class="nm">${a.app} · ${a.name}<small>${a.sub}</small></span><span class="sw"><input type="checkbox" data-tool-off="${id}" ${off.includes(id) ? "" : "checked"} aria-label="${a.app}"><i></i></span></label>`).join("");
+}
+const BRIEF = [["tasks", "Jospar · бүгінгі тапсырмалар"], ["money", "FinSaulyq · осы айдағы шығын"], ["books", "Kitapp · оқып жатқан кітап"]];
+const briefOn = () => ({ tasks: true, money: true, books: true, ...store.get("hub.brief", {}) });
+function renderBriefTools() {
+  const on = briefOn();
+  $("brief-tools").innerHTML = BRIEF.map(([id, l]) => `<label class="tool"><span class="nm">${l}</span><span class="sw"><input type="checkbox" data-brief="${id}" ${on[id] ? "checked" : ""}><i></i></span></label>`).join("");
 }
 $("models").value = store.get("hub.models", []).join("\n");
 $("save-models").onclick = () => {
@@ -1375,11 +1534,23 @@ $("check-quota").onclick = async () => {
   if (error) return ($("quota").textContent = await errorText(error));
   if (!data.ok) return ($("quota").textContent = "OpenRouter кілті жарамсыз сияқты.");
   const f = data.free;
-  const lines = [f ? `Тегін сұраныстар: ${f.used} / ${f.limit} (қалды ${f.remaining})` : "Тегін сұраныстар туралы дерек жоқ"];
+  const lines = [f ? `OpenRouter тегін сұраныстары: ${f.used} / ${f.limit} (қалды ${f.remaining})` : "Тегін сұраныстар туралы дерек жоқ"];
   if (data.usage_daily != null) lines.push(`Бүгінгі шығын: $${Number(data.usage_daily).toFixed(4)}`);
   $("quota").textContent = lines.join("\n");
 };
-renderProviders();
+$("export").onclick = async () => {
+  $("export").disabled = true;
+  const rows = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from("items").select("id, app, data, done, created_at").neq("app", "hub_key").order("created_at").range(i, i + 999);
+    if (error) { toast("Жүктелмеді: " + error.message); break; }
+    rows.push(...data); if (data.length < 1000) break;
+  }
+  const a = el("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ exported: new Date().toISOString(), items: rows }, null, 1)], { type: "application/json" }));
+  a.download = `life-hub-${localNow().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  $("export").disabled = false; toast(`${rows.length} жазба жүктелді`);
+};
+document.querySelector('#settings [data-pane="providers"] .tip')?.insertAdjacentHTML("afterbegin", ic("lock", 16));
 
 /* ---------- кіру ---------- */
 let signup = false;

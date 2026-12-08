@@ -1,7 +1,7 @@
 // Run: node --test test/core.test.ts   (Node 22.18+ strips the TypeScript types itself)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, routeMessages, parseRoute } from "../supabase/functions/assistant/core.ts";
+import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, routeMessages, parseRoute, providerOrder, pickModel, PROVIDERS, encryptKey, decryptKey, toolsFor } from "../supabase/functions/assistant/core.ts";
 
 test("cleanRecord coerces numbers, checks enums and required fields", () => {
   assert.deepEqual(cleanRecord(APPS.money, { amount: "1 500,5", kind: "expense", category: "тамақ", junk: 1 }),
@@ -166,4 +166,27 @@ test("routeMessages lists the places; parseRoute accepts only a known id", () =>
   assert.equal(parseRoute('{"target": null}', ids), null);
   assert.equal(parseRoute('{"target": "p9:c9"}', ids), null);
   assert.equal(parseRoute("not json", ids), null);
+});
+
+test("providerOrder keeps the user's order and adds the rest once", () => {
+  assert.deepEqual(providerOrder(["gemini", "bogus", "groq", "gemini"]).slice(0, 3), ["gemini", "groq", "openrouter"]);
+  assert.equal(providerOrder(null).length, Object.keys(PROVIDERS).length);
+});
+
+test("pickModel prefers the wanted, then the default, then a preferred pattern", () => {
+  assert.equal(pickModel(PROVIDERS.gemini, ["gemini-2.5-flash", "gemini-3-pro"], "gemini-3-pro"), "gemini-3-pro");
+  assert.equal(pickModel(PROVIDERS.gemini, ["gemini-2.5-flash", "gemini-3-pro"]), "gemini-2.5-flash");
+  assert.equal(pickModel(PROVIDERS.gemini, ["gemini-3-pro", "gemini-3.1-flash"]), "gemini-3.1-flash");
+});
+
+test("keys survive an encrypt/decrypt round trip and fail with another secret", async () => {
+  const enc = await encryptKey("s3cret", "sk-abc-123");
+  assert.notEqual(enc.includes("sk-abc"), true);
+  assert.equal(await decryptKey("s3cret", enc), "sk-abc-123");
+  await assert.rejects(decryptKey("other", enc));
+});
+
+test("toolsFor drops the save tools of switched-off apps only", () => {
+  const names = toolsFor(["money"]).map((t) => t.function.name);
+  assert.ok(!names.includes("add_transaction") && names.includes("list_items") && names.includes("add_task"));
 });
