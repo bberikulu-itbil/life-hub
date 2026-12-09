@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
-  PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, decryptKey, encryptKey, freeToolModels, listModels,
+  PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, decryptKey, encryptKey, freeToolModels, listModels,
   parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
   transcribe, translateMessages, type RouteTarget,
 } from "./core.ts";
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
   }
   if (body.action === "models") return json({ models: await freeToolModels() });
   // projects: takes a project's context and routes messages; keys: the settings page can add provider keys.
-  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq, openrouter: !!orKey, projects: true, keys: !!secret, dry: true });
+  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq, openrouter: !!orKey, projects: true, skills: true, keys: !!secret, dry: true });
 
   // The settings page: which providers are connected, never the keys themselves.
   if (body.action === "providers") {
@@ -190,7 +190,7 @@ Deno.serve(async (req) => {
     : (name: string, args: any) => runTool(db, name, args, now.slice(0, 10));
   try {
     const out = await runLoop(
-      [{ role: "system", content: systemPrompt(now) + contextPrompt(body.context) }, ...history],
+      [{ role: "system", content: systemPrompt(now) + skillPrompt(body.skill) + contextPrompt(body.context) }, ...history],
       (messages) => callAny(messages, tools),
       exec,
     );

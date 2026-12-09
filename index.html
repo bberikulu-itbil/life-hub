@@ -134,7 +134,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--mute); animation: blink 1.2s infinite both; }
 .typing i:nth-child(2) { animation-delay: .2s; } .typing i:nth-child(3) { animation-delay: .4s; }
 @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
-.composer-wrap { padding: 4px 20px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+.composer-wrap { position: relative; padding: 4px 20px calc(env(safe-area-inset-bottom, 0px) + 14px); }
 .voice-msg { max-width: 800px; margin: 0 auto .4rem; font-size: .88rem; color: var(--mute); }
 .composer { max-width: 800px; margin: 0 auto; display: flex; align-items: flex-end; gap: .3rem; padding: .35rem; border-radius: var(--r-sheet); }
 .composer:focus-within { box-shadow: var(--shadow-glass), 0 0 0 2px var(--acc); }
@@ -171,6 +171,24 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .dict canvas { flex: 1; min-width: 0; height: 32px; color: var(--acc); }
 .dict-time { flex: none; font-size: .82rem; color: var(--mute); font-variant-numeric: tabular-nums; }
 .icon-btn.soft { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+/* дағдылар: «/» тізімі, хабарламадағы белгі */
+.skill-pick { position: absolute; left: 20px; right: 20px; bottom: calc(100% - 6px); max-width: 800px; margin: 0 auto; z-index: 30; padding: 8px; border-radius: 22px; display: grid; gap: 2px; max-height: min(50vh, 420px); overflow-y: auto; box-shadow: var(--shadow-glass), 0 16px 40px var(--sh); }
+.sp-h { padding: 4px 10px 6px; font-size: .75rem; font-weight: 600; color: var(--mute); }
+.sp-o { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .45rem .6rem; border: 0; border-radius: 14px; background: none; text-align: left; color: var(--ink); }
+.sp-o[aria-selected="true"], .sp-o:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.sp-o > span:last-child { flex: 1; min-width: 0; }
+.sp-o small { display: block; color: var(--mute); font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smark { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: .82rem; }
+.cmd { font: 600 .78rem var(--font-mono); color: var(--mute); }
+.skill-tag { justify-self: end; font: 600 .74rem var(--font-mono); padding: .05rem .5rem; border-radius: 99px; background: rgba(255,255,255,.2); }
+.skill-chip { justify-self: start; display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .15rem .7rem .15rem .2rem; border-radius: 99px; font-size: .8rem; font-weight: 600; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.skill-chip .smark { width: 20px; height: 20px; border-radius: 50%; font-size: .66rem; }
+.skill-row .nm small { white-space: normal; }
+.scope-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.scope-chips label { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; border-radius: 99px; border: 1px solid var(--line); background: var(--glass-2); font-size: .84rem; cursor: pointer; }
+.scope-chips label:has(input:checked) { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
+.scope-chips input { position: absolute; opacity: 0; pointer-events: none; }
+.scope-chips label:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 2px; }
 /* дауыс ассистенті: толық экран */
 .vmode { position: fixed; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px calc(env(safe-area-inset-bottom, 0px) + 26px); }
 .vmode::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 15% 10%, var(--blob1), transparent 45%), radial-gradient(circle at 90% 85%, var(--blob3), transparent 45%); opacity: .5; }
@@ -444,6 +462,14 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
                 </div>
               </section>
             </div>
+            <div class="pane" data-pane="skills" hidden>
+              <section class="card glass">
+                <h2>Дағдылар <small id="skill-count"></small></h2>
+                <p class="hint">Чатта «/» деп жазсаң, осы тізім шығады. Дағды — бір тапсырманың нұсқаулығы: ЖИ сол жауапта нұсқаулықты орындайды, керек болса таңдалған қосымшалар мен жобалардың деректерін оқиды.</p>
+                <div class="tools" id="skill-list"></div>
+                <div class="acts"><button id="skill-new" class="btn primary" type="button">Жаңа дағды</button><button id="skill-reset" class="btn" type="button">Дайын дағдыларды қайтару</button></div>
+              </section>
+            </div>
             <div class="pane" data-pane="voice" hidden>
               <section class="card glass">
                 <h2>Дауыс</h2>
@@ -479,6 +505,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
     </div>
     <div class="composer-wrap" id="composer-wrap">
       <p id="voice-msg" class="voice-msg" role="status" hidden></p>
+      <div id="skill-pick" class="skill-pick glass-2" role="listbox" aria-label="Дағдылар" hidden></div>
       <form id="composer" class="composer glass">
         <div id="dict" class="dict" hidden>
           <button id="dict-x" class="icon-btn soft" type="button" aria-label="Диктовканы тоқтату, мәтінсіз">
@@ -608,6 +635,7 @@ const P = {
   bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   chev: '<path d="m9 6 6 6-6 6"/>',
   back: '<path d="m15 6-6 6 6 6"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   up: '<polyline points="18 15 12 9 6 15"/>',
   down: '<polyline points="6 9 12 15 18 9"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
@@ -630,7 +658,7 @@ function armed(btn) {
 /* ---------- деректер: бәрі items кестесінде ---------- */
 // hub_project {name, desc, role, icon, color, maskPhones} · hub_chat {project | space | neither = standalone, name, icon, msgs, at}
 // hub_table {project, name, cols, rows} · hub_note {project, name, md} · hub_memory {space, text}
-const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory"];
+const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory", "hub_skill"];
 const H = { rows: [], loaded: false };
 const of = (app, pred = () => true) => H.rows.filter((r) => r.app === app && pred(r.data));
 const projects = () => of("hub_project");
@@ -660,6 +688,8 @@ async function loadHub() {
     // The oldest chat lived in this browser only; it moves into the account so every device sees it.
     const legacy = store.get("hub.chat", []).filter((m) => m.content && !m.error).map(({ role, content, actions, model }) => ({ role, content, actions, model }));
     if (legacy.length && await create("hub_chat", { name: "Бұрынғы чат", msgs: legacy.slice(-40), at: Date.now() - 1 }).catch(() => null)) localStorage.removeItem("hub.chat");
+    // The ready-made skills arrive once; deleted ones come back only from Settings → Skills.
+    if (!of("hub_skill").length && !store.get("hub.skillsSeeded")) { await seedSkills().then(() => store.set("hub.skillsSeeded", true)).catch(() => {}); }
   }
   H.loaded = true;
 }
@@ -779,6 +809,11 @@ function chip(a) {
 function bubble(m) {
   const b = el("div", "msg " + (m.error ? "err glass" : m.role === "user" ? "user" : "assistant glass"));
   if (m.from) b.insertAdjacentHTML("beforeend", `<span class="from">${ic("arrow", 11)} Басты беттен</span>`);
+  if (m.skill) {
+    const s = rowById(m.skill)?.data;
+    if (m.role === "user") b.insertAdjacentHTML("beforeend", `<span class="skill-tag">/${esc(s?.cmd || "дағды")}</span>`);
+    else if (s) b.insertAdjacentHTML("beforeend", `<span class="skill-chip">${skillMark(s, 20)}${esc(s.name)}</span>`);
+  }
   if (m.route) {
     const c = rowById(m.route), p = c && rowById(c.data.project);
     b.insertAdjacentHTML("beforeend", c && p ? `<button class="route" type="button" data-chat="${c.id}">${pIcon(p, 20)}${esc(p.data.name)} › ${esc(c.data.name)} ${ic("arrow", 14)}</button><span class="muted" style="font-size:.88rem">Жұмысты сол чатта жалғастырдым.</span>` : `<span class="muted">Чат өшірілген.</span>`);
@@ -837,6 +872,7 @@ function speakReply(m, byVoice) {
 async function answerIn(row, context, byVoice, over) {
   busy = row.id ?? "new"; render();
   const m = await ask(row, context, over);
+  if (over?.skill?.id) m.skill = over.skill.id;
   push(row, m); busy = null;
   await save(row); render();
   speakReply(m, byVoice);
@@ -868,7 +904,8 @@ async function regenerate(row, over) {
   const msgs = row.data.msgs || [];
   if (msgs.at(-1)?.role === "assistant") msgs.pop();
   if (msgs.at(-1)?.role !== "user" || busy) return render();
-  try { await answerIn(row, contextOf(row), false, over); } catch (e) { busy = null; toast("Қате: " + (e.message || e)); render(); }
+  const sk = rowById(msgs.at(-1).skill); // a skill turn is retried with its instructions
+  try { await answerIn(row, joinCtx(contextOf(row), sk && skillContext(sk)), false, { ...over, ...(sk && skillOver(sk)) }); } catch (e) { busy = null; toast("Қате: " + (e.message || e)); render(); }
 }
 let speakingMsg = null;
 async function msgAct(act, i, btn) {
@@ -1012,6 +1049,164 @@ function spaceContext(id) {
     mem.length && `Remember:\n${mem.map((m) => `- ${m.data.text}`).join("\n")}`].filter(Boolean).join("\n\n");
 }
 
+/* ---------- дағдылар: «/команда» ---------- */
+// hub_skill {cmd, name, mark, color, about, md, scope: ["space:money" | "project:<id>" | "projects"], on, order}
+// The instructions go to the server apart from the data (skillPrompt); scope adds the data the skill reads.
+const SKILL_SEEDS = [
+  { cmd: "хат", name: "Ресми хат", mark: "Х", color: "#be2f63", about: "Ата-аналарға, әріптестерге хат не хабарландыру", scope: [], md:
+`Хат не хабарландыру жаз, WhatsApp-қа көшіруге дайын болсын.
+1. Кімге екенін менің сұрауымнан ал да, сәлемдесуден баста: «Құрметті ата-аналар!»
+2. Мәселені 1–2 сөйлеммен айт: не, қашан, қайда. Менің жазған күнімді, уақытымды, орнымды өзгертпе.
+3. Не істеу керегін нақты жаз.
+4. Алғыспен және қолтаңбамен аяқта: «Құрметпен, сынып жетекшісі».
+Markdown қолданба, 600 таңбадан аспасын, эмодзи ең көбі біреу.` },
+  { cmd: "апта", name: "Апталық шолу", mark: "А", color: "#c2410c", about: "Біткен істер, аптаның шығыны, келесі аптаға үш іс", scope: ["space:jo_task", "space:money"], md:
+`Соңғы 7 күнге шолу жаса.
+1. list_items арқылы Жоспардағы (jo_task) тапсырмаларды оқы: қаншасы бітті, қаншасы қалды.
+2. list_items арқылы Қаржыдағы (money) осы аптаның шығынын оқы: жалпы сома және ең көп кеткен санат.
+3. Келесі аптаға ең маңызды үш істі ұсын.
+Жауап үш қысқа бөліктен тұрсын, әрқайсысы 1–3 жол. Деректе жоқ нәрсені қоспа.` },
+  { cmd: "чек", name: "Шығынды жазу", mark: "Ч", color: "#0d7a52", about: "Сөзден не чек мәтінінен сома мен санатты тауып сақтайды", scope: ["space:money"], md:
+`Менің жазғанымнан не чек мәтінінен шығынды тап да, add_transaction арқылы сақта.
+- Санат тек мыналардың бірі: тамақ (тәтті, кәмпит, кафе, азық-түлік), көлік, тұрмыс, кітап, күтім.
+- Санаты бір заттар бір жазба болады, санаты әртүрлі болса бөлек жазбалар.
+- Сома анық болмаса, сақтамай сұра.
+Сақтаған соң бір жолмен раста: не, қанша, қай санат.` },
+  { cmd: "сөз", name: "Сөздікке қосу", mark: "С", color: "#0a7586", about: "Ағылшын сөзі, аудармасы және мысал сөйлем", scope: ["space:lang"], md:
+`Берілген ағылшын сөзін (не сөздерді) add_word арқылы сөздікке қос.
+Әр сөзге дұрыс қазақша аударма және қарапайым ағылшынша мысал сөйлем жаз.
+Сөз қате жазылса, түзетіп, соны айт. Соңында қосылған сөздерді тізіп шық.` },
+  { cmd: "туған", name: "Туған күндер", mark: "Т", color: "#6646d6", about: "Жоба кестелерінен алдағы 30 күндегі туған күндер", scope: ["projects"], md:
+`Жоба кестелерінен туған күндерді тап («Туған күн», «Туған күні» не ұқсас баған).
+Бүгіннен бастап алдағы 30 күндегілерін күні бойынша ретте: аты, күні, неше жасқа толады (туған жылы болса).
+Әрқайсысына бір қысқа сыйлық идеясын қос.
+Ешкім табылмаса, соны айт және кестеге туған күн бағанын қосуды ұсын.` },
+  { cmd: "қысқа", name: "Қысқаша мазмұн", mark: "Қ", color: "#3b6ef5", about: "Мәтінді 5 тармақпен және бір негізгі оймен", scope: [], md:
+`Мен берген мәтінді не тақырыпты 5 тармақпен қысқаша жеткіз, әр тармақ бір сөйлем.
+Соңында «Негізгі ой:» деп бір сөйлем қос.
+Мәтінде жоқ ақпаратты қоспа.` },
+  { cmd: "аудар", name: "Аудару", mark: "Ау", color: "#5a6276", about: "Қазақша ↔ ағылшынша, мағынасын сақтап", scope: [], md:
+`Мәтінді аудар: қазақша болса ағылшыншаға, басқа тілде болса қазақшаға.
+Мағынасын сақта, сөзбе-сөз аударма жасама. Тек аударманы жаз, түсіндірме қоспа.
+Бір ғана сөз болса, 2–3 мағынасын мысалмен бер.` },
+];
+const skills = () => of("hub_skill").sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99) || String(a.data.name).localeCompare(b.data.name, "kk"));
+const skillByCmd = (cmd) => skills().find((s) => s.data.on !== false && s.data.cmd.toLowerCase() === cmd.toLowerCase());
+const skillMark = (s, size = 32) => `<span class="smark" style="background:${esc(s.color || "#5a6276")}${size !== 32 ? `;width:${size}px;height:${size}px` : ""}">${esc(s.mark || s.name?.[0] || "?")}</span>`;
+const joinCtx = (...xs) => xs.filter(Boolean).join("\n\n");
+async function seedSkills(missingOnly = false) {
+  const have = new Set(of("hub_skill").map((s) => s.data.cmd));
+  for (const [i, s] of SKILL_SEEDS.entries()) if (!missingOnly || !have.has(s.cmd)) await create("hub_skill", { ...s, on: true, order: i, seed: true });
+}
+// The data a skill reads: whole projects (their tables and notes) and spaces (read through list_items).
+function skillContext(sk) {
+  const parts = [];
+  for (const k of sk.data.scope || []) {
+    if (k === "projects") parts.push(...projects().map((p) => projectContext(p)));
+    else if (k.startsWith("project:")) { const p = rowById(k.slice(8)); if (p) parts.push(projectContext(p)); }
+    else if (k.startsWith("space:") && APPS[k.slice(6)]) parts.push(spaceContext(k.slice(6)));
+  }
+  // An older server knows no skills: then the instructions ride along with the data.
+  if (!caps.skills) parts.unshift(`Skill «${sk.data.name}», the user's instructions for this answer:\n${sk.data.md}`);
+  return parts.join("\n\n");
+}
+const skillOver = (sk) => ({ skill: { id: sk.id, name: sk.data.name, md: sk.data.md } });
+// /command [text]: runs in the chat on screen; from the main page (or a list) it opens a new chat.
+async function sendSkill(sk, rest, byVoice) {
+  let c = null, ctx = "";
+  if (S.kind === "project" && S.tab === "chat") {
+    const p = proj();
+    c = (S.chat && rowById(S.chat)) || chatsOf(p.id)[0] || await create("hub_chat", { project: p.id, name: "Жалпы", icon: "hash", msgs: [] });
+    S.chat = c.id; ctx = projectContext(p, c);
+  } else if (S.kind === "space" && S.tab === "chat") {
+    c = spaceChat(S.id) || await create("hub_chat", { space: S.id, name: APPS[S.id].name, msgs: [] });
+    ctx = spaceContext(S.id);
+  } else if (S.kind === "chat" && S.id) c = rowById(S.id);
+  if (!c) {
+    const name = rest ? chatName(`${sk.data.name}: ${rest}`) : sk.data.name;
+    c = await create("hub_chat", { name, msgs: [], at: Date.now() }).catch(() => ({ id: null, app: "hub_chat", data: { name, msgs: [] } }));
+    go({ kind: "chat", id: c.id, chat: null, tab: "chat" });
+  }
+  push(c, { role: "user", content: rest || sk.data.name, skill: sk.id });
+  await answerIn(c, joinCtx(ctx, skillContext(sk)), byVoice, skillOver(sk));
+}
+
+/* «/» тізімі: жолақ «/» деп басталғанда ашылады */
+let pickSel = 0, pickList = [];
+function updatePick() {
+  const v = $("input").value, m = v.match(/^\/(\S*)$/), box = $("skill-pick");
+  const q = m ? m[1].toLowerCase() : "";
+  pickList = m ? skills().filter((s) => s.data.on !== false && (s.data.cmd.toLowerCase().startsWith(q) || s.data.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)))) : [];
+  if (!m || (!pickList.length && !m[1])) { box.hidden = true; $("input").removeAttribute("aria-activedescendant"); return; }
+  pickSel = Math.min(pickSel, Math.max(0, pickList.length - 1));
+  box.innerHTML = `<div class="sp-h">Дағдылар</div>` + (pickList.length ? pickList.map((s, i) => `<button type="button" class="sp-o" role="option" id="sp-${i}" data-pick="${i}" aria-selected="${i === pickSel}" tabindex="-1">${skillMark(s.data)}<span><b>${esc(s.data.name)}</b> <span class="cmd">/${esc(s.data.cmd)}</span><small>${esc(s.data.about || "")}</small></span></button>`).join("")
+    : `<div class="sp-h" style="font-weight:400">«/${esc(m[1])}» деген дағды жоқ. Баптаулар → Дағдылар бөлімінде жасауға болады.</div>`);
+  box.hidden = false;
+  $("input").setAttribute("aria-activedescendant", pickList.length ? `sp-${pickSel}` : "");
+  box.querySelector(`#sp-${pickSel}`)?.scrollIntoView({ block: "nearest" });
+}
+function choosePick(i) {
+  const s = pickList[i]; if (!s) return;
+  $("input").value = `/${s.data.cmd} `; $("skill-pick").hidden = true;
+  grow(); composerBtns(); $("input").focus();
+}
+$("input").setAttribute("aria-controls", "skill-pick");
+$("input").addEventListener("input", () => { pickSel = 0; updatePick(); });
+$("input").addEventListener("keydown", (e) => {
+  if ($("skill-pick").hidden) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (pickList.length) { pickSel = (pickSel + (e.key === "ArrowDown" ? 1 : pickList.length - 1)) % pickList.length; updatePick(); } }
+  else if ((e.key === "Enter" || e.key === "Tab") && pickList.length && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); choosePick(pickSel); }
+  else if (e.key === "Escape") { e.stopPropagation(); $("skill-pick").hidden = true; }
+});
+$("skill-pick").addEventListener("mousedown", (e) => e.preventDefault()); // keep the focus in the box
+$("skill-pick").addEventListener("click", (e) => { const b = e.target.closest("[data-pick]"); if (b) choosePick(+b.dataset.pick); });
+$("input").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("input")) $("skill-pick").hidden = true; }, 150));
+
+/* Баптаулар → Дағдылар */
+function renderSkillList() {
+  const list = skills();
+  $("skill-count").textContent = list.length ? `${list.filter((s) => s.data.on !== false).length}/${list.length} қосулы` : "";
+  const scopeText = (s) => (s.data.scope || []).map((k) => k === "projects" ? "барлық жобалар" : k.startsWith("space:") ? APPS[k.slice(6)]?.name : rowById(k.slice(8))?.data.name).filter(Boolean).join(", ");
+  $("skill-list").innerHTML = list.length ? list.map((s) => `<div class="tool skill-row">${skillMark(s.data)}<span class="nm"><b>${esc(s.data.name)}</b> <span class="cmd">/${esc(s.data.cmd)}</span><small>${esc(s.data.about || "")}${scopeText(s) ? ` · оқиды: ${esc(scopeText(s))}` : ""}</small></span>
+    <button class="icon-btn" type="button" data-skill-edit="${s.id}" aria-label="${esc(s.data.name)}: өзгерту" title="Өзгерту">${ic("edit", 18)}</button>
+    <span class="sw"><input type="checkbox" data-skill-on="${s.id}" ${s.data.on !== false ? "checked" : ""} aria-label="${esc(s.data.name)}: қосулы"><i></i></span></div>`).join("")
+    : `<p class="hint">Дағды әзірге жоқ.</p>`;
+}
+function skillModal(row) {
+  const d = row?.data || { cmd: "", name: "", mark: "", color: "#5a6276", about: "", md: "", scope: [] };
+  const scope = new Set(d.scope || []);
+  const opt = (k, label) => `<label><input type="checkbox" name="scope" value="${esc(k)}" ${scope.has(k) ? "checked" : ""}>${esc(label)}</label>`;
+  modal(`<h3>${row ? "Дағдыны өзгерту" : "Жаңа дағды"}</h3>
+    <label class="lb">Аты<input class="in" id="sk-name" value="${esc(d.name)}" required maxlength="60"></label>
+    <label class="lb">Команда (чатта «/» деп басталады)<input class="in" id="sk-cmd" value="${esc(d.cmd)}" required maxlength="20" pattern="[^\\s\\/]+" placeholder="мысалы: хат"></label>
+    <label class="lb">Қашан керек<input class="in" id="sk-about" value="${esc(d.about || "")}" maxlength="120" placeholder="Бір жолмен: бұл дағды не істейді"></label>
+    <label class="lb">Нұсқаулық<textarea class="in" id="sk-md" rows="8" required maxlength="6000" placeholder="ЖИ не істеуі керек: қадамдар, жауаптың түрі, ұзындығы">${esc(d.md || "")}</textarea></label>
+    <fieldset class="lb" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:.3rem">Қай деректерді оқиды</legend><div class="scope-chips">
+      ${Object.entries(APPS).map(([id, a]) => opt("space:" + id, a.name)).join("")}${opt("projects", "Барлық жобалар")}${projects().map((p) => opt("project:" + p.id, p.data.name)).join("")}
+    </div></fieldset>
+    ${row ? `<button class="btn ghost danger" type="button" id="sk-del" data-arm-text="Тағы бас: өшіріледі">Дағдыны өшіру</button>` : ""}`, async (f) => {
+    const cmd = f.querySelector("#sk-cmd").value.trim().replace(/^\//, "").toLowerCase();
+    if (skills().some((s) => s !== row && s.data.cmd.toLowerCase() === cmd)) throw new Error(`/${cmd} командасы бар, басқасын таңда`);
+    const name = f.querySelector("#sk-name").value.trim();
+    const data = { ...d, cmd, name, about: f.querySelector("#sk-about").value.trim(), md: f.querySelector("#sk-md").value.trim(),
+      scope: [...f.querySelectorAll("[name=scope]:checked")].map((x) => x.value), mark: d.mark && row ? d.mark : name.slice(0, 1).toUpperCase(), on: d.on !== false };
+    if (row) { row.data = data; await save(row); } else await create("hub_skill", { ...data, order: skills().length });
+    renderSkillList(); toast("Сақталды");
+  });
+  $("sk-del")?.addEventListener("click", async (e) => { if (!armed(e.currentTarget)) return; if (await removeRows([row])) { closeModal(); renderSkillList(); toast("Дағды өшірілді"); } });
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("#skill-new, #skill-reset, [data-skill-edit]"); if (!t) return;
+  if (t.id === "skill-new") skillModal(null);
+  else if (t.id === "skill-reset") { const n = of("hub_skill").length; await seedSkills(true); renderSkillList(); toast(of("hub_skill").length > n ? "Дайын дағдылар қайтарылды" : "Дайын дағдылардың бәрі орнында"); }
+  else skillModal(rowById(t.dataset.skillEdit));
+});
+document.addEventListener("change", (e) => {
+  const id = e.target.dataset?.skillOn; if (!id) return;
+  const s = rowById(id); if (!s) return;
+  s.data.on = e.target.checked; save(s); renderSkillList();
+});
+
 /* ---------- бағыттау ---------- */
 // The server asks a model which target fits and answers with its id (or null). An older server without it (caps.projects) routes nothing.
 async function routeTo(text, targets) {
@@ -1073,14 +1268,16 @@ async function sendSpace(text, byVoice) {
 async function send(text, byVoice = false) {
   text = text.trim();
   if (!text || busy || !H.loaded) return;
+  const cmd = text.match(/^\/(\S+)\s*([\s\S]*)$/), sk = cmd && skillByCmd(cmd[1]);
   try {
-    if (S.kind === "project" && S.tab === "chat") await sendProject(text, byVoice);
+    if (sk) await sendSkill(sk, cmd[2].trim(), byVoice);
+    else if (S.kind === "project" && S.tab === "chat") await sendProject(text, byVoice);
     else if (S.kind === "space" && S.tab === "chat") await sendSpace(text, byVoice);
     else if (S.kind === "chat") await sendFree(text, byVoice);
     else { if (S.kind !== "main") go({ kind: "main", id: null, chat: null, tab: "chat" }); await sendMain(text, byVoice); }
   } catch (e) { busy = null; toast("Қате: " + (e.message || e)); render(); }
 }
-$("composer").onsubmit = (e) => { e.preventDefault(); unlockSpeech(); const t = $("input").value; $("input").value = ""; grow(); composerBtns(); send(t); };
+$("composer").onsubmit = (e) => { e.preventDefault(); unlockSpeech(); const t = $("input").value; $("input").value = ""; $("skill-pick").hidden = true; grow(); composerBtns(); send(t); };
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); } });
 const grow = () => { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; };
 $("input").addEventListener("input", grow);
@@ -1816,7 +2013,7 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();
 
 /* ---------- баптаулар ---------- */
-const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["account", "user", "Аккаунт"]];
+const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["skills", "bolt", "Дағдылар"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["account", "user", "Аккаунт"]];
 const PMARK = { groq: ["G", "#f55036"], openrouter: ["OR", "#6b5cff"], gemini: ["Gm", "#4285f4"], openai: ["AI", "#10a37f"], deepseek: ["DS", "#4d6bfe"], mistral: ["M", "#fa520f"] };
 const PSUB = { groq: "тегін, өте жылдам · дауысты тану (Whisper) осы кілтпен", openrouter: "тегін модельдер + өз модельдерің (Claude, GPT, Gemini…)", gemini: "тегін лимиті бар, қазақшасы жақсы", openai: "ақылы", deepseek: "арзан", mistral: "тегін лимиті бар" };
 let provList = null; // from the server: [{id, name, free, connected, source, last4, model}]
@@ -1828,6 +2025,7 @@ function renderSettings() {
   for (const p of document.querySelectorAll("#settings .pane")) p.hidden = p.dataset.pane !== S.set;
   if (S.set === "providers") { renderProviders(); if (!provList) loadProviders(); }
   if (S.set === "apps") renderAppTools();
+  if (S.set === "skills") renderSkillList();
   if (S.set === "brief") renderBriefTools();
 }
 async function loadProviders() {
