@@ -704,6 +704,11 @@ const P = {
   x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   arrow: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
   table: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+  languages: '<path d="m5 8 4 8M13 8l-4 8M6.5 13h5M14 5h7M17.5 5v1c0 4-2 7-5 9M15 11c1.5 1.5 3.5 2.5 6 3"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
@@ -868,6 +873,7 @@ async function loadHub() {
     if (legacy.length && await create("hub_chat", { name: "Бұрынғы чат", msgs: legacy.slice(-40), at: Date.now() - 1 }).catch(() => null)) localStorage.removeItem("hub.chat");
     // The ready-made skills arrive once; deleted ones come back only from Settings → Skills.
     if (!of("hub_skill").length && !store.get("hub.skillsSeeded")) { await seedSkills().then(() => store.set("hub.skillsSeeded", true)).catch(() => {}); }
+    await migrateSeedSkills().catch(() => {});
     if (!of("hub_agent").length && !store.get("hub.agentsSeeded")) { await seedAgents().then(() => store.set("hub.agentsSeeded", true)).catch(() => {}); }
     setTimeout(checkAgents, 2500);
   }
@@ -1247,50 +1253,72 @@ function spaceContext(id) {
 // hub_skill {cmd, name, mark, color, about, md, scope: ["space:money" | "project:<id>" | "projects"], on, order}
 // The instructions go to the server apart from the data (skillPrompt); scope adds the data the skill reads.
 const SKILL_SEEDS = [
-  { cmd: "хат", name: "Ресми хат", mark: "Х", color: "#be2f63", about: "Ата-аналарға, әріптестерге хат не хабарландыру", scope: [], md:
+  { cmd: "хат", name: "Ресми хат", mark: "Х", icon: "mail", version: 2, color: "#be2f63", about: "Ата-аналарға, әріптестерге хат не хабарландыру", scope: [], md:
 `Хат не хабарландыру жаз, WhatsApp-қа көшіруге дайын болсын.
-1. Кімге екенін менің сұрауымнан ал да, сәлемдесуден баста: «Құрметті ата-аналар!»
-2. Мәселені 1–2 сөйлеммен айт: не, қашан, қайда. Менің жазған күнімді, уақытымды, орнымды өзгертпе.
-3. Не істеу керегін нақты жаз.
-4. Алғыспен және қолтаңбамен аяқта: «Құрметпен, сынып жетекшісі».
-Markdown қолданба, 600 таңбадан аспасын, эмодзи ең көбі біреу.` },
-  { cmd: "апта", name: "Апталық шолу", mark: "А", color: "#c2410c", about: "Біткен істер, аптаның шығыны, келесі аптаға үш іс", scope: ["space:jo_task", "space:money"], md:
+1. Кімге екенін сұраудан және жоба деректерінен ал. Маңызды адам, күн, уақыт, орын жетіспесе ғана ask_user арқылы бір қысқа сұрақ қой.
+2. «Құрметті ...!» деп баста. Мәселені 1–2 сөйлеммен айт: не, қашан, қайда.
+3. Нақты әрекетті және қажет болса жауап беру мерзімін жаз.
+4. «Құрметпен, сынып жетекшісі» деп аяқта.
+Дайын мәтінді ғана бер: тақырып, Markdown, түсіндірме қоспа. 600 таңбадан аспасын, эмодзи ең көбі біреу.` },
+  { cmd: "апта", name: "Апталық шолу", mark: "А", icon: "list", version: 2, color: "#c2410c", about: "Біткен істер, аптаның шығыны, келесі аптаға үш іс", scope: ["space:jo_task", "space:money"], md:
 `Соңғы 7 күнге шолу жаса.
 1. list_items арқылы Жоспардағы (jo_task) тапсырмаларды оқы: қаншасы бітті, қаншасы қалды.
 2. list_items арқылы Қаржыдағы (money) осы аптаның шығынын оқы: жалпы сома және ең көп кеткен санат.
 3. Келесі аптаға ең маңызды үш істі ұсын.
 Жауап үш қысқа бөліктен тұрсын, әрқайсысы 1–3 жол. Деректе жоқ нәрсені қоспа.` },
-  { cmd: "чек", name: "Шығынды жазу", mark: "Ч", color: "#0d7a52", about: "Сөзден не чек мәтінінен сома мен санатты тауып сақтайды", scope: ["space:money"], md:
+  { cmd: "чек", name: "Шығынды жазу", mark: "Ч", icon: "receipt", version: 2, color: "#0d7a52", about: "Чектен әр шығынды тауып, дұрыс санатпен сақтайды", scope: ["space:money"], md:
 `Менің жазғанымнан не чек мәтінінен шығынды тап да, add_transaction арқылы сақта.
-- Санат тек мыналардың бірі: тамақ (тәтті, кәмпит, кафе, азық-түлік), көлік, тұрмыс, кітап, күтім.
-- Санаты бір заттар бір жазба болады, санаты әртүрлі болса бөлек жазбалар.
-- Сома анық болмаса, сақтамай сұра.
-Сақтаған соң бір жолмен раста: не, қанша, қай санат.` },
-  { cmd: "сөз", name: "Сөздікке қосу", mark: "С", color: "#0a7586", about: "Ағылшын сөзі, аудармасы және мысал сөйлем", scope: ["space:lang"], md:
+- Әр затты жеке қара: атауы, саны, бағасы, жалпы сомасы. Чекте бір ғана жалпы сома болса, тек бір жазба жаса.
+- Санат тек: тамақ (тәтті, кәмпит, кафе, азық-түлік), көлік, тұрмыс, кітап, күтім. Кәмпит пен тәтті әрқашан «тамақ».
+- Бір санаттағы бірнеше затты бір жазбаға біріктір, әртүрлі санаттарды бөлек сақта. Чек күнін date өрісіне жаз, жоқ болса бүгінді қолдан.
+- Сома не санат анық болмаса, сақтамай бір қысқа сұрақ қой. Ойдан қоспа.
+Сақтаған соң: «Сақталды: атауы — сомасы — санаты» деп бір жолмен раста.` },
+  { cmd: "жоспар", name: "Жоспарға қосу", mark: "Ж", icon: "calendar", version: 1, color: "#2563eb", about: "Бір хабарламадан нақты тапсырмалар мен мерзімдерді жасайды", scope: ["space:jo_task"], md:
+`Мәтіндегі орындалатын әрекеттердің әрқайсысын add_task арқылы Жоспарға сақта.
+- Бірнеше әрекет болса, әрқайсысына жеке тапсырма жаса; атауын етістікпен баста.
+- «Ертең», «жұмада», «келесі аптада» сияқты сөздерді бүгінгі күнге сүйеніп YYYY-MM-DD түріне айналдыр.
+- Уақыт айтылмаса, time қоспа; ұзақтық айтылмаса, dur қоспа. Күнді ойдан шығарма.
+- Күн немесе тапсырма мағынасы екіұшты болса, алдымен ask_user арқылы бір ғана нақты сұрақ қой.
+Соңында сақталған тапсырмаларды қысқа тізіммен және мерзімімен раста.` },
+  { cmd: "сөз", name: "Сөздікке қосу", mark: "С", icon: "languages", version: 2, color: "#0a7586", about: "Ағылшын сөзі, аудармасы және мысал сөйлем", scope: ["space:lang"], md:
 `Берілген ағылшын сөзін (не сөздерді) add_word арқылы сөздікке қос.
 Әр сөзге дұрыс қазақша аударма және қарапайым ағылшынша мысал сөйлем жаз.
 Сөз қате жазылса, түзетіп, соны айт. Соңында қосылған сөздерді тізіп шық.` },
-  { cmd: "туған", name: "Туған күндер", mark: "Т", color: "#6646d6", about: "Жоба кестелерінен алдағы 30 күндегі туған күндер", scope: ["projects"], md:
+  { cmd: "туған", name: "Туған күндер", mark: "Т", icon: "calendar", version: 2, color: "#6646d6", about: "Жоба кестелерінен алдағы 30 күндегі туған күндер", scope: ["projects"], md:
 `Жоба кестелерінен туған күндерді тап («Туған күн», «Туған күні» не ұқсас баған).
 Бүгіннен бастап алдағы 30 күндегілерін күні бойынша ретте: аты, күні, неше жасқа толады (туған жылы болса).
 Әрқайсысына бір қысқа сыйлық идеясын қос.
 Ешкім табылмаса, соны айт және кестеге туған күн бағанын қосуды ұсын.` },
-  { cmd: "қысқа", name: "Қысқаша мазмұн", mark: "Қ", color: "#3b6ef5", about: "Мәтінді 5 тармақпен және бір негізгі оймен", scope: [], md:
+  { cmd: "қысқа", name: "Қысқаша мазмұн", mark: "Қ", icon: "file", version: 2, color: "#3b6ef5", about: "Мәтінді 5 тармақпен және бір негізгі оймен", scope: [], md:
 `Мен берген мәтінді не тақырыпты 5 тармақпен қысқаша жеткіз, әр тармақ бір сөйлем.
 Соңында «Негізгі ой:» деп бір сөйлем қос.
 Мәтінде жоқ ақпаратты қоспа.` },
-  { cmd: "аудар", name: "Аудару", mark: "Ау", color: "#5a6276", about: "Қазақша ↔ ағылшынша, мағынасын сақтап", scope: [], md:
+  { cmd: "аудар", name: "Аудару", mark: "Ау", icon: "languages", version: 2, color: "#5a6276", about: "Қазақша ↔ ағылшынша, мағынасын сақтап", scope: [], md:
 `Мәтінді аудар: қазақша болса ағылшыншаға, басқа тілде болса қазақшаға.
 Мағынасын сақта, сөзбе-сөз аударма жасама. Тек аударманы жаз, түсіндірме қоспа.
 Бір ғана сөз болса, 2–3 мағынасын мысалмен бер.` },
 ];
+const SKILL_ICONS = Object.fromEntries(SKILL_SEEDS.map((s) => [s.cmd, s.icon]));
 const skills = () => of("hub_skill").sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99) || String(a.data.name).localeCompare(b.data.name, "kk"));
 const skillByCmd = (cmd) => skills().find((s) => s.data.on !== false && s.data.cmd.toLowerCase() === cmd.toLowerCase());
-const skillMark = (s, size = 32) => `<span class="smark" style="background:${esc(s.color || "#5a6276")}${size !== 32 ? `;width:${size}px;height:${size}px` : ""}">${esc(s.mark || s.name?.[0] || "?")}</span>`;
+const skillMark = (s, size = 32) => `<span class="smark" style="background:${esc(s.color || "#5a6276")}${size !== 32 ? `;width:${size}px;height:${size}px` : ""}">${s.icon && P[s.icon] ? ic(s.icon, Math.round(size * .56), 2.2) : esc(s.mark || s.name?.[0] || "?")}</span>`;
 const joinCtx = (...xs) => xs.filter(Boolean).join("\n\n");
 async function seedSkills(missingOnly = false) {
   const have = new Set(of("hub_skill").map((s) => s.data.cmd));
   for (const [i, s] of SKILL_SEEDS.entries()) if (!missingOnly || !have.has(s.cmd)) await create("hub_skill", { ...s, on: true, order: i, seed: true });
+}
+async function migrateSeedSkills() {
+  const seeds = new Map(SKILL_SEEDS.map((s) => [s.cmd, s]));
+  for (const row of of("hub_skill")) {
+    const seed = seeds.get(row.data.cmd);
+    if (!seed || !row.data.seed || (row.data.version || 0) >= (seed.version || 1)) continue;
+    row.data = { ...row.data, ...seed, on: row.data.on !== false, order: row.data.order ?? seed.order };
+    await save(row);
+  }
+  // /жоспар was added after the first seed migration; add it without reviving any user-deleted older skill.
+  if (store.get("hub.skillsSeeded") && !of("hub_skill", (d) => d.cmd === "жоспар").length) {
+    const seed = seeds.get("жоспар"); if (seed) await create("hub_skill", { ...seed, on: true, order: skills().length, seed: true });
+  }
 }
 // The data a skill reads: whole projects (their tables and notes) and spaces (read through list_items).
 function skillContext(sk) {
