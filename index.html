@@ -1632,7 +1632,7 @@ async function runAgent(a, input = "", auto = false) {
   } catch (e) { toast(`${a.data.name}: ${e.message || e}`); }
   finally { agentRunning.delete(a.id); if (c && busy === c.id) busy = null; render(); }
 }
-// Schedules run in this browser: while Life Hub is open, and on the next opening for a missed slot.
+// The server scheduler runs every five minutes. This browser check remains as a fast fallback while the app is open.
 async function checkAgents() {
   if (!H.loaded || document.hidden) return;
   for (const a of agents()) {
@@ -1691,7 +1691,7 @@ function renderAgents(v) {
       </div></article>`;
   };
   v.innerHTML = `<div class="agents">
-    <p class="hint">Агент тапсырманы өзі орындайды: кесте бойынша не батырмамен іске қосылады, дағдыларды қолданады және жазба сақтамас бұрын рұқсат сұрайды. Кесте Life Hub ашық тұрғанда орындалады; жіберіп алғанын келесі ашқанда орындайды.</p>
+    <p class="hint">Агент тапсырманы өзі орындайды: кесте бойынша не батырмамен іске қосылады, дағдыларды қолданады және жазба сақтамас бұрын рұқсат сұрайды. Кестелік іске қосу серверде әр 5 минут сайын тексеріледі, сондықтан браузер жабық болса да жұмыс істейді.</p>
     ${list.map(card).join("") || `<div class="empty-box">Агент әзірге жоқ.</div>`}
     <div class="acts" style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn primary" type="button" data-agent-new>${ic("plus", 16)}Жаңа агент</button><button class="btn ghost" type="button" data-agent-reset>Дайын агенттерді қайтару</button></div>
   </div>`;

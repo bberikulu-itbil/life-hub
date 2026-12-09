@@ -16,17 +16,43 @@ const json = (body: unknown, status = 200) =>
 
 type Model = (messages: any[], tools?: unknown[]) => Promise<{ message: any; model: string }>;
 
+const SCHEDULER_TZ = "Asia/Qyzylorda";
+function localParts(now: Date) {
+  const out: Record<string, string> = {};
+  for (const p of new Intl.DateTimeFormat("en-US", { timeZone: SCHEDULER_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(now)) if (p.type !== "literal") out[p.type] = p.value;
+  return out;
+}
+function scheduledSlot(agent: any, now = new Date()): number | null {
+  const when = String(agent?.when ?? ""), time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(agent?.time ?? "")) ? String(agent.time) : "08:00";
+  if (!["daily", "weekdays", "monday"].includes(when)) return null;
+  for (let ago = 0; ago <= 7; ago++) {
+    const d = new Date(now.getTime() - ago * 86_400_000), p = localParts(d);
+    const dayOk = when === "daily" || (when === "weekdays" ? !["Sat", "Sun"].includes(p.weekday) : p.weekday === "Mon");
+    if (!dayOk) continue;
+    const slot = Date.parse(`${p.year}-${p.month}-${p.day}T${time}:00+05:00`);
+    if (slot <= now.getTime()) return slot;
+  }
+  return null;
+}
+const scheduledNow = (now = new Date()) => {
+  const p = localParts(now);
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} (${SCHEDULER_TZ})`;
+};
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
-  // A client scoped to the caller, so every query runs under their row-level security.
+  const schedulerSecret = Deno.env.get("HUB_SCHEDULER_SECRET") ?? "";
+  const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const scheduler = !!schedulerSecret && !!serviceRole && req.headers.get("x-hub-scheduler-secret") === schedulerSecret;
+  // Browser calls use the caller's JWT. The Cron call uses the service role only after the private scheduler secret is checked.
   const publishable = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}").default ?? Deno.env.get("SUPABASE_ANON_KEY");
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, publishable, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, scheduler ? serviceRole : publishable, {
+    global: { headers: scheduler ? { Authorization: `Bearer ${serviceRole}`, apikey: serviceRole } : { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false },
   });
-  const { data: owner } = await db.rpc("is_hub_owner");
+  const { data: owner } = scheduler ? { data: true } : await db.rpc("is_hub_owner");
   if (owner !== true) return json({ error: "Бұл Hub-қа тек оның иесі кіре алады." }, 403);
 
   // Keys: the ones added on the settings page (encrypted, in hub_key items) win over Supabase secrets.
@@ -88,6 +114,70 @@ Deno.serve(async (req) => {
       try { return await p.call(messages, tools); } catch (e) { errors.push(`${PROVIDERS[p.id].name}: ${(e as Error).message}`); }
     }
     throw new Error(errors.join("; "));
+  }
+
+  if (body.action === "scheduled_agents") {
+    if (!scheduler) return json({ error: "Scheduler рұқсаты жоқ." }, 403);
+    const nowDate = new Date(), nowMs = nowDate.getTime(), today = localParts(nowDate);
+    const { data: agentRows, error: agentError } = await db.from("items").select("id, user_id, data").eq("app", "hub_agent");
+    if (agentError) return json({ error: agentError.message }, 500);
+    const ownerId = agentRows?.[0]?.user_id;
+    if (!ownerId) return json({ ran: [], skipped: "Агент иесі табылмады." });
+    const { data: rows } = await db.from("items").select("id, app, data, done, created_at").in("app", ["hub_agent", "hub_chat", "hub_project", "hub_table", "hub_note", "hub_memory", "hub_skill", "jo_task", "money", "lang", "books", "health", "ideas"]).limit(2000);
+    const all = rows ?? [], byApp = (app: string) => all.filter((r: any) => r.app === app), projects = byApp("hub_project");
+    const projectContext = (id: string) => {
+      const p = all.find((r: any) => r.app === "hub_project" && r.id === id);
+      if (!p) return "";
+      const tables = all.filter((r: any) => r.app === "hub_table" && r.data?.project === id).map((r: any) => `Table «${r.data?.name ?? ""}": ${JSON.stringify({ cols: r.data?.cols, rows: r.data?.rows }).slice(0, 5000)}`);
+      const notes = all.filter((r: any) => r.app === "hub_note" && r.data?.project === id).map((r: any) => `Note «${r.data?.name ?? ""}": ${String(r.data?.md ?? "").slice(0, 4000)}`);
+      return [`Project «${p.data?.name ?? ""}": ${String(p.data?.desc ?? "").slice(0, 1000)}`, ...tables, ...notes].join("\n");
+    };
+    const contextFor = (scope: unknown) => (Array.isArray(scope) ? scope : []).flatMap((key: unknown) => {
+      const k = String(key);
+      if (k === "projects") return projects.map((p: any) => projectContext(p.id));
+      if (k.startsWith("project:")) return [projectContext(k.slice(8))];
+      if (k.startsWith("space:")) return [`Space «${k.slice(6)}»: saved records can be read with list_items.`];
+      return [];
+    }).filter(Boolean).join("\n\n").slice(0, 16000);
+    const skillRows = byApp("hub_skill");
+    const saveTools = new Set([...Object.values(APPS).map((a) => a.tool), "create_artifact"]);
+    const ran: any[] = [];
+    for (const row of agentRows ?? []) {
+      const a = row.data ?? {}, slot = scheduledSlot(a, nowDate), last = Number(a.last) || 0;
+      if (a.on === false || !slot || slot > nowMs || nowMs - slot > 8 * 86_400_000 || last >= slot) continue;
+      const chats = all.filter((r: any) => r.app === "hub_chat" && r.data?.agent === row.id);
+      let chat = chats[0];
+      if (!chat) {
+        const made = await db.from("items").insert({ user_id: ownerId, app: "hub_chat", data: { agent: row.id, name: a.name || "Агент", msgs: [] } }).select("id, app, data, created_at").single();
+        if (made.error) { ran.push({ id: row.id, error: made.error.message }); continue; }
+        chat = made.data;
+      }
+      // Claim the slot before the model call; a later Cron tick cannot run it twice.
+      a.last = nowMs;
+      await db.from("items").update({ data: a }).eq("id", row.id);
+      const userMessage = { role: "user", content: "Кесте бойынша іске қосылды. Тапсырмаңды орында.", agent: row.id, run: "schedule", at: nowMs };
+      const msgs = Array.isArray(chat.data?.msgs) ? chat.data.msgs.slice(-30) : [];
+      msgs.push(userMessage);
+      const skillText = [a.md, ...(Array.isArray(a.skills) ? a.skills : []).map((cmd: string) => skillRows.find((s: any) => s.data?.cmd === cmd)?.data).filter(Boolean).map((s: any) => `Дағды «${s.name}» (/${s.cmd}):\n${s.md}`)].filter(Boolean).join("\n\n");
+      const dry = a.approve !== false;
+      const exec = dry
+        ? async (name: string, args: any) => name === "list_items" ? runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId) : { saved: name !== "update_item", updated: name === "update_item", dry: true, id: "dry" }
+        : (name: string, args: any) => runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId);
+      let answer: any;
+      try {
+        answer = await runLoop([{ role: "system", content: systemPrompt(scheduledNow(nowDate)) + skillPrompt({ name: a.name, md: skillText }) + contextPrompt(contextFor(a.scope)) }, ...cleanHistory(msgs)], (messages) => callAny(messages, tools), exec);
+      } catch (e) { answer = { error: `Модельдер жауап бермеді: ${(e as Error).message}`, content: "" , actions: [] }; }
+      answer.agent = row.id;
+      if (dry && !answer.error) {
+        const saves = (answer.actions || []).filter((x: any) => saveTools.has(x.tool) && x.ok);
+        if (saves.length) { answer.pending = saves.map(({ tool, args }: any) => ({ tool, args })); answer.actions = answer.actions.filter((x: any) => !saves.includes(x)); if (!answer.content || answer.content === "Сақталды.") answer.content = `${saves.length} жазба дайын, сақтауға рұқсатыңды күтеді.`; }
+      }
+      answer.at = nowMs;
+      chat.data = { ...chat.data, msgs: [...msgs, answer], unseen: true };
+      await db.from("items").update({ data: chat.data }).eq("id", chat.id);
+      ran.push({ id: row.id, name: a.name, pending: !!answer.pending, error: answer.error || null });
+    }
+    return json({ ran, now: scheduledNow(nowDate) });
   }
 
   if (body.action === "status") {

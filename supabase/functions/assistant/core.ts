@@ -246,7 +246,7 @@ export const totals = (rows: { data: any }[]) =>
 
 // Runs one tool call against the database (a supabase-js client scoped to the user, so RLS applies).
 // `today` is the user's local date (YYYY-MM-DD) from the client; the server clock is UTC and can be a day off.
-export async function runTool(db: any, name: string, args: any, today = ""): Promise<any> {
+export async function runTool(db: any, name: string, args: any, today = "", ownerId = ""): Promise<any> {
   const appId = Object.keys(APPS).find((k) => APPS[k].tool === name);
   if (appId) {
     const data = cleanRecord(APPS[appId], args);
@@ -255,7 +255,7 @@ export async function runTool(db: any, name: string, args: any, today = ""): Pro
       const { data: same } = await db.from("items").select("id").eq("app", "lang").ilike("data->>word", String(data.word)).limit(1);
       if (same?.length) return { saved: false, exists: true, app: appId, id: same[0].id, note: "the word is already in the vocabulary" };
     }
-    const { data: row, error } = await db.from("items").insert({ app: appId, data }).select("id").single();
+    const { data: row, error } = await db.from("items").insert({ app: appId, data, ...(ownerId ? { user_id: ownerId } : {}) }).select("id").single();
     return error ? { error: error.message } : { saved: true, app: appId, id: row.id };
   }
   if (name === "create_artifact") {
@@ -275,7 +275,7 @@ export async function runTool(db: any, name: string, args: any, today = ""): Pro
         data.columns = columns; data.rows = rows; data.content = JSON.stringify({ columns, rows });
       } catch { return { error: "table content must be valid JSON with columns and rows" }; }
     }
-    const { data: row, error } = await db.from("items").insert({ app: "hub_artifact", data }).select("id").single();
+    const { data: row, error } = await db.from("items").insert({ app: "hub_artifact", data, ...(ownerId ? { user_id: ownerId } : {}) }).select("id").single();
     return error ? { error: error.message } : { saved: true, app: "hub_artifact", id: row.id };
   }
   if (name === "list_items") {
