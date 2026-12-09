@@ -355,3 +355,29 @@ test("әдет: N күн сайын", () => {
   assert.ok(JO.dueOn({ logs: [] }, hb, "2026-12-02")); // әлі орындалмаған — тізімде
   assert.equal(JO.fromRow({ id: "h", app: "jo_habit", data: { name: "Ш", kind: "good", created: "2026-11-01", per: "days", times: 5 } }).per, "days");
 });
+
+test("goalPace: артта / жоспар бойынша / алда, аптасына қанша керек", () => {
+  const g = { id: "g", title: "К", deadline: "2026-12-31", start: "2026-01-01", target: 12, current: 9 };
+  const p = JO.goalPace(g, "2026-12-09");
+  assert.equal(p.expected, 11); assert.equal(p.diff, -2); assert.equal(p.state, "behind"); assert.equal(p.left, 22); assert.equal(p.perWeek, 1);
+  assert.equal(JO.goalPace({ ...g, current: 11 }, "2026-12-09").state, "on");
+  assert.equal(JO.goalPace({ ...g, current: 12 }, "2026-12-09").state, "done");
+  assert.equal(JO.goalPace({ ...g, current: 0 }, "2026-01-01").expected, 0); // бастапқы күні күтілетін нәтиже 0
+  assert.equal(JO.goalPace({ ...g, target: 0 }, "2026-12-09"), null); // меже жоқ — қарқын жоқ
+  assert.equal(JO.goalPace({ ...g, start: undefined }, "2026-12-09"), null); // басы белгісіз — қарқын жоқ
+  assert.equal(JO.goalPace({ ...g, start: undefined, history: [{ date: "2026-01-01", current: 0 }] }, "2026-12-09").expected, 11); // басы тарихтан
+});
+test("goalWeekGain және goalPercent", () => {
+  const g = { id: "g", title: "К", deadline: "2026-12-31", target: 12, current: 9, history: [{ date: "2026-12-01", current: 7 }, { date: "2026-12-08", current: 9 }] };
+  assert.equal(JO.goalWeekGain(g, "2026-12-09", 1), 2); // апта басы 7 желтоқсан: алдыңғы жазба 7
+  assert.equal(JO.goalWeekGain({ ...g, history: [] }, "2026-12-09", 1), 0);
+  const S = { habits: [], logs: [], tasks: [task({ id: "1", goal: "G", done: true }), task({ id: "2", goal: "G" })] };
+  assert.equal(JO.goalPercent(S, g, "2026-12-09"), 75);
+  assert.equal(JO.goalPercent(S, { id: "G", deadline: "2026-12-31" }, "2026-12-09"), 50); // меже жоқ — қадамдар бойынша
+  assert.equal(JO.goalDone(S, { ...g, current: 12 }, "2026-12-09"), true);
+  assert.equal(JO.goalDone(S, g, "2026-12-09"), false);
+});
+test("fromRow: мақсаттың start өрісі сақталады", () => {
+  const g = { id: "x", title: "А", why: "", deadline: "2026-12-20", start: "2026-10-01" };
+  assert.deepEqual(JO.fromRow(JO.toRow("goals", g)), g);
+});

@@ -129,7 +129,7 @@ test("reading size is persistent and tabs expose correct selected states",()=>{
   assert.equal(a.run(`document.documentElement.attrs['data-text-size']`),'extra');
   a.run(`go('goals');goalTab='stats';render();`);
   const tabs=a.walk(a.ids.view).find(e=>e.attrs['aria-label']==='Мақсат бөлімі');
-  assert.equal(tabs.children[1].attrs['aria-pressed'],'true');
+  assert.equal(tabs.children[3].attrs['aria-pressed'],'true');
   assert.equal(tabs.children[0].attrs['aria-pressed'],'false');
 });
 
@@ -138,4 +138,20 @@ test("task rows leave full width for title; rescheduling is available inside det
   const text=n=>typeof n==='string' ? n:(n.children || []).map(text).join(' ');
   assert.ok(!text(a.ids.view).includes('Күнін ауыстыру'));
   a.run(`openTask(S.tasks[0])`);assert.ok(text(a.ids.view).includes('Күнін ауыстыру'));
+});
+
+test("goals: pace chip, +1 updates result once, done tab and weekly review",()=>{
+  const a=app();
+  a.run(`S.goals=[{id:'g',title:'Кітап',why:'',deadline:JO.addDays(today(),20),start:JO.addDays(today(),-80),target:10,current:3,unit:'кітап',history:[{date:JO.addDays(today(),-80),current:0}]},{id:'d',title:'Аяқталған іс',why:'',deadline:JO.addDays(today(),20),target:2,current:2,unit:'рет'}];go('goals');render();`);
+  const tx=n=>typeof n==='string' ? n:(n.children || []).map(tx).join(' '),text=()=>tx(a.ids.view);
+  assert.match(text(),/Артта · 5 кітап/); // 80/100 күн өтті → 8 болу керек, 3 бар
+  assert.doesNotMatch(text(),/Аяқталған іс/); // орындалған мақсат белсенді тізімде жоқ
+  a.run(`selectedGoal='g';render();`);
+  a.run(`setCurrent(S.goals[0],4);setCurrent(S.goals[0],4);`);
+  assert.equal(a.run(`S.goals[0].current`),4);
+  assert.equal(a.run(`S.goals[0].history.length`),2); // өзгермеген мән тарихқа қайта жазылмайды
+  a.run(`selectedGoal='';goalTab='done';render();`);
+  assert.match(text(),/Аяқталған іс/);
+  a.run(`goalTab='review';render();`);
+  assert.match(text(),/Меже/);
 });

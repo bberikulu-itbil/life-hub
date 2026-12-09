@@ -546,7 +546,7 @@ function goalForm(g) {
     { name: "current", label: "Қазіргі нәтиже", type: "number", optional: true, value: g?.current || "", min: 0, more: true },
     { name: "unit", label: "Өлшем бірлігі (кітап, км, сағат…)", optional: true, value: g?.unit, more: true },
     { name: "deadline", label: "Мерзімі", type: "date", value: g?.deadline ?? JO.addDays(today(), 30), quick: [["1 ай", JO.addDays(today(), 30)], ["3 ай", JO.addDays(today(), 90)], ["Жыл соңы", today().slice(0, 4) + "-12-31"]] },
-  ], (v) => { put("goals", { ...g, history:[...(g?.history || []), {date:today(),current:Math.max(0,Number(v.current)||0)}], id: g?.id ?? crypto.randomUUID(), title: v.title.trim(), icon: v.icon || "target", why: v.why.trim(), target: Math.max(0, Number(v.target) || 0), current: Math.max(0, Number(v.current) || 0), unit: v.unit.trim(), deadline: v.deadline }); save(); },
+  ], (v) => { put("goals", { ...g, start: g?.start ?? today(), history:[...(g?.history || []), ...(!g || (Number(v.current)||0) !== g.current ? [{date:today(),current:Math.max(0,Number(v.current)||0)}] : [])], id: g?.id ?? crypto.randomUUID(), title: v.title.trim(), icon: v.icon || "target", why: v.why.trim(), target: Math.max(0, Number(v.target) || 0), current: Math.max(0, Number(v.current) || 0), unit: v.unit.trim(), deadline: v.deadline }); save(); },
   g && (() => {
     if (!confirm(`«${g.title}» өшіру ме? Тапсырмалар қалады, мақсатпен байланысы үзіледі.`)) return;
     S.tasks.filter((t) => t.goal === g.id).forEach((t) => { t.goal = ""; put("tasks", t); });
@@ -555,23 +555,49 @@ function goalForm(g) {
   }));
 }
 
+const paceText = (p, g) => { const u = g.unit ? ` ${g.unit}` : ""; return p.state === "behind" ? `Артта · ${-p.diff}${u}` : p.state === "ahead" ? `Алда · ${p.diff}${u}` : p.state === "done" ? "Орындалды" : "Жоспар бойынша"; };
+const paceChip = (p, g) => h("span", { class: "pace pace-" + p.state }, paceText(p, g));
+// Прогресс сызығы: 25/50/75% межелер және жоспар бойынша күтілетін орын
+const mbar = (pct, expected) => h("div", { class: "bar mbar", role: "progressbar", "aria-label": "Мақсат прогресі", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: `width:${pct}%` }), ...[25, 50, 75].map((n) => h("span", { class: "tick", style: `left:${n}%` })), expected != null && h("span", { class: "exp", title: "Күтілетін орын", style: `left:${Math.min(expected, 100)}%` }));
+function setCurrent(g, v) {
+  if (v === JO.goalMetric(g).current) return;
+  put("goals", { ...g, current: v, history: [...(g.history || []), { date: today(), current: v }] }); save();
+}
+function currentForm(g) {
+  ask("Нәтижені жаңарту", [{ name: "current", label: `Қазіргі нәтиже${g.unit ? ` (${g.unit})` : ""}`, type: "number", value: JO.goalMetric(g).current, min: 0 }], (v) => setCurrent(g, Math.max(0, Number(v.current) || 0)));
+}
+// Жоспар (үзік сызық) пен нақты нәтиже (тұтас сызық)
+function goalChart(g, p, t) {
+  const m = JO.goalMetric(g), pts = [...(g.history || []).filter((e) => e.date >= p.start), { date: t, current: m.current }].sort((a, b) => a.date.localeCompare(b.date)), max = Math.max(m.target, ...pts.map((e) => e.current), 1) * 1.05;
+  const x = (d) => (8 + 284 * Math.min(Math.max(JO.daysBetween(p.start, d) / p.total, 0), 1)).toFixed(1), y = (v) => (112 - v / max * 104).toFixed(1), last = pts[pts.length - 1];
+  const box = h("div", { class: "vchart", role: "img", "aria-label": `Нәтиже ${m.current} / ${m.target}; жоспар бойынша қазір ${p.expected}` });
+  box.innerHTML = `<svg viewBox="0 0 300 120"><line class="tg" x1="${x(p.start)}" y1="${y(0)}" x2="292" y2="${y(m.target)}"/><polyline points="${pts.map((e) => `${x(e.date)},${y(e.current)}`).join(" ")}"/><circle cx="${x(last.date)}" cy="${y(last.current)}" r="3.5"/></svg>`;
+  return box;
+}
+
 function goalCard(g, t) {
-  const o = JO.goalOverview(S, g, t), left = JO.daysBetween(t, g.deadline);
+  const m = JO.goalMetric(g), pct = JO.goalPercent(S, g, t), p = JO.goalPace(g, t), left = JO.daysBetween(t, g.deadline), u = g.unit ? ` ${g.unit}` : "";
   return h("button", { class: "goal-card", onclick: () => { selectedGoal = g.id; render(); document.getElementById("view").scrollTop = 0; } },
     h("span", { class: "menu-icon" }, ic(g.icon || "target")), h("span", { class: "main" }, h("b", { class: "goal-title" }, g.title),
-      h("small", { class: "muted" }, [`${o.pct}%`, left >= 0 ? `${left} күн қалды` : `Мерзімі ${-left} күн бұрын өтті`].join(" · ")), bar(o.pct)), ic("chevron"));
+      h("small", { class: "muted" }, [m.target > 0 ? `${m.current} / ${m.target}${u}` : `${pct}%`, left >= 0 ? `${left} күн қалды` : `Мерзімі ${-left} күн бұрын өтті`].join(" · ")),
+      mbar(pct, p ? Math.round(p.expected / m.target * 100) : null),
+      p && h("span", { class: "goal-meta" }, paceChip(p, g), p.state !== "done" && h("small", { class: "muted" }, `Осы апта: ${JO.goalWeekGain(g, t, preferences.weekStart)} / ${numberText(p.perWeek)}${u}`))), ic("chevron"));
 }
 
 function goalPage(g) {
-  const t = today(), o = JO.goalOverview(S, g, t), p = JO.goalProgress(S, g), metric = JO.goalMetric(g), left = JO.daysBetween(t, g.deadline);
+  const t = today(), o = JO.goalOverview(S, g, t), p = JO.goalProgress(S, g), metric = JO.goalMetric(g), left = JO.daysBetween(t, g.deadline), pace = JO.goalPace(g, t), u = g.unit ? ` ${g.unit}` : "";
   const linked = S.habits.filter((hb) => hb.goal === g.id), steps = S.tasks.filter((x) => x.goal === g.id).sort((a, b) => Number(a.done) - Number(b.done) || (a.due || "9").localeCompare(b.due || "9"));
   return [
     h("div", { class: "page-heading" }, h("button", { class: "ghost", onclick: () => { selectedGoal = ""; render(); } }, ic("back"), "Мақсаттар"), h("button", { class: "ghost", onclick: () => goalForm(g) }, ic("edit"), "Өзгерту")),
     h("div", { class: "goal-head" }, h("span", { class: "menu-icon" }, ic(g.icon || "target")), h("div", {}, h("h1", {}, g.title),
       h("p", { class: "muted sub" }, left >= 0 ? `Мерзімі: ${dshort(g.deadline)} · ${left} күн қалды` : `Мерзімі ${-left} күн бұрын өтті`))),
+    h("section", { class: "sec" },
+      h("p", { class: "num goal-big" }, metric.target > 0 ? `${metric.current} / ${metric.target}${u}` : `Орындалуы: ${o.pct}% · ${o.done}/${o.total}`), pace && paceChip(pace, g),
+      mbar(JO.goalPercent(S, g, t), pace ? Math.round(pace.expected / metric.target * 100) : null),
+      pace && pace.state !== "done" && h("p", { class: "muted" }, `Қалған ${pace.left} күнде аптасына ${numberText(pace.perWeek)}${u} керек · осы аптада +${JO.goalWeekGain(g, t, preferences.weekStart)}`),
+      metric.target > 0 && h("div", { class: "goal-actions" }, h("button", { class: "primary", onclick: () => setCurrent(g, metric.current + 1) }, `+1${u}`), h("button", { onclick: () => currentForm(g) }, "Сан енгізу"))),
+    pace && sec("Тарих", goalChart(g, pace, t), h("p", { class: "muted" }, "Үзік сызық — жоспар, тұтас сызық — нақты нәтиже")),
     g.why && h("p", { class: "muted" }, g.why),
-    h("section", { class: "sec" }, h("p", { class: "num" }, `Орындалуы: ${o.pct}% · ${o.done}/${o.total}`), bar(o.pct),
-      metric.target > 0 && h("p", { class: "num" }, `${metric.current} / ${metric.target} ${g.unit || ""}`)),
     sec(`Қадамдар · ${p.done}/${p.total}`, ...steps.map(taskLine), !steps.length && empty("Қадам жоқ: мақсатқа апаратын бір реттік істерді қос."),
       h("button", { onclick: () => taskForm({ goal: g.id, due: "" }) }, ic("plus"), "Қадам қосу")),
     sec(`Әдеттер · ${linked.length}`, ...linked.map(habitRow), !linked.length && empty("Әдет жоқ: мақсатқа көмектесетін тұрақты әдетті қос."),
@@ -580,17 +606,32 @@ function goalPage(g) {
   ];
 }
 
+// Апталық шолу: апта қадамдары, мақсаттардың апталық өсімі, екі еркін жазба (тек осы құрылғыда)
+function reviewView() {
+  const t = today(), ws = preferences.weekStart, { from, to } = JO.periodOf({ per: "week" }, t, ws), key = "jospar.review";
+  const wk = S.tasks.filter((x) => x.due >= from && x.due <= to), read = () => { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; } }, note = read()[from] || {};
+  const save = (k, v) => { try { const all = read(); all[from] = { ...all[from], [k]: v }; localStorage.setItem(key, JSON.stringify(all)); } catch {} };
+  const rows = S.goals.filter((g) => !JO.goalDone(S, g, t)).map((g) => { const p = JO.goalPace(g, t), u = g.unit ? ` ${g.unit}` : "", gain = JO.goalWeekGain(g, t, ws); return { g, p, gain, u, met: p ? gain >= p.perWeek : null }; });
+  const field = (k, label, tag) => h("label", { class: "field" }, label, h(tag, { value: note[k] || "", oninput: (e) => save(k, e.target.value) }, tag === "textarea" ? note[k] || "" : null));
+  return [h("p", { class: "muted sub" }, `${dshort(from)} – ${dshort(to)}`),
+    sec("Осы аптада", h("p", { class: "num goal-big" }, `${wk.filter((x) => x.done).length} / ${wk.length} қадам`), bar(wk.length ? Math.round(wk.filter((x) => x.done).length / wk.length * 100) : 0)),
+    sec("Мақсаттар бойынша", ...rows.map(({ g, p, gain, u, met }) => h("div", { class: "row" }, h("span", { class: "main" }, h("b", {}, g.title), h("small", { class: "muted" }, p ? `Өсім: +${gain}${u} · керек аптасына ${numberText(p.perWeek)}` : `${JO.goalPercent(S, g, t)}%`)), p && h("span", { class: "pace pace-" + (met ? "on" : "behind") }, met ? "Меже орындалды" : `Жетпеді · ${gain}/${numberText(p.perWeek)}`))),
+      !rows.length && empty("Белсенді мақсат жоқ."), rows.some((r) => r.met === false) && h("p", { class: "muted" }, "Меже жетпесе, мақсаттың мерзімін ұзартуға не межесін азайтуға болады.")),
+    sec("Жазбалар", field("good", "Не жақсы болды?", "textarea"), field("next", "Келесі аптаға бір қадам", "input"), h("p", { class: "muted" }, "Жазбалар тек осы құрылғыда сақталады."))];
+}
+
 function goalsPage() {
   const g = selectedGoal && S.goals.find((x) => x.id === selectedGoal);
   if (g) return goalPage(g);
   selectedGoal = "";
-  const t = today(), goals = [...S.goals].sort((a, b) => a.deadline.localeCompare(b.deadline));
-  const tabs = h("div", { class: "segmented", role: "group", "aria-label": "Мақсат бөлімі" }, ...[["goals", "Мақсаттар"], ["stats", "Статистика"]].map(([id, label]) => h("button", { "aria-pressed": goalTab === id, onclick: () => { goalTab = id; render(); document.getElementById("view").scrollTop = 0; } }, label)));
+  const t = today(), goals = [...S.goals].sort((a, b) => a.deadline.localeCompare(b.deadline)), isDone = goalTab === "done", list = goals.filter((x) => JO.goalDone(S, x, t) === isDone);
+  const tabs = h("div", { class: "segmented", role: "group", "aria-label": "Мақсат бөлімі" }, ...[["goals", "Белсенді"], ["done", "Бітті"], ["review", "Шолу"], ["stats", "Статистика"]].map(([id, label]) => h("button", { "aria-pressed": goalTab === id, onclick: () => { goalTab = id; render(); document.getElementById("view").scrollTop = 0; } }, label)));
   if (goalTab === "stats") return [h("h1", {}, "Мақсаттар"), h("p", { class: "muted sub" }, "Нәтижелеріңіз бір жерде"), tabs, ...statsView()];
+  if (goalTab === "review") return [h("h1", {}, "Апталық шолу"), tabs, ...reviewView()];
   return [
     h("div", { class: "page-heading" }, h("div", {}, h("h1", {}, "Мақсаттар"), h("p", { class: "muted sub" }, "Әр мақсатқа бір қадам жақынырақ"))), tabs,
-    h("div", { class: "goal-list" }, ...goals.map((x) => goalCard(x, t)),
-      !goals.length && h("section", { class: "sec empty-state" }, ic("target"), h("h2", {}, "Алғашқы мақсатыңыз"), empty("Межені белгілеңіз. Әдеттер мен тапсырмаларды сол мақсатқа байланыстырыңыз."), h("button", { class: "primary", onclick: () => goalForm() }, "Мақсат қосу"))),
+    h("div", { class: "goal-list" }, ...list.map((x) => goalCard(x, t)),
+      !list.length && (isDone ? empty("Орындалған мақсат әлі жоқ.") : h("section", { class: "sec empty-state" }, ic("target"), h("h2", {}, "Алғашқы мақсатыңыз"), empty("Межені белгілеңіз. Әдеттер мен тапсырмаларды сол мақсатқа байланыстырыңыз."), h("button", { class: "primary", onclick: () => goalForm() }, "Мақсат қосу")))),
   ];
 }
 

@@ -123,6 +123,21 @@ function toggleTaskState(t,date) {
 // Мақсат: байланған тапсырмалар бойынша прогресс
 const goalProgress = (S, g) => { const t = S.tasks.filter((x) => x.goal === g.id); return { done: t.filter((x) => x.done).length, total: t.length }; };
 
+// Сандық мақсаттың қарқыны: басынан мерзіміне дейін бірқалыпты өссе, бүгін қанша болуы керек
+function goalPace(g, today) {
+  const { current, target } = goalMetric(g), start = g.start || g.history?.[0]?.date;
+  if (!(target > 0) || !start || start >= g.deadline) return null;
+  const total = daysBetween(start, g.deadline), el = Math.min(Math.max(daysBetween(start, today), 0), total), left = Math.max(daysBetween(today, g.deadline), 0);
+  const expected = Math.round(target * el / total), diff = current - expected, rest = Math.max(target - current, 0);
+  return { start, total, expected, diff, left, state: current >= target ? "done" : diff < 0 ? "behind" : diff > 0 ? "ahead" : "on", perWeek: left > 0 ? Math.round(rest / (left / 7) * 10) / 10 : rest };
+}
+// Осы аптада мақсат бойынша қанша өскені (апта басындағы нәтижеден)
+function goalWeekGain(g, today, weekStart = 1) {
+  const from = periodOf({ per: "week" }, today, weekStart).from, hist = [...(g.history || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const before = hist.filter((e) => e.date < from).pop(), base = before ? before.current : (hist[0]?.current ?? goalMetric(g).current);
+  return Math.max(goalMetric(g).current - base, 0);
+}
+
 // Мақсаттың қадамдары және бүгінге дейінгі жоспарланған әдет күндері.
 function goalOverview(S, g, today) {
   const tasks = goalProgress(S, g), habits = S.habits.filter(h => h.goal === g.id && h.kind !== "neutral");
@@ -136,6 +151,10 @@ function goalOverview(S, g, today) {
   }
   return { done, total, pct: total ? Math.round(done / total * 100) : 0 };
 }
+
+// Мақсаттың %: сандық меже болса — нәтиже/меже, әйтпесе қадамдар мен әдеттердің орындалуы
+const goalPercent = (S, g, today) => { const { current, target } = goalMetric(g); return target > 0 ? Math.min(100, Math.round(current / target * 100)) : goalOverview(S, g, today).pct; };
+const goalDone = (S, g, today) => { const { current, target } = goalMetric(g); if (target > 0) return current >= target; const o = goalOverview(S, g, today); return o.total > 0 && o.done === o.total; };
 
 // Басты бетке түсетін тапсырма: мерзімі бүгін, мерзімі өтіп орындалмаған, не бүгін орындалған
 const todayTask = (t, today) => t.due === today;
@@ -244,7 +263,7 @@ function fromRow(r) {
   if (k === "tasks") return text(d.title)
     ? { id: r.id, title: d.title, goal: typeof d.goal === "string" ? d.goal : "", due: DATE.test(d.due) ? d.due : "", time: TIME.test(d.time) ? d.time : "", dur: nn(d.dur) ? d.dur : 0, w: wt(d.w), ...(Array.isArray(d.subtasks) ? {subtasks:d.subtasks.filter(s=>s && typeof s.id === "string" && s.id && text(s.title)).filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i).map(s=>({id:s.id,title:s.title.trim(),done:s.done === true}))} : {}),
       ...(d.milestone === true ? {milestone:true} : {}), done: r.done === true, doneAt: r.done === true && DATE.test(d.doneAt) ? d.doneAt : "" } : null;
-  if (k === "goals") return text(d.title) && DATE.test(d.deadline) ? { id: r.id, title: d.title, why: typeof d.why === "string" ? d.why : "", deadline: d.deadline, ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(Array.isArray(d.history) ? {history:d.history.filter(e => e && DATE.test(e.date) && Number.isFinite(e.current)).map(e => ({date:e.date,current:amount(e.current)}))} : {}), ...(d.target !== undefined || d.current !== undefined ? goalMetric(d) : {}), ...(typeof d.unit === "string" ? { unit: d.unit } : {}) } : null;
+  if (k === "goals") return text(d.title) && DATE.test(d.deadline) ? { id: r.id, title: d.title, why: typeof d.why === "string" ? d.why : "", deadline: d.deadline, ...(DATE.test(d.start) ? { start: d.start } : {}), ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(Array.isArray(d.history) ? {history:d.history.filter(e => e && DATE.test(e.date) && Number.isFinite(e.current)).map(e => ({date:e.date,current:amount(e.current)}))} : {}), ...(d.target !== undefined || d.current !== undefined ? goalMetric(d) : {}), ...(typeof d.unit === "string" ? { unit: d.unit } : {}) } : null;
   if (k === "logs") return typeof d.habit === "string" && DATE.test(d.date)
     ? { id: r.id, habit: d.habit, date: d.date, done: Array.isArray(d.done) ? d.done.filter(nn) : [], slip: d.slip === true, resist: nn(d.resist) ? d.resist : 0, count: amount(d.count),
       ...(d.values && typeof d.values === "object" && !Array.isArray(d.values) ? {values:Object.fromEntries(Object.entries(d.values).filter(([k,v]) => !["__proto__","constructor","prototype"].includes(k) && Number.isFinite(v) && v >= 0))} : {}),
@@ -276,5 +295,5 @@ function mergePull(S, rows) {
   return next;
 }
 
-const JO = { periodOf, periodProgress, periodHits, dueOn, habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
+const JO = { periodOf, periodProgress, periodHits, dueOn, habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, goalPace, goalWeekGain, goalPercent, goalDone, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = JO;

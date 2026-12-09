@@ -129,3 +129,9 @@ button,.line{cursor:pointer}
   main[data-page=home]>.sec{grid-column:1}main[data-page=home]>.sec.loose{grid-column:2;min-height:160px}
   .loose.empty{display:block}.drag-hint{display:block;margin:8px 0}.reorder-toggle{display:none}
 }
+
+.pace{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--ink);background:rgba(34,160,107,.16)}
+.pace:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--good)}.pace-behind{background:rgba(229,72,77,.14)}.pace-behind:before{background:var(--warn)}
+.mbar{position:relative;overflow:visible}.mbar .tick{position:absolute;top:0;width:2px;height:100%;background:var(--paper)}.mbar .exp{position:absolute;top:-3px;width:3px;height:calc(100% + 6px);margin-left:-1px;border-radius:2px;background:var(--ink)}
+.goal-meta{flex-wrap:wrap;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}.goal-big{font-size:28px;font-weight:800;margin:0 0 8px}
+.goal-actions{display:flex;gap:8px;margin-top:14px}.goal-actions button{flex:1}
