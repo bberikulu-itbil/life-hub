@@ -90,8 +90,8 @@ export const TOOLS = [
     type: "object",
     properties: {
       kind: { type: "string", enum: ["doc", "table", "site"], description: "doc for text, table for structured rows, site for a complete HTML page" },
-      name: { type: "string", description: "Short title or filename" },
-      content: { type: "string", description: "For doc: text or Markdown. For table: JSON with columns:string[] and rows:string[][]. For site: complete HTML document." },
+      name: { type: "string", description: "Short readable title in the user's language, no file extension" },
+      content: { type: "string", description: "For doc: text or Markdown. For table: JSON with columns:string[] and rows:string[][]. For site: a detailed brief (purpose, audience, sections, every fact the user gave); the server designs and writes the page from it." },
     },
     required: ["kind", "name", "content"],
   }),
@@ -137,7 +137,9 @@ export function systemPrompt(now: string): string {
     "- The reply may be read aloud: avoid tables, code and markdown symbols unless the user asks for them.",
     "- A message, letter or announcement the user will send to others (parents, students, colleagues) is ready to copy into WhatsApp: plain text without markdown, polite, short, every fact from the context kept exactly (date, time, place), at most one emoji.",
     "- When the user asks to save, add, remember, plan or log something, call the matching tool right away without asking permission. Fill obvious fields yourself: Kazakh translation and an example sentence for an English word, a category for money, real dates for words like 'ертең'.",
-    "- When the user asks to create, save, export or format the answer as a document, table or HTML page, call create_artifact exactly once. For a table, pass valid JSON with columns and rows; for a site, pass a complete self-contained HTML document.",
+    "- When the user asks to create, save, export or format the answer as a document, table or HTML page, call create_artifact exactly once. For a table, pass valid JSON with columns and rows; for a site, pass a detailed brief, not HTML.",
+    "- Before create_artifact for a site or a longer document, know its purpose, audience and main content. If the request is vague (for example only 'a site about school'), first call ask_user once with 3–4 concrete options (for a school: the school's official site, a class page, a subject or lesson page, an event page). Once the user picks or says not to ask, create it from what you know.",
+    "- After create_artifact, say in one short sentence what you made and that it is in Артефактілер.",
     "- One message may need several tools (for example an expense and a task): call all of them.",
     "- To answer questions about saved data, call list_items first and never invent records. For money questions use the totals it returns.",
     "- Ask back only when a required field truly cannot be inferred; then call ask_user with likely answers instead of asking in prose.",
@@ -315,13 +317,37 @@ export async function runTool(db: any, name: string, args: any, today = "", owne
 }
 
 // The tool-calling loop: ask the model, run the tools it calls, repeat until it answers in text.
+// Sites: the chat model writes only a brief; a second call with these rules writes the page, so the page is not
+// squeezed into a tool argument by a model busy with the conversation.
+const SITE_RULES = [
+  "You are a skilled web designer. Write one complete, self-contained, responsive HTML5 page: inline <style>, a little inline <script> only if it helps (menu toggle, tabs), no external files except an optional Google Font, no images from the web (use CSS gradients, emoji or inline SVG).",
+  "Structure: a sticky header with the name and anchor navigation, a hero with a clear heading, a short lead and a call to action, then 4–6 sections that fit the brief (cards, lists, schedule, timeline, tiles with SVG or emoji, FAQ, contacts), and a footer.",
+  "Content: real, specific text written from the brief and the conversation, in the user's language (Kazakh by default: correct literary Kazakh with Kazakh letters). No lorem ipsum. A fact you do not know (phone, address, names) goes in square brackets, like [мекенжай].",
+  "Look: a modern, coherent palette with CSS variables, system font stack, generous spacing, rounded cards with soft shadows, good contrast, hover states, a mobile layout via media queries, smooth scrolling.",
+  "Return only the HTML document, starting with <!DOCTYPE html>.",
+].join("\n");
+export function siteMessages(brief: string, name: string, history: any[] = []) {
+  const said = history.filter((m) => m?.role === "user" && typeof m.content === "string").slice(-6).map((m) => m.content.slice(0, 1500)).join("\n---\n");
+  return [
+    { role: "system", content: SITE_RULES },
+    { role: "user", content: `Page: ${name}\nBrief:\n${String(brief).slice(0, 6000)}${said ? `\n\nWhat the user said in the chat:\n${said}` : ""}` },
+  ];
+}
+// The HTML document inside a model reply (code fences and chatter around it dropped), or "".
+export function extractHtml(text: unknown): string {
+  const s = String(text ?? ""), start = s.search(/<!doctype html|<html[\s>]/i);
+  if (start < 0) return "";
+  const end = s.toLowerCase().lastIndexOf("</html>");
+  return (end > start ? s.slice(start, end + 7) : s.slice(start)).trim();
+}
+
 export async function runLoop(
   messages: any[],
   callModel: (messages: any[]) => Promise<{ message: any; model: string }>,
   exec: (name: string, args: any) => Promise<any>,
   maxSteps = 6,
 ) {
-  const actions: { tool: string; args: any; ok: boolean; error?: string }[] = [];
+  const actions: { tool: string; args: any; ok: boolean; error?: string; id?: string }[] = [];
   let model = "";
   for (let step = 0; step < maxSteps; step++) {
     const res = await callModel(messages);
@@ -335,7 +361,7 @@ export async function runLoop(
       try { args = JSON.parse(c.function?.arguments || "{}"); } catch { /* reported to the model below */ }
       const result = c.function?.name === "ask_user" && args && typeof args === "object" ? { asked: true }
         : args && typeof args === "object" ? await exec(c.function.name, args) : { error: "arguments are not valid JSON" };
-      actions.push({ tool: c.function.name, args, ok: !result.error, ...(result.error ? { error: String(result.error) } : {}) });
+      actions.push({ tool: c.function.name, args, ok: !result.error, ...(result.error ? { error: String(result.error) } : {}), ...(result.id && result.id !== "dry" ? { id: String(result.id) } : {}) });
       messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(result) });
       if (!result.saved) allSaved = false;
     }

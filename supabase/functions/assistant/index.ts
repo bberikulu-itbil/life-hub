@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
   PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, decryptKey, encryptKey, freeToolModels, listModels,
-  parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
+  extractHtml, siteMessages, parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
   transcribe, translateMessages, type RouteTarget,
 } from "./core.ts";
 
@@ -115,6 +115,21 @@ Deno.serve(async (req) => {
     }
     throw new Error(errors.join("; "));
   }
+  // A site artifact: its brief becomes a full page in a second model call, before it is saved or proposed.
+  // When that fails, a brief that is not HTML is kept as a document rather than shown as a broken page.
+  async function buildSite(args: any, history: any[]) {
+    if (args?.kind !== "site" || typeof args.content !== "string") return;
+    try {
+      const r = await callAny(siteMessages(args.content, String(args.name ?? ""), history), []);
+      const html = extractHtml(r.message?.content);
+      if (html.length > 800) { args.content = html; return; }
+    } catch { /* falls through */ }
+    if (!extractHtml(args.content)) args.kind = "doc";
+  }
+  const withSites = (history: any[], exec: (name: string, args: any) => Promise<any>) =>
+    async (name: string, args: any) => { if (name === "create_artifact") await buildSite(args, history); return exec(name, args); };
+  // The page itself stays in the Artifacts library; the chat keeps only its name and id.
+  const slimActions = (actions: any[]) => actions.map((a) => a.tool === "create_artifact" && a.ok && a.id ? { ...a, args: { kind: a.args?.kind, name: a.args?.name } } : a);
 
   if (body.action === "scheduled_agents") {
     if (!scheduler) return json({ error: "Scheduler рұқсаты жоқ." }, 403);
@@ -165,7 +180,7 @@ Deno.serve(async (req) => {
         : (name: string, args: any) => runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId);
       let answer: any;
       try {
-        answer = await runLoop([{ role: "system", content: systemPrompt(scheduledNow(nowDate)) + skillPrompt({ name: a.name, md: skillText }) + contextPrompt(contextFor(a.scope)) }, ...cleanHistory(msgs)], (messages) => callAny(messages, tools), exec);
+        answer = await runLoop([{ role: "system", content: systemPrompt(scheduledNow(nowDate)) + skillPrompt({ name: a.name, md: skillText }) + contextPrompt(contextFor(a.scope)) }, ...cleanHistory(msgs)], (messages) => callAny(messages, tools), withSites(cleanHistory(msgs), exec));
       } catch (e) { answer = { error: `Модельдер жауап бермеді: ${(e as Error).message}`, content: "" , actions: [] }; }
       answer.agent = row.id;
       if (dry && !answer.error) {
@@ -277,9 +292,9 @@ Deno.serve(async (req) => {
     const out = [];
     for (const c of calls) {
       const r = await runTool(db, c.tool, c.args, today).catch((e) => ({ error: (e as Error).message }));
-      out.push({ tool: c.tool, args: c.args, ok: !r.error, ...(r.error ? { error: String(r.error) } : {}) });
+      out.push({ tool: c.tool, args: c.args, ok: !r.error, ...(r.error ? { error: String(r.error) } : {}), ...(r.id ? { id: String(r.id) } : {}) });
     }
-    return json({ actions: out });
+    return json({ actions: slimActions(out) });
   }
 
   const history = cleanHistory(body.messages);
@@ -294,9 +309,9 @@ Deno.serve(async (req) => {
     const out = await runLoop(
       [{ role: "system", content: systemPrompt(now) + langPrompt(body.lang, body.replyLang) + stylePrompt(body.style) + skillPrompt(body.skill) + contextPrompt(body.context) }, ...history],
       (messages) => callAny(messages, tools),
-      exec,
+      withSites(history, exec),
     );
-    return json(out);
+    return json({ ...out, actions: slimActions(out.actions) });
   } catch (e) {
     return json({ error: `Модельдер жауап бермеді: ${(e as Error).message}` }, 502);
   }

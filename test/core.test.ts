@@ -1,7 +1,7 @@
 // Run: node --test test/core.test.ts   (Node 22.18+ strips the TypeScript types itself)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, routeMessages, parseRoute, providerOrder, pickModel, PROVIDERS, encryptKey, decryptKey, toolsFor } from "../supabase/functions/assistant/core.ts";
+import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, routeMessages, parseRoute, providerOrder, pickModel, PROVIDERS, encryptKey, decryptKey, toolsFor, extractHtml, siteMessages } from "../supabase/functions/assistant/core.ts";
 
 test("cleanRecord coerces numbers, checks enums and required fields", () => {
   assert.deepEqual(cleanRecord(APPS.money, { amount: "1 500,5", kind: "expense", category: "тамақ", junk: 1 }),
@@ -248,4 +248,16 @@ test("rankFree puts strong free models before small and experimental ones", () =
   const list = ["~recursive/flint-latest:free", "recursive/flint-v1.1:free", "scaledown/toolcall:free", "liquid/lfm-3-1.7b:free",
     "nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "google/gemma-4-31b-it:free"];
   assert.deepEqual(rankFree(list).slice(0, 2), ["google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"]);
+});
+
+test("extractHtml takes the page out of a fenced, chatty reply", () => {
+  assert.equal(extractHtml("Міне:\n```html\n<!DOCTYPE html><html><body>x</body></html>\n```\nДайын."), "<!DOCTYPE html><html><body>x</body></html>");
+  assert.equal(extractHtml("тек мәтін"), "");
+});
+
+test("siteMessages carries the brief and what the user said", () => {
+  const m = siteMessages("5-сынып беті", "5А сынып", [{ role: "user", content: "сынып сайты" }, { role: "assistant", content: "?" }]);
+  assert.equal(m[0].role, "system");
+  assert.match(m[1].content, /5А сынып/);
+  assert.match(m[1].content, /сынып сайты/);
 });

@@ -128,6 +128,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .chip { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-pill); padding: .2rem .75rem; font-size: .86rem; background: var(--glass-2); }
 .chip:has(img) { padding-left: .25rem; }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.art-chip { color: var(--ink); cursor: pointer; font: inherit; font-size: .86rem; } .art-chip:hover, .art-chip:focus-visible { border-color: var(--acc); }
 .chip.bad { border-color: var(--warn); color: var(--warn); text-decoration: line-through; }
 .route { display: inline-flex; align-items: center; gap: .45rem; font-size: .86rem; font-weight: 600; padding: .3rem .75rem .3rem .35rem; border-radius: 99px; background: color-mix(in srgb, var(--acc) 12%, transparent); color: var(--acc); justify-self: start; border: 0; max-width: 100%; text-align: left; }
 .typing { display: inline-flex; gap: 5px; padding: 14px 16px; }
@@ -1022,9 +1023,13 @@ function chip(a) {
   const label = TOOL_APP[a.tool] ? `${APPS[id].app} · ${APPS[id].title(a.args || {}) ?? ""}`
     : a.tool === "list_items" ? `${APPS[id]?.app ?? "Қосымша"} · қаралды`
     : a.tool === "update_item" ? "Жазба жаңартылды"
-    : a.tool === "create_artifact" ? "Артефакт сақталды" : a.tool;
+    : a.tool === "create_artifact" ? `${a.ok ? "Артефакт" : "Артефакт сақталмады"}${a.args?.name ? " · " + a.args.name : ""}` : a.tool;
   c.append(el("span", "", label));
   if (!a.ok) c.title = a.error || "Сақталмады";
+  if (a.tool === "create_artifact" && a.ok && a.id) { // opens the page; the library has it too
+    const b = el("button", c.className + " art-chip"); b.type = "button"; b.dataset.artOpen = a.id; b.title = "Ашу";
+    b.innerHTML = `${ic("layers", 16)}`; b.append(...c.childNodes); b.insertAdjacentHTML("beforeend", ic("ext", 13)); return b;
+  }
   return c;
 }
 function bubble(m) {
@@ -1087,7 +1092,14 @@ async function ask(row, context, over) {
   const ms = Math.round(performance.now() - t0);
   if (error) return { role: "assistant", error: true, content: await errorText(error), at: Date.now() };
   const q = data.actions?.find((a) => a.tool === "ask_user")?.args?.question; // the question stays in the history for the next turn
-  return { role: "assistant", content: data.reply || q || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model, ms, at: Date.now() };
+  const art = data.actions?.find((a) => a.tool === "create_artifact" && a.ok && a.id);
+  if (art) await syncArtifacts();
+  return { role: "assistant", content: data.reply || q || (art ? `«${art.args?.name || "Артефакт"}» дайын, Артефактілерде тұр.` : data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model, ms, at: Date.now() };
+}
+// Artifacts are written by the server: the new ones are fetched so the chip and the library open them at once.
+async function syncArtifacts() {
+  const { data, error } = await sb.from("items").select("id, app, data, created_at").eq("app", "hub_artifact").order("created_at");
+  if (!error) H.rows = [...H.rows.filter((r) => r.app !== "hub_artifact"), ...data];
 }
 function push(row, m) { m.at ??= Date.now(); row.data.msgs = [...(row.data.msgs || []), m].slice(-80); row.data.at = Date.now(); }
 function speakReply(m, byVoice) {
@@ -1706,6 +1718,7 @@ async function decidePending(row, i, ok, btn) {
     const { data, error } = await sb.functions.invoke("assistant", { body: { action: "apply", actions: m.pending, now: localNow() } });
     if (error || data?.error) { btn.disabled = false; return toast("Сақталмады: " + (error ? await errorText(error) : data.error)); }
     m.actions = [...(m.actions || []), ...data.actions];
+    if (data.actions.some((x) => x.tool === "create_artifact" && x.ok)) await syncArtifacts();
     m.decided = data.actions.every((x) => x.ok) ? "saved" : "partial";
   } else { m.decided = "rejected"; m.rejected = m.pending; }
   m.pending = null;
