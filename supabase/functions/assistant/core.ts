@@ -172,7 +172,7 @@ export function stylePrompt(style: unknown): string {
 }
 
 // Agents run with dry: true; the saves they proposed come back here once the user approves them.
-// Only the apps' own save tools pass, at most ten, each with an object of arguments.
+// App save tools and artifacts pass, at most ten, each with an object of arguments.
 export function approvedCalls(actions: unknown): { tool: string; args: Record<string, unknown> }[] {
   const tools = new Set([...Object.values(APPS).map((a) => a.tool), "create_artifact"]);
   return (Array.isArray(actions) ? actions : [])

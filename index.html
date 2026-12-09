@@ -988,7 +988,8 @@ function chip(a) {
   if (id && APPS[id]) c.append(logo(id, 20));
   const label = TOOL_APP[a.tool] ? `${APPS[id].app} · ${APPS[id].title(a.args || {}) ?? ""}`
     : a.tool === "list_items" ? `${APPS[id]?.app ?? "Қосымша"} · қаралды`
-    : a.tool === "update_item" ? "Жазба жаңартылды" : a.tool;
+    : a.tool === "update_item" ? "Жазба жаңартылды"
+    : a.tool === "create_artifact" ? "Артефакт сақталды" : a.tool;
   c.append(el("span", "", label));
   if (!a.ok) c.title = a.error || "Сақталмады";
   return c;
