@@ -237,6 +237,25 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .scope-chips label:has(input:checked) { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
 .scope-chips input { position: absolute; opacity: 0; pointer-events: none; }
 .scope-chips label:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 2px; }
+/* дағдылар мен агенттердің карточка макеті */
+.skill-grid, .agent-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .7rem; }
+.skill-card, .agent-card { display: grid; gap: .75rem; padding: .85rem; border-radius: var(--r-card); min-width: 0; }
+.skill-card-h, .agent-card-h { display: flex; align-items: flex-start; gap: .65rem; min-width: 0; }
+.skill-card-h .nm, .agent-card-h .nm { flex: 1; min-width: 0; display: grid; gap: .12rem; }
+.skill-card-h .nm b, .agent-card-h .nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-card-h .nm small, .agent-card-h .nm small { color: var(--mute); font-size: .78rem; line-height: 1.35; }
+.skill-card .smark, .agent-card .smark { width: 38px; height: 38px; border-radius: 12px; }
+.skill-card .smark .ic, .agent-card .smark .ic { width: 22px; height: 22px; }
+.skill-state { flex: none; padding: .16rem .5rem; border-radius: 99px; font-size: .72rem; font-weight: 700; }
+.skill-state.on { background: #dcfce7; color: #166534; } .skill-state.off { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--mute); }
+.skill-scope, .agent-route, .agent-scope, .agent-last { display: flex; align-items: center; gap: .35rem; min-width: 0; color: var(--mute); font-size: .78rem; }
+.skill-scope span:last-child, .agent-scope span:last-child, .agent-last span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-scope .ic, .agent-route .ic { opacity: .75; }
+.skill-card .acts, .agent-card .acts { border-top: 1px solid var(--line); padding-top: .55rem; }
+.agent-grid { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+.agent-card .agent-card-h .smark { border-radius: 50%; }
+.agent-skill { display: inline-flex; align-items: center; gap: .25rem; padding: .16rem .45rem; border-radius: 99px; background: color-mix(in srgb, var(--acc) 10%, transparent); color: var(--acc); font: 600 .72rem var(--font-mono); }
+.agent-skill-row { display: flex; flex-wrap: wrap; gap: .3rem; }
 /* дауыс ассистенті: толық экран */
 .vmode { position: fixed; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px calc(env(safe-area-inset-bottom, 0px) + 26px); }
 .vmode::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 15% 10%, var(--blob1), transparent 45%), radial-gradient(circle at 90% 85%, var(--blob3), transparent 45%); opacity: .5; }
@@ -416,6 +435,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
   .top { padding-left: 8px; padding-right: 10px; }
   .col { padding-left: 14px; padding-right: 14px; }
   .composer-wrap { padding-left: 10px; padding-right: 10px; }
+  .skill-grid, .agent-grid { grid-template-columns: 1fr; }
   .brief-grid { grid-template-columns: 1fr 1fr; }
   .brief-grid .bstat:last-child { grid-column: span 2; }
   .sugg { grid-template-columns: 1fr; }
@@ -875,6 +895,7 @@ async function loadHub() {
     if (!of("hub_skill").length && !store.get("hub.skillsSeeded")) { await seedSkills().then(() => store.set("hub.skillsSeeded", true)).catch(() => {}); }
     await migrateSeedSkills().catch(() => {});
     if (!of("hub_agent").length && !store.get("hub.agentsSeeded")) { await seedAgents().then(() => store.set("hub.agentsSeeded", true)).catch(() => {}); }
+    await migrateSeedAgents().catch(() => {});
     setTimeout(checkAgents, 2500);
   }
   H.loaded = true;
@@ -1389,18 +1410,22 @@ function renderSkillList() {
   const list = skills();
   $("skill-count").textContent = list.length ? `${list.filter((s) => s.data.on !== false).length}/${list.length} қосулы` : "";
   const scopeText = (s) => (s.data.scope || []).map((k) => k === "projects" ? "барлық жобалар" : k.startsWith("space:") ? APPS[k.slice(6)]?.name : rowById(k.slice(8))?.data.name).filter(Boolean).join(", ");
-  $("skill-list").innerHTML = list.length ? list.map((s) => `<div class="tool skill-row">${skillMark(s.data)}<span class="nm"><b>${esc(s.data.name)}</b> <span class="cmd">/${esc(s.data.cmd)}</span><small>${esc(s.data.about || "")}${scopeText(s) ? ` · оқиды: ${esc(scopeText(s))}` : ""}</small></span>
-    <button class="icon-btn" type="button" data-skill-edit="${s.id}" aria-label="${esc(s.data.name)}: өзгерту" title="Өзгерту">${ic("edit", 18)}</button>
-    <span class="sw"><input type="checkbox" data-skill-on="${s.id}" ${s.data.on !== false ? "checked" : ""} aria-label="${esc(s.data.name)}: қосулы"><i></i></span></div>`).join("")
+  $("skill-list").innerHTML = list.length ? `<div class="skill-grid">${list.map((s) => `<article class="skill-card glass" aria-label="${esc(s.data.name)}">
+    <div class="skill-card-h">${skillMark(s.data)}<span class="nm"><b>${esc(s.data.name)} <span class="cmd">/${esc(s.data.cmd)}</span></b><small>${esc(s.data.about || "")}</small></span><span class="skill-state ${s.data.on === false ? "off" : "on"}">${s.data.on === false ? "Өшірулі" : "Қосулы"}</span></div>
+    ${scopeText(s) ? `<div class="skill-scope">${ic("layers", 14)}<span>Оқиды: ${esc(scopeText(s))}</span></div>` : `<div class="skill-scope">${ic("layers", 14)}<span>Қосымша дерегі қажет емес</span></div>`}
+    <div class="acts"><button class="btn ghost sm" type="button" data-skill-edit="${s.id}">${ic("edit", 14)}Өзгерту</button><span class="sw" style="margin-left:auto"><input type="checkbox" data-skill-on="${s.id}" ${s.data.on !== false ? "checked" : ""} aria-label="${esc(s.data.name)}: қосулы"><i></i></span></div>
+  </article>`).join("")}</div>`
     : `<p class="hint">Дағды әзірге жоқ.</p>`;
 }
 function skillModal(row) {
-  const d = row?.data || { cmd: "", name: "", mark: "", color: "#5a6276", about: "", md: "", scope: [] };
+  const d = row?.data || { cmd: "", name: "", mark: "", icon: "bolt", color: "#5a6276", about: "", md: "", scope: [] };
   const scope = new Set(d.scope || []);
+  const iconOptions = [["bolt", "Жалпы"], ["mail", "Хат"], ["receipt", "Чек"], ["calendar", "Күнтізбе"], ["list", "Тізім"], ["languages", "Тіл"], ["file", "Құжат"]];
   const opt = (k, label) => `<label><input type="checkbox" name="scope" value="${esc(k)}" ${scope.has(k) ? "checked" : ""}>${esc(label)}</label>`;
   modal(`<h3>${row ? "Дағдыны өзгерту" : "Жаңа дағды"}</h3>
     <label class="lb">Аты<input class="in" id="sk-name" value="${esc(d.name)}" required maxlength="60"></label>
     <label class="lb">Команда (чатта «/» деп басталады)<input class="in" id="sk-cmd" value="${esc(d.cmd)}" required maxlength="20" pattern="[^\\s\\/]+" placeholder="мысалы: хат"></label>
+    <label class="lb">Белгіше<select class="in" id="sk-icon">${iconOptions.map(([k, label]) => `<option value="${k}" ${d.icon === k ? "selected" : ""}>${label}</option>`).join("")}</select></label>
     <label class="lb">Қашан керек<input class="in" id="sk-about" value="${esc(d.about || "")}" maxlength="120" placeholder="Бір жолмен: бұл дағды не істейді"></label>
     <label class="lb">Нұсқаулық<textarea class="in" id="sk-md" rows="8" required maxlength="6000" placeholder="ЖИ не істеуі керек: қадамдар, жауаптың түрі, ұзындығы">${esc(d.md || "")}</textarea></label>
     <fieldset class="lb" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:.3rem">Қай деректерді оқиды</legend><div class="scope-chips">
@@ -1410,7 +1435,7 @@ function skillModal(row) {
     const cmd = f.querySelector("#sk-cmd").value.trim().replace(/^\//, "").toLowerCase();
     if (skills().some((s) => s !== row && s.data.cmd.toLowerCase() === cmd)) throw new Error(`/${cmd} командасы бар, басқасын таңда`);
     const name = f.querySelector("#sk-name").value.trim();
-    const data = { ...d, cmd, name, about: f.querySelector("#sk-about").value.trim(), md: f.querySelector("#sk-md").value.trim(),
+    const data = { ...d, cmd, name, icon: f.querySelector("#sk-icon").value, about: f.querySelector("#sk-about").value.trim(), md: f.querySelector("#sk-md").value.trim(),
       scope: [...f.querySelectorAll("[name=scope]:checked")].map((x) => x.value), mark: d.mark && row ? d.mark : name.slice(0, 1).toUpperCase(), on: d.on !== false };
     if (row) { row.data = data; await save(row); } else await create("hub_skill", { ...data, order: skills().length });
     renderSkillList(); toast("Сақталды");
@@ -1547,22 +1572,22 @@ document.addEventListener("click", (e) => {
 // A run is a turn in the agent's own chat (hub_chat {agent}). With approve on it runs dry: the saves it
 // proposes wait in the reply until the user taps «Сақта» (server action "apply").
 const AGENT_SEEDS = [
-  { name: "Таңғы брифинг", mark: "Т", color: "#c2410c", about: "Бүгінгі істер, кешегі шығын, жақын туған күндер", when: "daily", time: "07:00", scope: ["space:jo_task", "space:money", "projects"], skills: ["туған"], on: true, md:
+  { name: "Таңғы брифинг", mark: "Т", icon: "sun", color: "#c2410c", about: "Бүгінгі істер, кешегі шығын, жақын туған күндер", when: "daily", time: "07:00", scope: ["space:jo_task", "space:money", "projects"], skills: ["туған"], on: true, md:
 `Күнді бастауға қысқа шолу жаса.
 1. list_items арқылы Жоспардан бүгінгі және мерзімі өткен тапсырмаларды оқы.
 2. list_items арқылы Қаржыдан кешегі шығынды оқы: жалпы сома.
 3. Жоба кестелерінен алдағы 7 күндегі туған күндерді тап.
 Жауап 5 жолдан аспасын, әр жол бір дерек. Деректе жоқ нәрсені қоспа, ештеңе сақтама.` },
-  { name: "Апталық есеп", mark: "А", color: "#3b6ef5", about: "Дүйсенбі таңында өткен аптаның есебі", when: "monday", time: "09:00", scope: ["space:jo_task", "space:money"], skills: ["апта"], on: true, md:
+  { name: "Апталық есеп", mark: "А", icon: "list", color: "#3b6ef5", about: "Дүйсенбі таңында өткен аптаның есебі", when: "monday", time: "09:00", scope: ["space:jo_task", "space:money"], skills: ["апта"], on: true, md:
 `Өткен аптаға есеп жаса: /апта дағдысының қадамдарымен. Соңында осы аптаға бір кеңес қос.` },
-  { name: "Сөз жаттықтырушы", mark: "С", color: "#0a7586", about: "Сөздіктен 5 сөзге шағын тест", when: "weekdays", time: "16:00", scope: ["space:lang"], skills: [], on: true, md:
+  { name: "Сөз жаттықтырушы", mark: "С", icon: "languages", color: "#0a7586", about: "Сөздіктен 5 сөзге шағын тест", when: "weekdays", time: "16:00", scope: ["space:lang"], skills: [], on: true, md:
 `list_items арқылы Тіл үйрену сөздігінен 5 сөз таңда, жақында қосылғандарын басымырақ.
 Әр сөзге шағын тест құр: ағылшын сөзі және үш қазақша нұсқа (A, B, C), біреуі ғана дұрыс.
 Дұрыс жауаптарды соңында «Жауаптар:» деп бөлек жаз. Ештеңе сақтама.` },
-  { name: "Шығын жинаушы", mark: "Ш", color: "#0d7a52", about: "Чектен шығындарды тауып, рұқсатыңмен сақтайды", when: "manual", input: "Чек мәтінін не шығындар тізімін жаз", scope: ["space:money"], skills: ["чек"], on: true, md:
+  { name: "Шығын жинаушы", mark: "Ш", icon: "receipt", color: "#0d7a52", about: "Чектен шығындарды тауып, рұқсатыңмен сақтайды", when: "manual", input: "Чек мәтінін не шығындар тізімін жаз", scope: ["space:money"], skills: ["чек"], on: true, md:
 `Берілген чек мәтінінен не тізімнен әр шығынды тап та, add_transaction арқылы сақта. /чек дағдысының санаттарын қолдан.
 Соңында қысқа тізім жаз: не, қанша, қай санат және жалпы сома.` },
-  { name: "Туған күн еске салғыш", mark: "Т", color: "#6646d6", about: "Аптадағы туған күндер және құттықтау мәтіні", when: "monday", time: "08:30", scope: ["projects"], skills: ["туған"], on: false, md:
+  { name: "Туған күн еске салғыш", mark: "Т", icon: "calendar", color: "#6646d6", about: "Аптадағы туған күндер және құттықтау мәтіні", when: "monday", time: "08:30", scope: ["projects"], skills: ["туған"], on: false, md:
 `Алдағы 7 күндегі туған күндерді тап. Ешкім болмаса, бір сөйлеммен «Бұл аптада туған күн жоқ» деп жаз.
 Барларына қысқа құттықтау мәтінін ұсын.` },
 ];
@@ -1574,6 +1599,10 @@ async function seedAgents(missingOnly = false) {
   const have = new Set(of("hub_agent").map((a) => a.data.name));
   // last = now: a new agent waits for its next slot instead of running at once.
   for (const [i, a] of AGENT_SEEDS.entries()) if (!missingOnly || !have.has(a.name)) await create("hub_agent", { ...a, approve: true, order: i, last: Date.now(), seed: true });
+}
+async function migrateSeedAgents() {
+  const icons = Object.fromEntries(AGENT_SEEDS.map((a) => [a.name, a.icon]));
+  for (const row of of("hub_agent")) if (row.data.seed && !row.data.icon && icons[row.data.name]) { row.data.icon = icons[row.data.name]; await save(row); }
 }
 function scopeContext(scope) {
   const parts = [];
@@ -1679,10 +1708,12 @@ function renderAgents(v) {
     const [cls, label] = a.data.on === false ? ["off", "Кідірісте"] : pend ? ["wait", "Рұқсат күтеді"] : ["on", "Қосулы"];
     const trig = a.data.when === "manual" || !WHEN[a.data.when] ? "Қолмен іске қосылады" : `${WHEN[a.data.when]} ${esc(a.data.time || "08:00")}${a.data.on !== false && next ? ` · келесісі ${dayText(next)}` : ""}`;
     const lastLine = running ? "Жұмыс істеп жатыр…" : pend ? `${pend} жауап рұқсатыңды күтеді` : last ? `Соңғысы: ${dayText(last.at)} · ${esc((last.content || "").split("\n").find((x) => x.trim()) || "").slice(0, 90)}` : "Әлі іске қосылған жоқ";
-    return `<article class="agent glass" aria-label="${esc(a.data.name)}">
-      <div class="agent-h">${skillMark(a.data, 40)}<span class="nm"><b>${esc(a.data.name)}</b><small>${esc(a.data.about || "")}</small></span><span class="apill ${cls}">${label}</span></div>
-      <div class="ameta">${ic("clock", 14)} ${trig}</div>
-      <div class="ameta">${lastLine}</div>
+    const skillBadges = (a.data.skills || []).map((cmd) => `<span class="agent-skill">/${esc(cmd)}</span>`).join("");
+    return `<article class="agent-card glass" aria-label="${esc(a.data.name)}">
+      <div class="agent-card-h">${skillMark(a.data, 40)}<span class="nm"><b>${esc(a.data.name)}</b><small>${esc(a.data.about || "")}</small></span><span class="apill ${cls}">${label}</span></div>
+      <div class="agent-route">${ic("clock", 14)}<span>${trig}</span></div>
+      ${skillBadges ? `<div class="agent-skill-row" aria-label="Дағдылары">${skillBadges}</div>` : ""}
+      <div class="agent-last">${ic("list", 14)}<span>${lastLine}</span></div>
       <div class="acts">
         <button class="btn primary sm" type="button" data-agent-run="${a.id}" ${running || busy ? "disabled" : ""}>${ic("play", 15)}Іске қосу</button>
         ${c ? `<button class="btn ghost sm" type="button" data-agent-log="${c.id}">Журнал (${msgs.filter((m) => m.role === "assistant").length})</button>` : ""}
@@ -1692,7 +1723,7 @@ function renderAgents(v) {
   };
   v.innerHTML = `<div class="agents">
     <p class="hint">Агент тапсырманы өзі орындайды: кесте бойынша не батырмамен іске қосылады, дағдыларды қолданады және жазба сақтамас бұрын рұқсат сұрайды. Кестелік іске қосу серверде әр 5 минут сайын тексеріледі, сондықтан браузер жабық болса да жұмыс істейді.</p>
-    ${list.map(card).join("") || `<div class="empty-box">Агент әзірге жоқ.</div>`}
+    ${list.length ? `<div class="agent-grid">${list.map(card).join("")}</div>` : `<div class="empty-box">Агент әзірге жоқ.</div>`}
     <div class="acts" style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn primary" type="button" data-agent-new>${ic("plus", 16)}Жаңа агент</button><button class="btn ghost" type="button" data-agent-reset>Дайын агенттерді қайтару</button></div>
   </div>`;
 }
@@ -1702,11 +1733,13 @@ function scopeChips(scope, name = "scope") {
   return `<div class="scope-chips">${Object.entries(APPS).map(([id, a]) => opt("space:" + id, a.name)).join("")}${opt("projects", "Барлық жобалар")}${projects().map((p) => opt("project:" + p.id, p.data.name)).join("")}</div>`;
 }
 function agentModal(row) {
-  const d = row?.data || { name: "", about: "", md: "", when: "manual", time: "08:00", scope: [], skills: [], approve: true, on: true, color: "#5a6276" };
+  const d = row?.data || { name: "", about: "", md: "", when: "manual", time: "08:00", scope: [], skills: [], approve: true, on: true, icon: "bot", color: "#5a6276" };
   const has = new Set(d.skills || []);
+  const iconOptions = [["bot", "Агент"], ["sun", "Шолу"], ["list", "Тізім"], ["languages", "Тіл"], ["receipt", "Қаржы"], ["calendar", "Күнтізбе"]];
   modal(`<h3>${row ? "Агентті баптау" : "Жаңа агент"}</h3>
     <label class="lb">Аты<input class="in" id="ag-name" value="${esc(d.name)}" required maxlength="60"></label>
     <label class="lb">Не істейді (бір жол)<input class="in" id="ag-about" value="${esc(d.about || "")}" maxlength="120"></label>
+    <label class="lb">Белгіше<select class="in" id="ag-icon">${iconOptions.map(([k, label]) => `<option value="${k}" ${d.icon === k ? "selected" : ""}>${label}</option>`).join("")}</select></label>
     <label class="lb">Нұсқаулық<textarea class="in" id="ag-md" rows="6" required maxlength="4000" placeholder="Қадамдар, жауаптың түрі мен ұзындығы">${esc(d.md || "")}</textarea></label>
     <div style="display:flex;gap:.6rem;flex-wrap:wrap">
       <label class="lb" style="flex:1 1 10rem">Іске қосылуы<select class="in" id="ag-when">${Object.entries(WHEN).map(([k, l]) => `<option value="${k}" ${d.when === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -1720,7 +1753,7 @@ function agentModal(row) {
     const name = f.querySelector("#ag-name").value.trim();
     const data = { ...d, name, about: f.querySelector("#ag-about").value.trim(), md: f.querySelector("#ag-md").value.trim(),
       when: f.querySelector("#ag-when").value, time: f.querySelector("#ag-time").value || "08:00", input: f.querySelector("#ag-input").value.trim(),
-      scope: [...f.querySelectorAll("[name=scope]:checked")].map((x) => x.value), skills: [...f.querySelectorAll("[name=ag-skill]:checked")].map((x) => x.value),
+      icon: f.querySelector("#ag-icon").value, scope: [...f.querySelectorAll("[name=scope]:checked")].map((x) => x.value), skills: [...f.querySelectorAll("[name=ag-skill]:checked")].map((x) => x.value),
       approve: f.querySelector("#ag-approve").checked, mark: row && d.mark ? d.mark : name.slice(0, 1).toUpperCase() };
     // A changed schedule starts from now, so it does not fire at once for a slot already gone.
     if (!row || d.when !== data.when || d.time !== data.time) data.last = Date.now();
