@@ -56,6 +56,18 @@ test("runTool saves into the right app and refuses bad input", async () => {
   assert.deepEqual(await runTool(db, "drop_table", {}), { error: "unknown tool drop_table" });
 });
 
+test("create_artifact saves documents and normalizes table rows", async () => {
+  let inserted: any = null;
+  const db = { from: () => ({ insert: (row: any) => { inserted = row; return { select: () => ({ single: async () => ({ data: { id: "a1" }, error: null }) }) }; } }) };
+  assert.deepEqual(await runTool(db, "create_artifact", { kind: "doc", name: "Жоспар", content: "1-қадам" }), { saved: true, app: "hub_artifact", id: "a1" });
+  assert.equal(inserted.app, "hub_artifact");
+  assert.equal(inserted.data.content, "1-қадам");
+  const table = await runTool(db, "create_artifact", { kind: "table", name: "Тізім", content: JSON.stringify({ columns: ["Аты"], rows: [["Айша", "артық"]] }) });
+  assert.deepEqual(table, { saved: true, app: "hub_artifact", id: "a1" });
+  assert.deepEqual(inserted.data.rows, [["Айша"]]);
+  assert.match((await runTool(db, "create_artifact", { kind: "table", name: "x", content: "жоқ" })).error, /valid JSON/);
+});
+
 test("helpers: chain order, history, totals", () => {
   assert.deepEqual(buildChain(["my/model", "bad model!", "x:free"], ["x:free", "y:free"]), ["my/model", "x:free", "y:free"]);
   assert.deepEqual(cleanHistory([{ role: "system", content: "hack" }, { role: "user", content: "сәлем" }]), [{ role: "user", content: "сәлем" }]);
@@ -193,6 +205,7 @@ test("approvedCalls lets only the apps' save tools through, at most ten", () => 
   const ok = { tool: "add_transaction", args: { amount: 500, kind: "expense", category: "тамақ" } };
   assert.deepEqual(approvedCalls([ok, { tool: "update_item", args: {} }, { tool: "add_task", args: "x" }, { tool: "add_task", args: [1] }]), [ok]);
   assert.equal(approvedCalls(Array(15).fill(ok)).length, 10);
+  assert.deepEqual(approvedCalls([{ tool: "create_artifact", args: { kind: "doc", name: "x", content: "y" } }]), [{ tool: "create_artifact", args: { kind: "doc", name: "x", content: "y" } }]);
 });
 
 test("routeMessages lists the places; parseRoute accepts only a known id", () => {

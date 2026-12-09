@@ -86,6 +86,15 @@ export const TOOLS = [
     },
     required: ["id"],
   }),
+  fn("create_artifact", "Save the answer as a reusable document, table, or HTML page in the user's Artifacts library. Use this only when the user asks to create, save, export, or format an answer as one of these.", {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: ["doc", "table", "site"], description: "doc for text, table for structured rows, site for a complete HTML page" },
+      name: { type: "string", description: "Short title or filename" },
+      content: { type: "string", description: "For doc: text or Markdown. For table: JSON with columns:string[] and rows:string[][]. For site: complete HTML document." },
+    },
+    required: ["kind", "name", "content"],
+  }),
 ];
 
 // The tools without the apps the user switched off in settings (their save tools; reading stays).
@@ -128,6 +137,7 @@ export function systemPrompt(now: string): string {
     "- The reply may be read aloud: avoid tables, code and markdown symbols unless the user asks for them.",
     "- A message, letter or announcement the user will send to others (parents, students, colleagues) is ready to copy into WhatsApp: plain text without markdown, polite, short, every fact from the context kept exactly (date, time, place), at most one emoji.",
     "- When the user asks to save, add, remember, plan or log something, call the matching tool right away without asking permission. Fill obvious fields yourself: Kazakh translation and an example sentence for an English word, a category for money, real dates for words like 'ертең'.",
+    "- When the user asks to create, save, export or format the answer as a document, table or HTML page, call create_artifact exactly once. For a table, pass valid JSON with columns and rows; for a site, pass a complete self-contained HTML document.",
     "- One message may need several tools (for example an expense and a task): call all of them.",
     "- To answer questions about saved data, call list_items first and never invent records. For money questions use the totals it returns.",
     "- Ask back only when a required field truly cannot be inferred; then call ask_user with likely answers instead of asking in prose.",
@@ -164,7 +174,7 @@ export function stylePrompt(style: unknown): string {
 // Agents run with dry: true; the saves they proposed come back here once the user approves them.
 // Only the apps' own save tools pass, at most ten, each with an object of arguments.
 export function approvedCalls(actions: unknown): { tool: string; args: Record<string, unknown> }[] {
-  const tools = new Set(Object.values(APPS).map((a) => a.tool));
+  const tools = new Set([...Object.values(APPS).map((a) => a.tool), "create_artifact"]);
   return (Array.isArray(actions) ? actions : [])
     .filter((a) => a && tools.has(a.tool) && a.args && typeof a.args === "object" && !Array.isArray(a.args))
     .slice(0, 10).map((a) => ({ tool: String(a.tool), args: a.args }));
@@ -247,6 +257,26 @@ export async function runTool(db: any, name: string, args: any, today = ""): Pro
     }
     const { data: row, error } = await db.from("items").insert({ app: appId, data }).select("id").single();
     return error ? { error: error.message } : { saved: true, app: appId, id: row.id };
+  }
+  if (name === "create_artifact") {
+    const kind = String(args?.kind ?? "").trim();
+    if (!["doc", "table", "site"].includes(kind)) return { error: "kind must be doc, table or site" };
+    const nameText = String(args?.name ?? "").trim().slice(0, 160);
+    const raw = String(args?.content ?? "").trim().slice(0, 40000);
+    if (!nameText) return { error: "missing: name" };
+    if (!raw) return { error: "missing: content" };
+    const data: Record<string, unknown> = { kind, name: nameText, content: raw, at: Date.now() };
+    if (kind === "table") {
+      try {
+        const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim());
+        if (!Array.isArray(parsed?.columns) || !Array.isArray(parsed?.rows)) return { error: "table content must be JSON with columns and rows" };
+        const columns = parsed.columns.map((x: unknown) => String(x).slice(0, 120)).slice(0, 20);
+        const rows = parsed.rows.slice(0, 500).map((row: unknown) => Array.isArray(row) ? row.slice(0, columns.length).map((x: unknown) => String(x).slice(0, 1000)) : []);
+        data.columns = columns; data.rows = rows; data.content = JSON.stringify({ columns, rows });
+      } catch { return { error: "table content must be valid JSON with columns and rows" }; }
+    }
+    const { data: row, error } = await db.from("items").insert({ app: "hub_artifact", data }).select("id").single();
+    return error ? { error: error.message } : { saved: true, app: "hub_artifact", id: row.id };
   }
   if (name === "list_items") {
     if (!APPS[args.app]) return { error: "unknown app" };
