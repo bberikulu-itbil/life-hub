@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
-  PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, decryptKey, encryptKey, freeToolModels, listModels,
+  PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, decryptKey, encryptKey, freeToolModels, listModels,
   parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
   transcribe, translateMessages, type RouteTarget,
 } from "./core.ts";
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
   }
   if (body.action === "models") return json({ models: await freeToolModels() });
   // projects: takes a project's context and routes messages; keys: the settings page can add provider keys.
-  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq, openrouter: !!orKey, projects: true, skills: true, agents: true, keys: !!secret, dry: true });
+  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq, openrouter: !!orKey, projects: true, skills: true, agents: true, clarify: true, lang: true, keys: !!secret, dry: true });
 
   // The settings page: which providers are connected, never the keys themselves.
   if (body.action === "providers") {
@@ -195,14 +195,14 @@ Deno.serve(async (req) => {
   const history = cleanHistory(body.messages);
   if (history.at(-1)?.role !== "user") return json({ error: "Хабарлама бос." }, 400);
 
-  const now = String(body.now ?? "").slice(0, 80), tools = toolsFor(body.toolsOff);
+  const now = String(body.now ?? "").slice(0, 80), tools = toolsFor(body.toolsOff).filter((t) => body.clarify !== false || t.function.name !== "ask_user");
   // dry: a test run. Saves and changes are reported as done but nothing is written; reading is real.
   const exec = body.dry === true
     ? async (name: string, args: any) => name === "list_items" ? runTool(db, name, args, now.slice(0, 10)) : { saved: name !== "update_item", updated: name === "update_item", dry: true, id: "dry" }
     : (name: string, args: any) => runTool(db, name, args, now.slice(0, 10));
   try {
     const out = await runLoop(
-      [{ role: "system", content: systemPrompt(now) + skillPrompt(body.skill) + contextPrompt(body.context) }, ...history],
+      [{ role: "system", content: systemPrompt(now) + langPrompt(body.lang, body.replyLang) + stylePrompt(body.style) + skillPrompt(body.skill) + contextPrompt(body.context) }, ...history],
       (messages) => callAny(messages, tools),
       exec,
     );

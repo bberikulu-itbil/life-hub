@@ -166,7 +166,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .pop .psub { color: var(--mute); font-size: .78rem; }
 /* диктовка */
 #talk-btn svg, #dict-ok svg { pointer-events: none; }
-.composer.dictating > textarea, .composer.dictating > #mic, .composer.dictating > #send, .composer.dictating > #talk-btn { display: none; }
+.composer.dictating > #plus, .composer.dictating > textarea, .composer.dictating > #mic, .composer.dictating > #send, .composer.dictating > #talk-btn { display: none; }
 .dict { flex: 1; min-width: 0; display: flex; align-items: center; gap: .4rem; }
 .dict canvas { flex: 1; min-width: 0; height: 32px; color: var(--acc); }
 .dict-time { flex: none; font-size: .82rem; color: var(--mute); font-variant-numeric: tabular-nums; }
@@ -184,6 +184,41 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .skill-chip { justify-self: start; display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .15rem .7rem .15rem .2rem; border-radius: 99px; font-size: .8rem; font-weight: 600; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .skill-chip .smark { width: 20px; height: 20px; border-radius: 50%; font-size: .66rem; }
 .skill-row .nm small { white-space: normal; }
+/* «+» мәзірі, тіл, нақтылау, артефактілер */
+.plus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 4px 6px; }
+.plus-grid button { display: grid; justify-items: center; gap: 2px; padding: .6rem .3rem; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); font-size: .86rem; }
+.plus-grid button:disabled, .sp-o:disabled { opacity: .55; cursor: default; }
+.plus-grid em, .soon { font-style: normal; font-size: .7rem; font-weight: 700; color: #8a3a0a; }
+.soon { padding: .05rem .45rem; border-radius: 99px; background: #fde7d4; flex: none; }
+.sp-o .smark .ic { width: 18px; height: 18px; }
+.lbl { margin: .6rem 0 .3rem; font-size: .88rem; font-weight: 600; }
+.radio-list { display: grid; gap: .4rem; margin-bottom: .4rem; }
+.radio { display: flex; align-items: center; gap: .7rem; padding: .6rem .8rem; border-radius: 14px; border: 2px solid transparent; background: color-mix(in srgb, var(--ink) 4%, transparent); cursor: pointer; }
+.radio:has(input:checked) { border-color: var(--acc); background: var(--glass-2); }
+.radio:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 2px; }
+.radio input { accent-color: var(--acc); width: 18px; height: 18px; flex: none; }
+.radio span { display: grid; } .radio small { color: var(--mute); font-size: .82rem; }
+#tts-rate { width: 100%; accent-color: var(--acc); }
+.soon-row { opacity: .75; }
+.clarify { display: grid; gap: .45rem; margin-top: .5rem; padding: .8rem; border-radius: 18px; background: var(--glass-2); border: 1px solid var(--line); max-width: 560px; }
+.clarify .q { font-weight: 700; font-size: .98rem; display: flex; align-items: center; gap: .4rem; }
+.clarify .opt { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border-radius: 14px; border: 2px solid transparent; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); text-align: left; }
+.clarify .opt:hover:not(:disabled), .clarify .opt:focus-visible { border-color: var(--acc); }
+.clarify .opt b { width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center; font-size: .8rem; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.clarify .opt.picked { border-color: var(--acc); } .clarify .opt.picked b { background: var(--acc); color: var(--acc-ink); }
+.clarify .opt:disabled { cursor: default; }
+.clarify .acts { display: flex; justify-content: flex-end; gap: .4rem; }
+.arts { max-width: 900px; margin: 0 auto; display: grid; gap: .9rem; }
+.art-filter { display: flex; gap: .4rem; flex-wrap: wrap; }
+.art-filter button { padding: .35rem .8rem; border-radius: 99px; border: 1px solid var(--line); background: var(--glass-2); color: var(--ink); font-size: .88rem; }
+.art-filter button[aria-pressed="true"] { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
+.art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .7rem; }
+.art { display: grid; border-radius: var(--r-card); overflow: hidden; text-align: left; padding: 0; color: var(--ink); }
+.art .thumb { height: 96px; display: flex; align-items: flex-end; padding: .5rem; }
+.art .thumb span { padding: .1rem .5rem; border-radius: 99px; background: rgba(255,255,255,.9); color: #111827; font-size: .72rem; font-weight: 700; }
+.art .cap { padding: .5rem .7rem .7rem; display: grid; } .art .cap small { color: var(--mute); font-size: .8rem; }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.kinds div { display: flex; align-items: center; gap: .55rem; padding: .6rem .7rem; border-radius: 14px; background: var(--glass-2); border: 1px solid var(--line); font-size: .9rem; }
 /* агенттер */
 .agents { display: grid; gap: .8rem; max-width: 760px; margin: 0 auto; }
 .agent { display: grid; gap: .55rem; padding: 1rem; border-radius: var(--r-card); }
@@ -475,6 +510,34 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
                 </div>
               </section>
             </div>
+            <div class="pane" data-pane="lang" hidden>
+              <section class="card glass">
+                <h2>Тіл</h2>
+                <div class="radio-list" role="radiogroup" aria-label="Интерфейс тілі" id="ui-lang">
+                  <p class="lbl">Интерфейс тілі</p>
+                  <label class="radio"><input type="radio" name="ui-lang" value="kk"><span><b>Қазақша</b><small>Мәзір, батырмалар, хабарлар</small></span></label>
+                  <label class="radio"><input type="radio" name="ui-lang" value="ru"><span><b>Русский</b><small>Меню, кнопки, сообщения</small></span></label>
+                  <label class="radio"><input type="radio" name="ui-lang" value="en"><span><b>English</b><small>Menus, buttons, messages</small></span></label>
+                </div>
+                <div class="radio-list" role="radiogroup" aria-label="ЖИ қай тілде жауап береді">
+                  <p class="lbl">ЖИ қай тілде жауап береді</p>
+                  <label class="radio"><input type="radio" name="reply-lang" value="auto"><span><b>Сұрақтың тілінде</b><small>Орысша сұрасаң, орысша жауап береді</small></span></label>
+                  <label class="radio"><input type="radio" name="reply-lang" value="ui"><span><b>Әрқашан интерфейс тілінде</b><small>Қай тілде жазсаң да, интерфейс тілінде жауап</small></span></label>
+                </div>
+                <label for="stt-lang" class="lbl">Дауыс тану тілі</label>
+                <select id="stt-lang" class="in">
+                  <option value="auto">Автоматты</option>
+                  <option value="kk-KZ">Қазақша</option>
+                  <option value="ru-RU">Русский</option>
+                  <option value="en-US">English</option>
+                </select>
+                <p class="hint">Бір тілде сөйлесең, тілді бекіту тануды дәлірек етеді. Деректер (жазбалар, кесте, чат) аударылмайды: тек интерфейс ауысады.</p>
+              </section>
+              <section class="card glass">
+                <h2>Сұранысты түсіну</h2>
+                <label class="tool"><span class="nm">Нақтылау сұрақтары<small>Сұраныс түсініксіз болса, ЖИ тест сияқты нұсқалар береді</small></span><span class="sw"><input id="clarify" type="checkbox"><i></i></span></label>
+              </section>
+            </div>
             <div class="pane" data-pane="skills" hidden>
               <section class="card glass">
                 <h2>Дағдылар <small id="skill-count"></small></h2>
@@ -495,6 +558,17 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
                   <option value="browser">Браузер дауысы</option>
                 </select>
                 <p id="voice-info" class="hint"></p>
+              </section>
+              <section class="card glass">
+                <h2>Дауыс ассистенті</h2>
+                <p class="lbl">Көңіл күй</p>
+                <div class="scope-chips" id="vstyle" role="radiogroup" aria-label="Көңіл күй"></div>
+                <p class="hint">Дауыс ассистенті жауабының мәнері мен ұзындығы өзгереді.</p>
+                <label for="tts-rate" class="lbl">Сөйлеу жылдамдығы <span id="tts-rate-v"></span></label>
+                <input id="tts-rate" type="range" min="0.8" max="1.4" step="0.1">
+                <label class="tool soon-row"><span class="nm">Эмоцияны түсіну <em class="soon">жақында</em><small>Даусыңнан шаршағаныңды, асығып тұрғаныңды байқап, жауапты бейімдейді</small></span><span class="sw"><input type="checkbox" disabled><i></i></span></label>
+                <label class="tool soon-row"><span class="nm">Жылдам жауап <em class="soon">жақында</em><small>Сөзіңді аяқтағаныңды күтпей жауап бере бастайды, сөзін бөлуге болады</small></span><span class="sw"><input type="checkbox" disabled><i></i></span></label>
+                <label class="tool soon-row"><span class="nm">Фондық тапсырмалар <em class="soon">жақында</em><small>«Есіме сал», «кестеге қос» дегенде сөйлесу тоқтамай орындалады</small></span><span class="sw"><input type="checkbox" disabled><i></i></span></label>
               </section>
             </div>
             <div class="pane" data-pane="brief" hidden>
@@ -519,6 +593,8 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
     <div class="composer-wrap" id="composer-wrap">
       <p id="voice-msg" class="voice-msg" role="status" hidden></p>
       <div id="skill-pick" class="skill-pick glass-2" role="listbox" aria-label="Дағдылар" hidden></div>
+      <div id="plus-pick" class="skill-pick glass-2" role="menu" aria-label="Қосу және жасау" hidden></div>
+      <input id="file-in" type="file" accept=".txt,.md,.csv,.tsv,.json,text/*" hidden>
       <form id="composer" class="composer glass">
         <div id="dict" class="dict" hidden>
           <button id="dict-x" class="icon-btn soft" type="button" aria-label="Диктовканы тоқтату, мәтінсіз">
@@ -531,6 +607,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
             <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
           </button>
         </div>
+        <button id="plus" class="icon-btn" type="button" aria-label="Қосу және жасау" title="Қосу және жасау" aria-haspopup="menu" aria-expanded="false" aria-controls="plus-pick"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <textarea id="input" rows="1" placeholder="Hub-қа жаз…" aria-label="Хабарлама"></textarea>
         <button id="mic" class="icon-btn mic" type="button" aria-label="Дауысты мәтінге айналдыру" title="Дауысты мәтінге айналдыру" hidden>
           <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>
@@ -650,6 +727,13 @@ const P = {
   back: '<path d="m15 6-6 6 6 6"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 17h5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  vector: '<path d="M12 3 4 20h16z"/><circle cx="12" cy="3" r="1.5"/>',
+  web: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>',
+  slides: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   play: '<path d="M7 5v14l11-7z"/>',
   up: '<polyline points="18 15 12 9 6 15"/>',
@@ -674,7 +758,84 @@ function armed(btn) {
 /* ---------- деректер: бәрі items кестесінде ---------- */
 // hub_project {name, desc, role, icon, color, maskPhones} · hub_chat {project | space | neither = standalone, name, icon, msgs, at}
 // hub_table {project, name, cols, rows} · hub_note {project, name, md} · hub_memory {space, text}
-const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory", "hub_skill", "hub_agent"];
+/* ---------- интерфейс тілі ---------- */
+// Keys are the Kazakh text as it stands in the page; a translator swaps whole text nodes and labels that match,
+// so a string not in the list simply stays Kazakh. Chat messages and the user's own data are never touched.
+let uiLang = store.get("hub.ui", "kk");
+const I18N = {
+  "Жаңа чат": ["Новый чат", "New chat"], "Басты бет": ["Главная", "Home"], "Жобалар": ["Проекты", "Projects"], "Чаттар": ["Чаты", "Chats"],
+  "Кеңістіктер": ["Пространства", "Spaces"], "Қосымшалар": ["Приложения", "Apps"], "Баптаулар": ["Настройки", "Settings"], "Агенттер": ["Агенты", "Agents"],
+  "Артефактілер": ["Артефакты", "Artifacts"], "Қаржы": ["Финансы", "Money"], "Кітаптар": ["Книги", "Books"], "Жоспар": ["План", "Plan"],
+  "Тіл үйрену": ["Изучение языка", "Language"], "Ойлар": ["Идеи", "Ideas"], "Денсаулық": ["Здоровье", "Health"],
+  "Чат": ["Чат", "Chat"], "Жазбалар": ["Записи", "Notes"], "Жад": ["Память", "Memory"], "Деректер": ["Данные", "Data"], "Баптау": ["Настройка", "Setup"],
+  "ЖИ провайдерлері": ["ИИ-провайдеры", "AI providers"], "Дағдылар": ["Навыки", "Skills"], "Дауыс": ["Голос", "Voice"], "Таңғы шолу": ["Утренний обзор", "Morning brief"],
+  "Аккаунт": ["Аккаунт", "Account"], "Тіл": ["Язык", "Language"], "Сұранысты түсіну": ["Понимание запроса", "Understanding requests"],
+  "Интерфейс тілі": ["Язык интерфейса", "Interface language"], "ЖИ қай тілде жауап береді": ["На каком языке отвечает ИИ", "Which language the AI answers in"],
+  "Сұрақтың тілінде": ["На языке вопроса", "In the question's language"], "Орысша сұрасаң, орысша жауап береді": ["Спросишь по-русски, ответит по-русски", "Ask in Russian, get Russian"],
+  "Әрқашан интерфейс тілінде": ["Всегда на языке интерфейса", "Always in the interface language"], "Қай тілде жазсаң да, интерфейс тілінде жауап": ["На каком бы языке ни писал, ответ на языке интерфейса", "Whatever you write in, it answers in the interface language"],
+  "Дауыс тану тілі": ["Язык распознавания речи", "Speech recognition language"], "Автоматты": ["Автоматически", "Automatic"],
+  "Нақтылау сұрақтары": ["Уточняющие вопросы", "Clarifying questions"], "Сұраныс түсініксіз болса, ЖИ тест сияқты нұсқалар береді": ["Если запрос неясен, ИИ даст варианты как в тесте", "When a request is unclear, the AI offers options like a quiz"],
+  "Бір тілде сөйлесең, тілді бекіту тануды дәлірек етеді. Деректер (жазбалар, кесте, чат) аударылмайды: тек интерфейс ауысады.": ["Если говоришь на одном языке, закрепи его: распознавание точнее. Данные (записи, таблицы, чаты) не переводятся, меняется только интерфейс.", "If you speak one language, fixing it makes recognition more accurate. Your data (notes, tables, chats) is not translated; only the interface changes."],
+  "Мәзір, батырмалар, хабарлар": ["Меню, кнопки, сообщения", "Menus, buttons, messages"],
+  "Сәлем! Не істейміз?": ["Привет! Чем займёмся?", "Hi! What shall we do?"], "Бүгін": ["Сегодня", "Today"], "Бүгінгі тапсырма": ["Задачи на сегодня", "Today's tasks"],
+  "Осы айда жұмсалды": ["Потрачено в этом месяце", "Spent this month"], "Оқып жатырмын": ["Читаю", "Reading"], "бос күн": ["свободный день", "free day"],
+  "Тапсырма жаз…": ["Напиши задачу…", "Write a task…"], "Кез келген сұрақ жаз…": ["Задай любой вопрос…", "Ask anything…"], "Hub-қа жаз…": ["Напиши в Hub…", "Write to Hub…"], "Жобаға жаз…": ["Напиши в проект…", "Write to the project…"],
+  "Хабарлама": ["Сообщение", "Message"], "Жіберу": ["Отправить", "Send"], "Дауысты мәтінге айналдыру": ["Голос в текст", "Voice to text"], "Дауыс ассистенті": ["Голосовой ассистент", "Voice assistant"],
+  "Қосу және жасау": ["Добавить и создать", "Add and create"], "Қосу": ["Добавить", "Add"], "Жасау": ["Создать", "Create"], "Сурет": ["Фото", "Photo"], "Камера": ["Камера", "Camera"], "Файл": ["Файл", "File"],
+  "жақында": ["скоро", "soon"], "мәтін, CSV": ["текст, CSV", "text, CSV"], "Сурет салу": ["Нарисовать картинку", "Draw an image"], "Фото сапалы растрлы сурет": ["Растровое изображение фото-качества", "Photo-quality raster image"],
+  "Векторлы сурет": ["Векторная графика", "Vector image"], "Логотип, иконка, плакат: SVG": ["Логотип, иконка, плакат: SVG", "Logo, icon, poster: SVG"], "Сайт": ["Сайт", "Website"],
+  "Толық бет, «Ашу» арқылы қарау": ["Полная страница, просмотр через «Открыть»", "A full page you can open and view"], "Слайдтар": ["Слайды", "Slides"],
+  "Суреттері өзі салынған презентация": ["Презентация с готовыми картинками", "A deck with generated images"], "Құжат": ["Документ", "Document"], "Word (docx), PDF: хат, жоспар, бұйрық": ["Word (docx), PDF: письмо, план, приказ", "Word (docx), PDF: letter, plan, order"],
+  "Көшіру": ["Копировать", "Copy"], "Ұнады": ["Нравится", "Like"], "Ұнамады": ["Не нравится", "Dislike"], "Дауыстап оқу": ["Прочитать вслух", "Read aloud"], "Бөлісу": ["Поделиться", "Share"], "Тағы": ["Ещё", "More"], "Қайталау": ["Повторить", "Retry"],
+  "Бас тарту": ["Отмена", "Cancel"], "Дайын": ["Готово", "Done"], "Сақтау": ["Сохранить", "Save"], "Сақта": ["Сохранить", "Save"], "Өшіру": ["Удалить", "Delete"], "Өзгерту": ["Изменить", "Edit"], "Шығу": ["Выйти", "Sign out"], "Тексеру": ["Проверить", "Check"],
+  "Іздеу": ["Поиск", "Search"], "Мәзір": ["Меню", "Menu"], "Жүктеліп жатыр…": ["Загрузка…", "Loading…"], "Жүктелуде…": ["Загрузка…", "Loading…"], "Әзірге бос.": ["Пока пусто.", "Empty for now."], "Сақталды": ["Сохранено", "Saved"],
+  "Жаңа дағды": ["Новый навык", "New skill"], "Дайын дағдыларды қайтару": ["Вернуть готовые навыки", "Restore ready-made skills"], "Дағды әзірге жоқ.": ["Навыков пока нет.", "No skills yet."],
+  "Жаңа агент": ["Новый агент", "New agent"], "Дайын агенттерді қайтару": ["Вернуть готовых агентов", "Restore ready-made agents"], "Агент әзірге жоқ.": ["Агентов пока нет.", "No agents yet."],
+  "Іске қосу": ["Запустить", "Run"], "Қосулы": ["Включён", "On"], "Кідірісте": ["На паузе", "Paused"], "Рұқсат күтеді": ["Ждёт разрешения", "Awaiting approval"], "Әлі іске қосылған жоқ": ["Ещё не запускался", "Not run yet"],
+  "Қолмен іске қосылады": ["Запускается вручную", "Runs manually"], "Жұмыс істеп жатыр…": ["Работает…", "Working…"], "Агентті баптау": ["Настройка агента", "Agent settings"],
+  "Көңіл күй": ["Настроение", "Mood"], "Сабырлы": ["Спокойный", "Calm"], "Көңілді": ["Весёлый", "Cheerful"], "Ресми": ["Официальный", "Formal"], "Қысқа да нақты": ["Кратко и чётко", "Short and clear"], "Мұғалімше": ["Как учитель", "Like a teacher"],
+  "Сөйлеу жылдамдығы": ["Скорость речи", "Speech speed"], "Эмоцияны түсіну": ["Понимание эмоций", "Emotion awareness"], "Жылдам жауап": ["Быстрый ответ", "Quick reply"], "Фондық тапсырмалар": ["Фоновые задачи", "Background tasks"],
+  "Дауыс ассистентінің жауабының мәнері мен ұзындығы өзгереді.": ["Меняются манера и длина ответов голосового ассистента.", "Changes the voice assistant's manner and answer length."],
+  "Барлығы": ["Все", "All"], "Вектор": ["Вектор", "Vector"], "Слайд": ["Слайды", "Slides"], "Ашу": ["Открыть", "Open"],
+  "Нақтылау": ["Уточнение", "Clarifying"], "Сұрамай жаза бер": ["Пиши без вопросов", "Just write it"], "Басқа: өзім жазамын": ["Другое: напишу сам", "Other: I'll type it"],
+  "Жоба құру": ["Создать проект", "Create project"], "Жаңа жоба": ["Новый проект", "New project"], "Жаңа кесте": ["Новая таблица", "New table"], "Жаңа жазба": ["Новая запись", "New note"], "Жоба қосу": ["Добавить проект", "Add project"],
+};
+const t = (kk) => (uiLang !== "kk" && I18N[kk]?.[uiLang === "ru" ? 0 : 1]) || kk;
+const trOrig = new WeakMap(); // node or element → its Kazakh text, so switching back restores it
+function trNode(n) {
+  if (n.nodeType === 3) {
+    const raw = trOrig.get(n) ?? n.data, k = raw.trim();
+    if (!k || !I18N[k] && !trOrig.has(n)) return;
+    trOrig.set(n, raw);
+    n.data = raw.replace(k, t(k));
+  } else if (n.nodeType === 1) {
+    if (n.closest(".msg, .text, [contenteditable], .note-body, table")) return; // labels only: values are never touched
+    const o = trOrig.get(n) || {};
+    for (const a of ["placeholder", "aria-label", "title"]) {
+      const cur = n.getAttribute(a); if (cur == null) continue;
+      const raw = o[a] && cur === o[a].out ? o[a].raw : cur; // code may have set a new Kazakh value since
+      if (I18N[raw.trim()]) { o[a] = { raw, out: t(raw.trim()) }; if (cur !== o[a].out) n.setAttribute(a, o[a].out); }
+    }
+    if (Object.keys(o).length) trOrig.set(n, o);
+  }
+}
+function trTree(root) {
+  if (root.nodeType === 1 && root.closest?.(".msg")) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.nodeType === 1 && n.matches(".msg, script, style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  trNode(root);
+  for (let n = w.nextNode(); n; n = w.nextNode()) trNode(n);
+}
+new MutationObserver((ms) => { if (uiLang === "kk" && !trActive) return; for (const m of ms) for (const n of m.addedNodes) trTree(n); }).observe(document.body, { childList: true, subtree: true });
+let trActive = uiLang !== "kk";
+function setUiLang(l) {
+  uiLang = ["kk", "ru", "en"].includes(l) ? l : "kk"; store.set("hub.ui", uiLang); trActive = true;
+  document.documentElement.lang = uiLang;
+  trTree(document.body);
+}
+document.documentElement.lang = uiLang;
+if (uiLang !== "kk") trTree(document.body);
+
+const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory", "hub_skill", "hub_agent", "hub_artifact"];
 const H = { rows: [], loaded: false };
 const of = (app, pred = () => true) => H.rows.filter((r) => r.app === app && pred(r.data));
 const projects = () => of("hub_project");
@@ -764,6 +925,7 @@ function renderSide() {
     ${Object.entries(APPS).map(([id, a]) => `<button class="item${on("space", id) ? " on" : ""}" type="button" data-space="${id}">${logoHtml(a.brand)}<span class="nm">${a.name}</span></button>`).join("")}
     <div class="side-foot">
       <button class="item${S.kind === "agents" ? " on" : ""}" type="button" data-nav="agents">${ic("bot")}<span class="nm">Агенттер</span>${agentUnseen() ? `<span class="badge" aria-label="жаңа: ${agentUnseen()}">${agentUnseen()}</span>` : ""}</button>
+      <button class="item${S.kind === "artifacts" ? " on" : ""}" type="button" data-nav="artifacts">${ic("layers")}<span class="nm">Артефактілер</span></button>
       ${nav("apps", "grid", "Қосымшалар")}
       ${nav("settings", "sliders", "Баптаулар")}
       <div class="me"><span class="ava">${esc((H.email || "?")[0].toUpperCase())}</span><span>${esc(H.email || "")}</span></div>
@@ -778,6 +940,7 @@ function renderTop() {
   else if (S.kind === "apps") title = `${ic("grid", 22)}<span>Қосымшалар</span>`;
   else if (S.kind === "settings") title = `${ic("sliders", 22)}<span>Баптаулар</span>`;
   else if (S.kind === "agents") title = `${ic("bot", 22)}<span>Агенттер</span>`;
+  else if (S.kind === "artifacts") title = `${ic("layers", 22)}<span>Артефактілер</span>`;
   else if (S.kind === "chat") title = `${ic("chat", 22)}<span>${esc(rowById(S.id)?.data.name || "Жаңа чат")}</span>`;
   else if (S.kind === "space") { title = `${logoHtml(APPS[S.id].brand, 28)}<span>${APPS[S.id].name}</span>`; tabs = [["chat", "Чат"], ["records", "Жазбалар"], ["memory", "Жад"]]; }
   else if (p) {
@@ -809,10 +972,12 @@ function render() {
   if (S.kind === "main") renderMain(v);
   else if (S.kind === "chat") renderFreeChat(v);
   else if (S.kind === "agents") renderAgents(v);
+  else if (S.kind === "artifacts") renderArtifacts(v);
   else if (S.kind === "apps") renderApps(v);
   else if (S.kind === "space") ({ chat: renderSpaceChat, records: renderRecords, memory: renderMemory })[S.tab](v);
   else if (S.kind === "project") ({ chat: renderProjectChats, data: renderData, notes: renderNotes, config: renderProjectConfig })[S.tab](v);
   if (S.tab === "chat") $("scroll").scrollTop = $("scroll").scrollHeight; else if (!render.keep) $("scroll").scrollTop = 0;
+  if (trActive) trTree(document.body);
 }
 
 /* ---------- чат ---------- */
@@ -841,7 +1006,8 @@ function bubble(m) {
     b.insertAdjacentHTML("beforeend", c && p ? `<button class="route" type="button" data-chat="${c.id}">${pIcon(p, 20)}${esc(p.data.name)} › ${esc(c.data.name)} ${ic("arrow", 14)}</button><span class="muted" style="font-size:.88rem">Жұмысты сол чатта жалғастырдым.</span>` : `<span class="muted">Чат өшірілген.</span>`);
   }
   if (m.content) { const t = el("div", "text"); t.innerHTML = esc(m.content).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); b.append(t); }
-  if (m.actions?.length) { const row = el("div", "acts"); row.append(...m.actions.map(chip)); b.append(row); }
+  const shown = (m.actions || []).filter((a) => a.tool !== "ask_user");
+  if (shown.length) { const row = el("div", "acts"); row.append(...shown.map(chip)); b.append(row); }
   return b;
 }
 // An answer gets a row of icons under it: copy, like, dislike, read aloud, share, ⋯ (time, model, retry…).
@@ -850,6 +1016,7 @@ function turn(m, i, row) {
   const w = el("div", "turn"), last = i === row.data.msgs.length - 1;
   w.append(bubble(m));
   if (m.pending?.length || m.decided) w.append(pendingBox(m, i));
+  if (askOf(m)) w.append(clarifyBox(m, i, last));
   const btn = (act, icon, label, on) => `<button type="button" data-mact="${act}" data-mi="${i}" aria-label="${label}" title="${label}"${on !== undefined ? ` aria-pressed="${!!on}"` : ""}${on ? ' class="on"' : ""}>${ic(icon, 18, 1.9)}</button>`;
   const t = el("div", "msg-tools");
   t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Хабарлама әрекеттері");
@@ -884,7 +1051,8 @@ async function ask(row, context, over) {
   const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), ...over, toolsOff: store.get("hub.toolsOff", []), now: localNow(), ...(context && { context }) } });
   const ms = Math.round(performance.now() - t0);
   if (error) return { role: "assistant", error: true, content: await errorText(error), at: Date.now() };
-  return { role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model, ms, at: Date.now() };
+  const q = data.actions?.find((a) => a.tool === "ask_user")?.args?.question; // the question stays in the history for the next turn
+  return { role: "assistant", content: data.reply || q || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model, ms, at: Date.now() };
 }
 function push(row, m) { m.at ??= Date.now(); row.data.msgs = [...(row.data.msgs || []), m].slice(-80); row.data.at = Date.now(); }
 function speakReply(m, byVoice) {
@@ -893,6 +1061,7 @@ function speakReply(m, byVoice) {
 }
 // Runs one turn in a chat: the user's message is already in it.
 async function answerIn(row, context, byVoice, over) {
+  if (byVoice && vm.on) over = { ...over, style: store.get("hub.vstyle", "calm") }; // the voice assistant's mood
   busy = row.id ?? "new"; render();
   const m = await ask(row, context, over);
   if (over?.skill?.id) m.skill = over.skill.id;
@@ -1228,6 +1397,104 @@ document.addEventListener("change", (e) => {
   const id = e.target.dataset?.skillOn; if (!id) return;
   const s = rowById(id); if (!s) return;
   s.data.on = e.target.checked; save(s); renderSkillList();
+});
+
+/* ---------- Баптаулар → Тіл, Дауыс ассистенті ---------- */
+const VSTYLES = [["calm", "Сабырлы"], ["cheerful", "Көңілді"], ["formal", "Ресми"], ["brief", "Қысқа да нақты"], ["teacher", "Мұғалімше"]];
+function renderLangPane() {
+  document.querySelector(`[name=ui-lang][value="${uiLang}"]`).checked = true;
+  document.querySelector(`[name=reply-lang][value="${store.get("hub.replyLang", "auto")}"]`).checked = true;
+  $("stt-lang").value = voiceLang;
+  $("clarify").checked = store.get("hub.clarify", true);
+}
+function renderVoiceExtra() {
+  const cur = store.get("hub.vstyle", "calm");
+  $("vstyle").innerHTML = VSTYLES.map(([k, l]) => `<label><input type="radio" name="vstyle" value="${k}" ${k === cur ? "checked" : ""}>${esc(t(l))}</label>`).join("");
+  $("tts-rate").value = ttsRate(); $("tts-rate-v").textContent = `×${ttsRate().toFixed(1)}`;
+}
+document.addEventListener("change", (e) => {
+  const x = e.target;
+  if (x.name === "ui-lang") { setUiLang(x.value); render(); }
+  else if (x.name === "reply-lang") store.set("hub.replyLang", x.value);
+  else if (x.id === "stt-lang") { voiceLang = x.value; store.set("hub.lang", voiceLang); showLang(); }
+  else if (x.id === "clarify") store.set("hub.clarify", x.checked);
+  else if (x.name === "vstyle") store.set("hub.vstyle", x.value);
+});
+$("tts-rate").addEventListener("input", (e) => { store.set("hub.ttsRate", +e.target.value); $("tts-rate-v").textContent = `×${(+e.target.value).toFixed(1)}`; });
+$("tts-rate").addEventListener("change", () => { unlockSpeech(); speak("Сәлем! Мен Life Hub ассистентімін."); });
+
+/* ---------- нақтылау сұрағы: ЖИ-дің ask_user құралы ---------- */
+const askOf = (m) => (m.actions || []).find((a) => a.tool === "ask_user" && a.args?.question && Array.isArray(a.args.options));
+function clarifyBox(m, i, last) {
+  const a = askOf(m).args, box = el("div", "clarify");
+  box.setAttribute("role", "group"); box.setAttribute("aria-label", a.question);
+  const opts = a.options.slice(0, 4).map(String);
+  box.innerHTML = `<div class="q">${ic("help", 17)}<span>${String(m.content || "").trim() === String(a.question).trim() ? esc(t("Нақтылау")) : esc(a.question)}</span></div>`
+    + opts.map((o, k) => `<button class="opt${m.picked === o ? " picked" : ""}" type="button" data-ask-opt="${k}" data-mi="${i}" ${last ? "" : "disabled"}><b>${"ABCD"[k]}</b>${esc(o)}</button>`).join("")
+    + (last ? `<button class="opt" type="button" data-ask-other><b>…</b>${esc(t("Басқа: өзім жазамын"))}</button><div class="acts"><button class="btn ghost sm" type="button" data-ask-skip>${esc(t("Сұрамай жаза бер"))}</button></div>` : "");
+  return box;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ask-opt], [data-ask-other], [data-ask-skip]"); if (!b || busy) return;
+  if (b.dataset.askOther !== undefined) { $("input").focus(); return; }
+  const row = shownRow; if (!row) return;
+  if (b.dataset.askSkip !== undefined) return send("Сұрамай-ақ жаза бер: қалғанын өзің ең ықтимал нұсқамен таңда.");
+  const m = row.data.msgs[+b.dataset.mi], o = askOf(m)?.args.options[+b.dataset.askOpt];
+  if (!o) return;
+  m.picked = String(o); send(String(o));
+});
+
+/* ---------- «+» мәзірі ---------- */
+function renderPlus() {
+  const soon = `<em class="soon">${esc(t("жақында"))}</em>`;
+  const make = [["image", "#be2f63", "Сурет салу", "Фото сапалы растрлы сурет"], ["vector", "#c2410c", "Векторлы сурет", "Логотип, иконка, плакат: SVG"],
+    ["web", "#3b6ef5", "Сайт", "Толық бет, «Ашу» арқылы қарау"], ["slides", "#6646d6", "Слайдтар", "Суреттері өзі салынған презентация"], ["file", "#0a7586", "Құжат", "Word (docx), PDF: хат, жоспар, бұйрық"]];
+  $("plus-pick").innerHTML = `<div class="sp-h">${esc(t("Қосу"))}</div><div class="plus-grid">
+      <button type="button" role="menuitem" disabled>${ic("image", 20)}<span>${esc(t("Сурет"))}</span><em>${esc(t("жақында"))}</em></button>
+      <button type="button" role="menuitem" disabled>${ic("camera", 20)}<span>${esc(t("Камера"))}</span><em>${esc(t("жақында"))}</em></button>
+      <button type="button" role="menuitem" id="plus-file">${ic("file", 20)}<span>${esc(t("Файл"))}</span><em style="color:var(--mute);font-weight:400">${esc(t("мәтін, CSV"))}</em></button></div>
+    <div class="sp-h">${esc(t("Жасау"))}</div>`
+    + make.map(([i, c, n, s]) => `<button type="button" class="sp-o" role="menuitem" disabled><span class="smark" style="background:${c}">${ic(i, 18)}</span><span><b>${esc(t(n))}</b><small>${esc(t(s))}</small></span>${soon}</button>`).join("");
+}
+function togglePlus(open = $("plus-pick").hidden) {
+  if (open) { renderPlus(); $("skill-pick").hidden = true; }
+  $("plus-pick").hidden = !open; $("plus").setAttribute("aria-expanded", String(open));
+  if (open) $("plus-file").focus();
+}
+$("plus").addEventListener("click", () => togglePlus());
+$("plus-pick").addEventListener("click", (e) => { if (e.target.closest("#plus-file")) { togglePlus(false); $("file-in").click(); } });
+$("plus-pick").addEventListener("keydown", (e) => { if (e.key === "Escape") { togglePlus(false); $("plus").focus(); } });
+document.addEventListener("click", (e) => { if (!$("plus-pick").hidden && !e.target.closest("#plus-pick, #plus")) togglePlus(false); });
+// A text file goes into the message box, to send with a question about it.
+$("file-in").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (f.size > 200000) return toast("Файл тым үлкен: 200 КБ-қа дейінгі мәтін файлы");
+  const text = (await f.text()).slice(0, 20000);
+  const v = $("input").value.trim();
+  $("input").value = `${v ? v + "\n\n" : ""}Файл «${f.name}»:\n${text}`; grow(); composerBtns(); $("input").focus();
+});
+
+/* ---------- Артефактілер ---------- */
+// hub_artifact {kind: image|vector|site|slides|doc, name, chat, html?, url?, at}. Made by generation, which comes later.
+const ART_KINDS = { image: ["Сурет", "image", "linear-gradient(135deg,#f6c56b,#be2f63)"], vector: ["Вектор", "vector", "radial-gradient(circle at 50% 55%,#0d7a52 0 30%,#e8f5ef 31%)"],
+  site: ["Сайт", "web", "linear-gradient(135deg,#3b6ef5,#6646d6)"], slides: ["Слайд", "slides", "repeating-linear-gradient(0deg,#ede9fb 0 18px,#fff 18px 36px)"], doc: ["Құжат", "file", "linear-gradient(#fff,#f1f3f8)"] };
+let artFilter = "all";
+function renderArtifacts(v) {
+  const all = of("hub_artifact").sort((a, b) => (b.data.at || 0) - (a.data.at || 0)), list = artFilter === "all" ? all : all.filter((a) => a.data.kind === artFilter);
+  v.innerHTML = `<div class="arts">
+    <div class="art-filter" role="group" aria-label="${esc(t("Артефактілер"))}">${[["all", "Барлығы"], ...Object.entries(ART_KINDS).map(([k, [l]]) => [k, l])].map(([k, l]) => `<button type="button" data-art-f="${k}" aria-pressed="${artFilter === k}">${esc(t(l))}</button>`).join("")}</div>
+    ${list.length ? `<div class="art-grid">${list.map((a) => { const [l, , bg] = ART_KINDS[a.data.kind] || ART_KINDS.doc; return `<button class="art glass" type="button" data-art="${a.id}"><div class="thumb" style="background:${bg}"><span>${esc(t(l))}</span></div><div class="cap"><b>${esc(a.data.name || "")}</b><small>${a.data.at ? dayText(a.data.at) : ""}</small></div></button>`; }).join("")}</div>`
+    : `<div class="empty-box" style="display:grid;gap:.8rem;justify-items:center">${ic("layers", 28)}<b>Артефакт әзірге жоқ</b><span>Чаттағы «+» мәзірінен сурет, сайт, слайд не құжат жасауға болады. Генерация жақында қосылады; жасалғандардың бәрі осында сақталып, «Ашу» арқылы қаралады.</span>
+      <div class="kinds" style="width:100%">${Object.values(ART_KINDS).map(([l, i]) => `<div>${ic(i, 18)}${esc(t(l))} <em class="soon" style="margin-left:auto">${esc(t("жақында"))}</em></div>`).join("")}</div></div>`}
+  </div>`;
+}
+document.addEventListener("click", (e) => {
+  const f = e.target.closest("[data-art-f]"); if (f) { artFilter = f.dataset.artF; return render(); }
+  const a = e.target.closest("[data-art]"); if (!a) return;
+  const d = rowById(a.dataset.art)?.data; if (!d) return;
+  if (d.url) window.open(d.url, "_blank", "noopener");
+  else if (d.html) window.open(URL.createObjectURL(new Blob([d.html], { type: "text/html" })), "_blank", "noopener");
+  else if (d.chat) go({ kind: "chat", id: d.chat, chat: null, tab: "chat" });
 });
 
 /* ---------- агенттер ---------- */
@@ -1940,14 +2207,17 @@ $("menu").onclick = () => { document.body.classList.add("drawer"); $("scrim").hi
 // the wave button opens the voice assistant, a full-screen talk where the answers are read aloud.
 // Recognition: Whisper on the server when it has a Groq key, otherwise the browser's own (Google in Chrome, Apple in Safari).
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-const LANGS = { "kk-KZ": "ҚАЗ", "en-US": "ENG" };
+const LANGS = { "kk-KZ": "ҚАЗ", "ru-RU": "РУС", "en-US": "ENG", auto: "АВТО" };
+const ttsRate = () => store.get("hub.ttsRate", 1);
+// "auto": Whisper finds the language itself; the browser's own recognition needs one, the interface's.
+const recLang = () => voiceLang === "auto" ? { kk: "kk-KZ", ru: "ru-RU", en: "en-US" }[uiLang] : voiceLang;
 const MIC_DENIED = "Микрофонға рұқсат берілмеді. Браузер баптауынан рұқсат бер.";
 const REC_ERR = { "not-allowed": MIC_DENIED, "service-not-allowed": MIC_DENIED, "language-not-supported": "Бұл браузер бұл тілді танымайды. Chrome-да көр немесе тілді ауыстыр.", "network": "Дауысты тануға интернет керек." };
 let voiceLang = store.get("hub.lang", "kk-KZ");
 let speakOn = store.get("hub.speak", false);
 const say = (t) => { $("voice-msg").textContent = t; $("voice-msg").hidden = !t; };
-const showLang = () => { $("lang").textContent = $("vm-lang").textContent = LANGS[voiceLang]; $("input").lang = voiceLang.slice(0, 2); };
-$("lang").onclick = $("vm-lang").onclick = () => { voiceLang = voiceLang === "kk-KZ" ? "en-US" : "kk-KZ"; store.set("hub.lang", voiceLang); showLang(); };
+const showLang = () => { $("lang").textContent = $("vm-lang").textContent = LANGS[voiceLang]; $("input").lang = recLang().slice(0, 2); };
+$("lang").onclick = $("vm-lang").onclick = () => { voiceLang = { "kk-KZ": "ru-RU", "ru-RU": "en-US" }[voiceLang] || "kk-KZ"; store.set("hub.lang", voiceLang); showLang(); if ($("stt-lang")) $("stt-lang").value = voiceLang; };
 showLang();
 
 let serverStt = false; // Whisper on the server (GROQ_API_KEY set); otherwise the browser's own recognition
@@ -2003,7 +2273,7 @@ async function capture({ silence = true, max = 30000, onLevel, onStop } = {}) {
       if (!spoke || !chunks.length) return resolve({ text: "" });
       const f = new FormData();
       f.append("file", new Blob(chunks, { type: mr.mimeType || type || "audio/webm" }), "voice");
-      f.append("lang", voiceLang.slice(0, 2));
+      f.append("lang", voiceLang === "auto" ? "auto" : voiceLang.slice(0, 2));
       const { data, error } = await sb.functions.invoke("assistant", { body: f });
       resolve(error ? { error: await errorText(error) } : { text: String(data?.text || "").trim() });
     };
@@ -2061,7 +2331,7 @@ async function startDictation() {
 function browserDictate() {
   if (!Rec) return say("Бұл браузер дауысты тани алмайды. Телефон пернетақтасындағы микрофонды қолдан.");
   const r = new Rec(), base = $("input").value.trim();
-  r.lang = voiceLang; r.interimResults = true; r.continuous = true;
+  r.lang = recLang(); r.interimResults = true; r.continuous = true;
   let text = "", cancelled = false;
   r.onresult = (e) => { text = [...e.results].map((x) => x[0].transcript).join(""); say(text.length > 140 ? "…" + text.slice(-140) : text); };
   r.onerror = (e) => { if (e.error !== "aborted" && e.error !== "no-speech") say(REC_ERR[e.error] || "Дауыс танылмады: " + e.error); };
@@ -2115,7 +2385,7 @@ function closeVoice() {
 function vmHear() { // browser recognition: one phrase
   return new Promise((resolve) => {
     const r = new Rec();
-    r.lang = voiceLang; r.interimResults = true;
+    r.lang = recLang(); r.interimResults = true;
     let text = "", err = "";
     r.onresult = (e) => { text = [...e.results].map((x) => x[0].transcript).join(""); $("vm-heard").textContent = text; };
     r.onerror = (e) => { if (e.error !== "aborted" && e.error !== "no-speech") err = REC_ERR[e.error] || "Дауыс танылмады: " + e.error; };
@@ -2188,6 +2458,7 @@ function playPcm(pcm, rate) {
     const b = c.createBuffer(1, pcm.length, rate), d = b.getChannelData(0);
     for (let i = 0; i < pcm.length; i++) d[i] = pcm[i] * g;
     const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination);
+    s.playbackRate.value = ttsRate();
     s.onended = res; playing = s; s.start();
   });
 }
@@ -2222,6 +2493,7 @@ function browserSpeak(text, kk, gen) {
   if (!("speechSynthesis" in window)) return Promise.resolve(false);
   const v = kk ? voiceFor("kk") || voiceFor("ru") : voiceFor("en");
   const u = new SpeechSynthesisUtterance(text);
+  u.rate = ttsRate();
   u.lang = v?.lang || (kk ? "kk-KZ" : "en-US");
   if (v) u.voice = v;
   return new Promise((res) => { u.onend = () => res(gen === speechGen); u.onerror = () => res(false); speechSynthesis.speak(u); });
@@ -2254,12 +2526,13 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();
 
 /* ---------- баптаулар ---------- */
-const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["skills", "bolt", "Дағдылар"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["account", "user", "Аккаунт"]];
+const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["lang", "globe", "Тіл"], ["skills", "bolt", "Дағдылар"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["account", "user", "Аккаунт"]];
 const PMARK = { groq: ["G", "#f55036"], openrouter: ["OR", "#6b5cff"], gemini: ["Gm", "#4285f4"], openai: ["AI", "#10a37f"], deepseek: ["DS", "#4d6bfe"], mistral: ["M", "#fa520f"] };
 const PSUB = { groq: "тегін, өте жылдам · дауысты тану (Whisper) осы кілтпен", openrouter: "тегін модельдер + өз модельдерің (Claude, GPT, Gemini…)", gemini: "тегін лимиті бар, қазақшасы жақсы", openai: "ақылы", deepseek: "арзан", mistral: "тегін лимиті бар" };
 let provList = null; // from the server: [{id, name, free, connected, source, last4, model}]
 const provRes = {}; // last check result per provider
-const aiOpts = () => ({ models: store.get("hub.models", []), order: store.get("hub.order", []), off: store.get("hub.provOff", []) });
+const aiOpts = () => ({ models: store.get("hub.models", []), order: store.get("hub.order", []), off: store.get("hub.provOff", []),
+  lang: uiLang, replyLang: store.get("hub.replyLang", "auto"), clarify: store.get("hub.clarify", true) });
 function renderSettings() {
   S.set ||= "providers";
   $("set-nav").innerHTML = SET_NAV.map(([id, i, l]) => `<button class="item${S.set === id ? " on" : ""}" type="button" data-set="${id}">${ic(i, 18)}<span class="nm">${l}</span></button>`).join("");
@@ -2267,6 +2540,8 @@ function renderSettings() {
   if (S.set === "providers") { renderProviders(); if (!provList) loadProviders(); }
   if (S.set === "apps") renderAppTools();
   if (S.set === "skills") renderSkillList();
+  if (S.set === "lang") renderLangPane();
+  if (S.set === "voice") renderVoiceExtra();
   if (S.set === "brief") renderBriefTools();
 }
 async function loadProviders() {

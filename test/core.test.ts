@@ -1,7 +1,7 @@
 // Run: node --test test/core.test.ts   (Node 22.18+ strips the TypeScript types itself)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, skillPrompt, approvedCalls, routeMessages, parseRoute, providerOrder, pickModel, PROVIDERS, encryptKey, decryptKey, toolsFor } from "../supabase/functions/assistant/core.ts";
+import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, routeMessages, parseRoute, providerOrder, pickModel, PROVIDERS, encryptKey, decryptKey, toolsFor } from "../supabase/functions/assistant/core.ts";
 
 test("cleanRecord coerces numbers, checks enums and required fields", () => {
   assert.deepEqual(cleanRecord(APPS.money, { amount: "1 500,5", kind: "expense", category: "тамақ", junk: 1 }),
@@ -146,6 +146,29 @@ test("voice and models: strong free models first, Groq falls through missing mod
   assert.equal(await transcribe("k", new Blob([new Uint8Array(2000)], { type: "audio/mp4" }), "kk", stt), "Сәлем");
   assert.equal(form.get("language"), "kk");
   assert.equal((form.get("file") as File).name, "voice.m4a");
+  await transcribe("k", new Blob([new Uint8Array(2000)]), "ru", stt);
+  assert.equal(form.get("language"), "ru"); assert.equal(form.get("prompt"), null);
+  await transcribe("k", new Blob([new Uint8Array(2000)]), "auto", stt);
+  assert.equal(form.get("language"), null);
+});
+
+test("langPrompt and stylePrompt add only what the settings ask for", () => {
+  assert.equal(langPrompt("kk", "auto"), "");
+  assert.match(langPrompt("ru", "auto"), /language the user writes in; when unclear, in Russian/);
+  assert.match(langPrompt("en", "ui"), /Always reply in English/);
+  assert.match(langPrompt("xx", "ui"), /Always reply in Kazakh/);
+  assert.equal(stylePrompt("nope"), "");
+  assert.match(stylePrompt("brief"), /spoken aloud.*very brief/);
+});
+
+test("runLoop stops at ask_user without running it", async () => {
+  const ran: string[] = [];
+  const out = await runLoop([{ role: "user", content: "хабарландыру жаз" }], async () => ({
+    message: { content: "", tool_calls: [{ id: "1", function: { name: "ask_user", arguments: JSON.stringify({ question: "Кімге?", options: ["Ата-аналарға", "Мұғалімдерге"] }) } }] }, model: "m" }),
+    async (name) => { ran.push(name); return { saved: true }; });
+  assert.deepEqual(ran, []);
+  assert.equal(out.actions[0].tool, "ask_user");
+  assert.deepEqual(out.actions[0].args.options, ["Ата-аналарға", "Мұғалімдерге"]);
 });
 
 test("contextPrompt wraps the project's data and keeps it bounded", () => {
