@@ -184,6 +184,19 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .skill-chip { justify-self: start; display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .15rem .7rem .15rem .2rem; border-radius: 99px; font-size: .8rem; font-weight: 600; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .skill-chip .smark { width: 20px; height: 20px; border-radius: 50%; font-size: .66rem; }
 .skill-row .nm small { white-space: normal; }
+/* агенттер */
+.agents { display: grid; gap: .8rem; max-width: 760px; margin: 0 auto; }
+.agent { display: grid; gap: .55rem; padding: 1rem; border-radius: var(--r-card); }
+.agent-h { display: flex; align-items: center; gap: .7rem; }
+.agent-h .nm { flex: 1; min-width: 0; display: grid; }
+.agent-h small, .agent .ameta { color: var(--mute); font-size: .84rem; }
+.apill { flex: none; padding: .15rem .6rem; border-radius: 99px; font-size: .76rem; font-weight: 700; }
+.apill.on { background: #dcfce7; color: #166534; } .apill.wait { background: #ffedd5; color: #9a3412; } .apill.off { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--mute); }
+.agent .acts, .pending .acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pending { display: grid; gap: .5rem; margin-top: .5rem; padding: .7rem .8rem; border-radius: 16px; border: 1px solid #fdba74; background: color-mix(in srgb, #ffedd5 70%, transparent); color: #111827; }
+.pending b { font-size: .9rem; }
+.pending .done { color: #4a5263; font-size: .86rem; }
+.badge { margin-left: auto; min-width: 20px; padding: 0 .4rem; border-radius: 99px; background: #c2410c; color: #fff; font-size: .74rem; font-weight: 700; text-align: center; }
 .scope-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
 .scope-chips label { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; border-radius: 99px; border: 1px solid var(--line); background: var(--glass-2); font-size: .84rem; cursor: pointer; }
 .scope-chips label:has(input:checked) { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); }
@@ -636,6 +649,9 @@ const P = {
   chev: '<path d="m9 6 6 6-6 6"/>',
   back: '<path d="m15 6-6 6 6 6"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 17h5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  play: '<path d="M7 5v14l11-7z"/>',
   up: '<polyline points="18 15 12 9 6 15"/>',
   down: '<polyline points="6 9 12 15 18 9"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
@@ -658,7 +674,7 @@ function armed(btn) {
 /* ---------- деректер: бәрі items кестесінде ---------- */
 // hub_project {name, desc, role, icon, color, maskPhones} · hub_chat {project | space | neither = standalone, name, icon, msgs, at}
 // hub_table {project, name, cols, rows} · hub_note {project, name, md} · hub_memory {space, text}
-const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory", "hub_skill"];
+const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory", "hub_skill", "hub_agent"];
 const H = { rows: [], loaded: false };
 const of = (app, pred = () => true) => H.rows.filter((r) => r.app === app && pred(r.data));
 const projects = () => of("hub_project");
@@ -668,7 +684,7 @@ const notesOf = (pid) => of("hub_note", (d) => d.project === pid);
 const memOf = (space) => of("hub_memory", (d) => d.space === space);
 const spaceChat = (space) => of("hub_chat", (d) => d.space === space)[0];
 // Standalone chats: questions that belong to no project or space. Newest first.
-const freeChats = () => of("hub_chat", (d) => !d.project && !d.space && !d.main).sort((a, b) => (b.data.at || Date.parse(b.created_at) || 0) - (a.data.at || Date.parse(a.created_at) || 0));
+const freeChats = () => of("hub_chat", (d) => !d.project && !d.space && !d.main && !d.agent).sort((a, b) => (b.data.at || Date.parse(b.created_at) || 0) - (a.data.at || Date.parse(a.created_at) || 0));
 const chatName = (text) => { const t = text.replace(/\s+/g, " ").trim(); return t.length > 40 ? t.slice(0, 38).trimEnd() + "…" : t || "Жаңа чат"; };
 const rowById = (id) => H.rows.find((r) => r.id === id);
 
@@ -690,6 +706,8 @@ async function loadHub() {
     if (legacy.length && await create("hub_chat", { name: "Бұрынғы чат", msgs: legacy.slice(-40), at: Date.now() - 1 }).catch(() => null)) localStorage.removeItem("hub.chat");
     // The ready-made skills arrive once; deleted ones come back only from Settings → Skills.
     if (!of("hub_skill").length && !store.get("hub.skillsSeeded")) { await seedSkills().then(() => store.set("hub.skillsSeeded", true)).catch(() => {}); }
+    if (!of("hub_agent").length && !store.get("hub.agentsSeeded")) { await seedAgents().then(() => store.set("hub.agentsSeeded", true)).catch(() => {}); }
+    setTimeout(checkAgents, 2500);
   }
   H.loaded = true;
 }
@@ -745,6 +763,7 @@ function renderSide() {
     <div class="side-h">Кеңістіктер</div>
     ${Object.entries(APPS).map(([id, a]) => `<button class="item${on("space", id) ? " on" : ""}" type="button" data-space="${id}">${logoHtml(a.brand)}<span class="nm">${a.name}</span></button>`).join("")}
     <div class="side-foot">
+      <button class="item${S.kind === "agents" ? " on" : ""}" type="button" data-nav="agents">${ic("bot")}<span class="nm">Агенттер</span>${agentUnseen() ? `<span class="badge" aria-label="жаңа: ${agentUnseen()}">${agentUnseen()}</span>` : ""}</button>
       ${nav("apps", "grid", "Қосымшалар")}
       ${nav("settings", "sliders", "Баптаулар")}
       <div class="me"><span class="ava">${esc((H.email || "?")[0].toUpperCase())}</span><span>${esc(H.email || "")}</span></div>
@@ -758,6 +777,7 @@ function renderTop() {
   if (S.kind === "main") title = `${logoHtml("lifehub", 28)}<span>Басты бет</span>`;
   else if (S.kind === "apps") title = `${ic("grid", 22)}<span>Қосымшалар</span>`;
   else if (S.kind === "settings") title = `${ic("sliders", 22)}<span>Баптаулар</span>`;
+  else if (S.kind === "agents") title = `${ic("bot", 22)}<span>Агенттер</span>`;
   else if (S.kind === "chat") title = `${ic("chat", 22)}<span>${esc(rowById(S.id)?.data.name || "Жаңа чат")}</span>`;
   else if (S.kind === "space") { title = `${logoHtml(APPS[S.id].brand, 28)}<span>${APPS[S.id].name}</span>`; tabs = [["chat", "Чат"], ["records", "Жазбалар"], ["memory", "Жад"]]; }
   else if (p) {
@@ -788,6 +808,7 @@ function render() {
   const v = $("view");
   if (S.kind === "main") renderMain(v);
   else if (S.kind === "chat") renderFreeChat(v);
+  else if (S.kind === "agents") renderAgents(v);
   else if (S.kind === "apps") renderApps(v);
   else if (S.kind === "space") ({ chat: renderSpaceChat, records: renderRecords, memory: renderMemory })[S.tab](v);
   else if (S.kind === "project") ({ chat: renderProjectChats, data: renderData, notes: renderNotes, config: renderProjectConfig })[S.tab](v);
@@ -809,6 +830,7 @@ function chip(a) {
 function bubble(m) {
   const b = el("div", "msg " + (m.error ? "err glass" : m.role === "user" ? "user" : "assistant glass"));
   if (m.from) b.insertAdjacentHTML("beforeend", `<span class="from">${ic("arrow", 11)} Басты беттен</span>`);
+  if (m.agent && m.role === "user" && m.run) b.insertAdjacentHTML("beforeend", `<span class="skill-tag">${m.run === "schedule" ? "кесте бойынша" : "қолмен"}</span>`);
   if (m.skill) {
     const s = rowById(m.skill)?.data;
     if (m.role === "user") b.insertAdjacentHTML("beforeend", `<span class="skill-tag">/${esc(s?.cmd || "дағды")}</span>`);
@@ -827,6 +849,7 @@ function turn(m, i, row) {
   if (m.role === "user") return bubble(m);
   const w = el("div", "turn"), last = i === row.data.msgs.length - 1;
   w.append(bubble(m));
+  if (m.pending?.length || m.decided) w.append(pendingBox(m, i));
   const btn = (act, icon, label, on) => `<button type="button" data-mact="${act}" data-mi="${i}" aria-label="${label}" title="${label}"${on !== undefined ? ` aria-pressed="${!!on}"` : ""}${on ? ' class="on"' : ""}>${ic(icon, 18, 1.9)}</button>`;
   const t = el("div", "msg-tools");
   t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Хабарлама әрекеттері");
@@ -898,7 +921,7 @@ async function copyText(t) {
   try { await navigator.clipboard.writeText(t); }
   catch { const a = el("textarea"); a.value = t; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); }
 }
-const contextOf = (row) => row.data.project ? projectContext(rowById(row.data.project), row) : row.data.space ? spaceContext(row.data.space) : "";
+const contextOf = (row) => row.data.agent && rowById(row.data.agent) ? agentContext(rowById(row.data.agent), true) : row.data.project ? projectContext(rowById(row.data.project), row) : row.data.space ? spaceContext(row.data.space) : "";
 // A new answer to the last question; the old answer (or error) goes.
 async function regenerate(row, over) {
   const msgs = row.data.msgs || [];
@@ -1207,6 +1230,223 @@ document.addEventListener("change", (e) => {
   s.data.on = e.target.checked; save(s); renderSkillList();
 });
 
+/* ---------- агенттер ---------- */
+// hub_agent {name, mark, color, about, md, skills: [cmd], scope, when: manual|daily|weekdays|monday, time, input, approve, on, last, order}
+// A run is a turn in the agent's own chat (hub_chat {agent}). With approve on it runs dry: the saves it
+// proposes wait in the reply until the user taps «Сақта» (server action "apply").
+const AGENT_SEEDS = [
+  { name: "Таңғы брифинг", mark: "Т", color: "#c2410c", about: "Бүгінгі істер, кешегі шығын, жақын туған күндер", when: "daily", time: "07:00", scope: ["space:jo_task", "space:money", "projects"], skills: ["туған"], on: true, md:
+`Күнді бастауға қысқа шолу жаса.
+1. list_items арқылы Жоспардан бүгінгі және мерзімі өткен тапсырмаларды оқы.
+2. list_items арқылы Қаржыдан кешегі шығынды оқы: жалпы сома.
+3. Жоба кестелерінен алдағы 7 күндегі туған күндерді тап.
+Жауап 5 жолдан аспасын, әр жол бір дерек. Деректе жоқ нәрсені қоспа, ештеңе сақтама.` },
+  { name: "Апталық есеп", mark: "А", color: "#3b6ef5", about: "Дүйсенбі таңында өткен аптаның есебі", when: "monday", time: "09:00", scope: ["space:jo_task", "space:money"], skills: ["апта"], on: true, md:
+`Өткен аптаға есеп жаса: /апта дағдысының қадамдарымен. Соңында осы аптаға бір кеңес қос.` },
+  { name: "Сөз жаттықтырушы", mark: "С", color: "#0a7586", about: "Сөздіктен 5 сөзге шағын тест", when: "weekdays", time: "16:00", scope: ["space:lang"], skills: [], on: true, md:
+`list_items арқылы Тіл үйрену сөздігінен 5 сөз таңда, жақында қосылғандарын басымырақ.
+Әр сөзге шағын тест құр: ағылшын сөзі және үш қазақша нұсқа (A, B, C), біреуі ғана дұрыс.
+Дұрыс жауаптарды соңында «Жауаптар:» деп бөлек жаз. Ештеңе сақтама.` },
+  { name: "Шығын жинаушы", mark: "Ш", color: "#0d7a52", about: "Чектен шығындарды тауып, рұқсатыңмен сақтайды", when: "manual", input: "Чек мәтінін не шығындар тізімін жаз", scope: ["space:money"], skills: ["чек"], on: true, md:
+`Берілген чек мәтінінен не тізімнен әр шығынды тап та, add_transaction арқылы сақта. /чек дағдысының санаттарын қолдан.
+Соңында қысқа тізім жаз: не, қанша, қай санат және жалпы сома.` },
+  { name: "Туған күн еске салғыш", mark: "Т", color: "#6646d6", about: "Аптадағы туған күндер және құттықтау мәтіні", when: "monday", time: "08:30", scope: ["projects"], skills: ["туған"], on: false, md:
+`Алдағы 7 күндегі туған күндерді тап. Ешкім болмаса, бір сөйлеммен «Бұл аптада туған күн жоқ» деп жаз.
+Барларына қысқа құттықтау мәтінін ұсын.` },
+];
+const WHEN = { manual: "Қолмен", daily: "Күн сайын", weekdays: "Жұмыс күндері", monday: "Дүйсенбі сайын" };
+const agents = () => of("hub_agent").sort((a, b) => (a.data.order ?? 99) - (b.data.order ?? 99));
+const agentChatOf = (a) => of("hub_chat", (d) => d.agent === a.id)[0];
+const agentRunning = new Set();
+async function seedAgents(missingOnly = false) {
+  const have = new Set(of("hub_agent").map((a) => a.data.name));
+  // last = now: a new agent waits for its next slot instead of running at once.
+  for (const [i, a] of AGENT_SEEDS.entries()) if (!missingOnly || !have.has(a.name)) await create("hub_agent", { ...a, approve: true, order: i, last: Date.now(), seed: true });
+}
+function scopeContext(scope) {
+  const parts = [];
+  for (const k of scope || []) {
+    if (k === "projects") parts.push(...projects().map((p) => projectContext(p)));
+    else if (k.startsWith("project:")) { const p = rowById(k.slice(8)); if (p) parts.push(projectContext(p)); }
+    else if (k.startsWith("space:") && APPS[k.slice(6)]) parts.push(spaceContext(k.slice(6)));
+  }
+  return joinCtx(...parts);
+}
+function agentInstr(a) {
+  const sk = (a.data.skills || []).map((c) => skills().find((s) => s.data.cmd === c)).filter(Boolean);
+  return [a.data.md, ...sk.map((s) => `Дағды «${s.data.name}» (/${s.data.cmd}):\n${s.data.md}`)].join("\n\n");
+}
+// withInstr: replies typed in the agent's chat carry its instructions in the context (they go without the skill channel).
+const agentContext = (a, withInstr) => joinCtx(scopeContext(a.data.scope), withInstr || !caps.skills ? `Agent «${a.data.name}», the user's instructions for it:\n${agentInstr(a)}` : "");
+function slotOk(w, d) { return w === "daily" || (w === "weekdays" ? d.getDay() % 6 !== 0 : d.getDay() === 1); }
+function agentSlot(a, dir, now = new Date()) {
+  const w = a.data.when; if (!WHEN[w] || w === "manual") return null;
+  const [h, mi] = String(a.data.time || "08:00").split(":").map(Number), d = new Date(now);
+  d.setHours(h || 0, mi || 0, 0, 0);
+  if (dir < 0 ? d > now : d <= now) d.setDate(d.getDate() + dir);
+  for (let k = 0; k < 7 && !slotOk(w, d); k++) d.setDate(d.getDate() + dir);
+  return d;
+}
+function dayText(t) {
+  const d = new Date(t), today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - today) / 864e5), hm = d.toTimeString().slice(0, 5);
+  return diff === 0 ? `бүгін ${hm}` : diff === 1 ? `ертең ${hm}` : diff === -1 ? `кеше ${hm}` : `${d.getDate()} ${["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"][d.getMonth()]} ${hm}`;
+}
+async function runAgent(a, input = "", auto = false) {
+  if (agentRunning.has(a.id) || (!auto && busy)) return;
+  agentRunning.add(a.id);
+  let c = null;
+  try {
+    c = agentChatOf(a) || await create("hub_chat", { agent: a.id, name: a.data.name, msgs: [] });
+    if (!auto) { go({ kind: "chat", id: c.id, chat: null, tab: "chat" }); busy = c.id; }
+    push(c, { role: "user", content: input || "Тапсырмаңды орында.", agent: a.id, run: auto ? "schedule" : "manual" });
+    render();
+    const dry = a.data.approve !== false;
+    const m = await ask(c, agentContext(a), { dry, skill: { id: a.id, name: a.data.name, md: agentInstr(a) } });
+    m.agent = a.id;
+    if (dry && !m.error) {
+      const saves = (m.actions || []).filter((x) => TOOL_APP[x.tool] && x.ok);
+      if (saves.length) {
+        m.pending = saves.map(({ tool, args }) => ({ tool, args }));
+        m.actions = m.actions.filter((x) => !saves.includes(x));
+        if (!m.content || m.content === "Сақталды.") m.content = `${saves.length} жазба дайын, сақтауға рұқсатыңды күтеді.`;
+      }
+    }
+    push(c, m);
+    if (auto && !(S.kind === "chat" && S.id === c.id)) c.data.unseen = true;
+    a.data.last = Date.now();
+    await save(c); await save(a);
+    if (auto) toast(`${a.data.name}: ${m.error ? "қате шықты" : m.pending ? "рұқсат күтеді" : "дайын"}`);
+  } catch (e) { toast(`${a.data.name}: ${e.message || e}`); }
+  finally { agentRunning.delete(a.id); if (c && busy === c.id) busy = null; render(); }
+}
+// Schedules run in this browser: while Life Hub is open, and on the next opening for a missed slot.
+async function checkAgents() {
+  if (!H.loaded || document.hidden) return;
+  for (const a of agents()) {
+    if (a.data.on === false) continue;
+    const slot = agentSlot(a, -1);
+    if (!slot || (a.data.last || 0) >= +slot || Date.now() - slot > 7 * 864e5) continue;
+    // Another device may have run it already.
+    const { data: fresh } = await sb.from("items").select("data").eq("id", a.id).single();
+    if (fresh?.data && (fresh.data.last || 0) >= +slot) { a.data = fresh.data; continue; }
+    a.data.last = Date.now(); await save(a); // claim the slot before the slow model call
+    await runAgent(a, "", true);
+  }
+}
+setInterval(checkAgents, 5 * 60e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAgents(); });
+async function decidePending(row, i, ok, btn) {
+  const m = row?.data.msgs?.[i]; if (!m?.pending) return;
+  if (ok) {
+    btn.disabled = true;
+    const { data, error } = await sb.functions.invoke("assistant", { body: { action: "apply", actions: m.pending, now: localNow() } });
+    if (error || data?.error) { btn.disabled = false; return toast("Сақталмады: " + (error ? await errorText(error) : data.error)); }
+    m.actions = [...(m.actions || []), ...data.actions];
+    m.decided = data.actions.every((x) => x.ok) ? "saved" : "partial";
+  } else { m.decided = "rejected"; m.rejected = m.pending; }
+  m.pending = null;
+  await save(row); render();
+  toast(ok ? "Сақталды" : "Бас тартылды");
+}
+function pendingBox(m, i) {
+  const p = el("div", "pending");
+  if (m.pending?.length) {
+    p.append(el("b", "", `Сақтауға рұқсат керек (${m.pending.length})`));
+    const r = el("div", "acts"); r.append(...m.pending.map((x) => chip({ ...x, ok: true }))); p.append(r);
+    p.insertAdjacentHTML("beforeend", `<div class="acts"><button class="btn primary sm" type="button" data-agent-ok="${i}">Сақта</button><button class="btn ghost sm" type="button" data-agent-no="${i}">Бас тарту</button></div>`);
+  } else p.append(el("span", "done", m.decided === "rejected" ? "Бас тартылды: ештеңе сақталған жоқ." : m.decided === "saved" ? "Рұқсатыңмен сақталды." : "Кейбір жазба сақталмады."));
+  return p;
+}
+const agentUnseen = () => of("hub_chat", (d) => d.agent && (d.unseen || (d.msgs || []).some((m) => m.pending?.length))).length;
+function renderAgents(v) {
+  const list = agents();
+  const card = (a) => {
+    const c = agentChatOf(a), msgs = c?.data.msgs || [], pend = msgs.filter((m) => m.pending?.length).length;
+    const last = [...msgs].reverse().find((m) => m.role === "assistant"), next = agentSlot(a, 1), running = agentRunning.has(a.id);
+    const [cls, label] = a.data.on === false ? ["off", "Кідірісте"] : pend ? ["wait", "Рұқсат күтеді"] : ["on", "Қосулы"];
+    const trig = a.data.when === "manual" || !WHEN[a.data.when] ? "Қолмен іске қосылады" : `${WHEN[a.data.when]} ${esc(a.data.time || "08:00")}${a.data.on !== false && next ? ` · келесісі ${dayText(next)}` : ""}`;
+    const lastLine = running ? "Жұмыс істеп жатыр…" : pend ? `${pend} жауап рұқсатыңды күтеді` : last ? `Соңғысы: ${dayText(last.at)} · ${esc((last.content || "").split("\n").find((x) => x.trim()) || "").slice(0, 90)}` : "Әлі іске қосылған жоқ";
+    return `<article class="agent glass" aria-label="${esc(a.data.name)}">
+      <div class="agent-h">${skillMark(a.data, 40)}<span class="nm"><b>${esc(a.data.name)}</b><small>${esc(a.data.about || "")}</small></span><span class="apill ${cls}">${label}</span></div>
+      <div class="ameta">${ic("clock", 14)} ${trig}</div>
+      <div class="ameta">${lastLine}</div>
+      <div class="acts">
+        <button class="btn primary sm" type="button" data-agent-run="${a.id}" ${running || busy ? "disabled" : ""}>${ic("play", 15)}Іске қосу</button>
+        ${c ? `<button class="btn ghost sm" type="button" data-agent-log="${c.id}">Журнал (${msgs.filter((m) => m.role === "assistant").length})</button>` : ""}
+        <button class="btn ghost sm" type="button" data-agent-edit="${a.id}">Баптау</button>
+        <span class="sw" style="margin-left:auto"><input type="checkbox" data-agent-on="${a.id}" ${a.data.on !== false ? "checked" : ""} aria-label="${esc(a.data.name)}: қосулы"><i></i></span>
+      </div></article>`;
+  };
+  v.innerHTML = `<div class="agents">
+    <p class="hint">Агент тапсырманы өзі орындайды: кесте бойынша не батырмамен іске қосылады, дағдыларды қолданады және жазба сақтамас бұрын рұқсат сұрайды. Кесте Life Hub ашық тұрғанда орындалады; жіберіп алғанын келесі ашқанда орындайды.</p>
+    ${list.map(card).join("") || `<div class="empty-box">Агент әзірге жоқ.</div>`}
+    <div class="acts" style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn primary" type="button" data-agent-new>${ic("plus", 16)}Жаңа агент</button><button class="btn ghost" type="button" data-agent-reset>Дайын агенттерді қайтару</button></div>
+  </div>`;
+}
+function scopeChips(scope, name = "scope") {
+  const has = new Set(scope || []);
+  const opt = (k, label) => `<label><input type="checkbox" name="${name}" value="${esc(k)}" ${has.has(k) ? "checked" : ""}>${esc(label)}</label>`;
+  return `<div class="scope-chips">${Object.entries(APPS).map(([id, a]) => opt("space:" + id, a.name)).join("")}${opt("projects", "Барлық жобалар")}${projects().map((p) => opt("project:" + p.id, p.data.name)).join("")}</div>`;
+}
+function agentModal(row) {
+  const d = row?.data || { name: "", about: "", md: "", when: "manual", time: "08:00", scope: [], skills: [], approve: true, on: true, color: "#5a6276" };
+  const has = new Set(d.skills || []);
+  modal(`<h3>${row ? "Агентті баптау" : "Жаңа агент"}</h3>
+    <label class="lb">Аты<input class="in" id="ag-name" value="${esc(d.name)}" required maxlength="60"></label>
+    <label class="lb">Не істейді (бір жол)<input class="in" id="ag-about" value="${esc(d.about || "")}" maxlength="120"></label>
+    <label class="lb">Нұсқаулық<textarea class="in" id="ag-md" rows="6" required maxlength="4000" placeholder="Қадамдар, жауаптың түрі мен ұзындығы">${esc(d.md || "")}</textarea></label>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+      <label class="lb" style="flex:1 1 10rem">Іске қосылуы<select class="in" id="ag-when">${Object.entries(WHEN).map(([k, l]) => `<option value="${k}" ${d.when === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="lb" style="flex:0 1 8rem">Уақыты<input class="in" id="ag-time" type="time" value="${esc(d.time || "08:00")}"></label>
+    </div>
+    <label class="lb">Іске қосқанда не сұрайды<input class="in" id="ag-input" value="${esc(d.input || "")}" maxlength="120" placeholder="Бос болса, бірден іске қосылады"></label>
+    <fieldset class="lb" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:.3rem">Нені көре алады</legend>${scopeChips(d.scope)}</fieldset>
+    <fieldset class="lb" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:.3rem">Дағдылары</legend><div class="scope-chips">${skills().map((s) => `<label><input type="checkbox" name="ag-skill" value="${esc(s.data.cmd)}" ${has.has(s.data.cmd) ? "checked" : ""}>/${esc(s.data.cmd)}</label>`).join("") || `<span class="hint">Дағды жоқ</span>`}</div></fieldset>
+    <label class="tool" style="padding:.4rem 0"><span class="nm"><b>Сақтамас бұрын сұрау</b><small>Жазбаларды рұқсатыңнан кейін ғана сақтайды</small></span><span class="sw"><input type="checkbox" id="ag-approve" ${d.approve !== false ? "checked" : ""}><i></i></span></label>
+    ${row ? `<button class="btn ghost danger" type="button" id="ag-del" data-arm-text="Тағы бас: өшіріледі">Агентті өшіру</button>` : ""}`, async (f) => {
+    const name = f.querySelector("#ag-name").value.trim();
+    const data = { ...d, name, about: f.querySelector("#ag-about").value.trim(), md: f.querySelector("#ag-md").value.trim(),
+      when: f.querySelector("#ag-when").value, time: f.querySelector("#ag-time").value || "08:00", input: f.querySelector("#ag-input").value.trim(),
+      scope: [...f.querySelectorAll("[name=scope]:checked")].map((x) => x.value), skills: [...f.querySelectorAll("[name=ag-skill]:checked")].map((x) => x.value),
+      approve: f.querySelector("#ag-approve").checked, mark: row && d.mark ? d.mark : name.slice(0, 1).toUpperCase() };
+    // A changed schedule starts from now, so it does not fire at once for a slot already gone.
+    if (!row || d.when !== data.when || d.time !== data.time) data.last = Date.now();
+    if (row) { row.data = data; await save(row); } else await create("hub_agent", { ...data, on: true, order: agents().length });
+    render(); toast("Сақталды");
+  });
+  $("ag-del")?.addEventListener("click", async (e) => {
+    if (!armed(e.currentTarget)) return;
+    const c = agentChatOf(row);
+    if (await removeRows(c ? [row, c] : [row])) { closeModal(); render(); toast("Агент өшірілді"); }
+  });
+}
+function startAgent(a) {
+  if (!a.data.input) return runAgent(a);
+  modal(`<h3>${esc(a.data.name)}</h3><label class="lb">${esc(a.data.input)}<textarea class="in" id="ag-text" rows="6" required maxlength="6000"></textarea></label>`, async (f) => {
+    const text = f.querySelector("#ag-text").value.trim();
+    setTimeout(() => runAgent(a, text)); // after the modal closes
+  });
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-agent-run], [data-agent-log], [data-agent-edit], [data-agent-new], [data-agent-reset], [data-agent-ok], [data-agent-no]"); if (!t) return;
+  const d = t.dataset;
+  if (d.agentRun) { const a = rowById(d.agentRun); if (a) startAgent(a); }
+  else if (d.agentLog) go({ kind: "chat", id: d.agentLog, chat: null, tab: "chat" });
+  else if (d.agentEdit) agentModal(rowById(d.agentEdit));
+  else if ("agentNew" in d) agentModal(null);
+  else if ("agentReset" in d) { const n = of("hub_agent").length; await seedAgents(true); render(); toast(of("hub_agent").length > n ? "Дайын агенттер қайтарылды" : "Дайын агенттердің бәрі орнында"); }
+  else if (d.agentOk) decidePending(shownRow, +d.agentOk, true, t);
+  else if (d.agentNo) decidePending(shownRow, +d.agentNo, false, t);
+});
+document.addEventListener("change", (e) => {
+  const id = e.target.dataset?.agentOn; if (!id) return;
+  const a = rowById(id); if (!a) return;
+  a.data.on = e.target.checked;
+  if (a.data.on) a.data.last = Date.now(); // resumed: from the next slot on
+  save(a); render();
+});
+
 /* ---------- бағыттау ---------- */
 // The server asks a model which target fits and answers with its id (or null). An older server without it (caps.projects) routes nothing.
 async function routeTo(text, targets) {
@@ -1246,7 +1486,7 @@ async function sendFree(text, byVoice) {
     if (S.kind === "chat") S.id = c.id;
   }
   push(c, { role: "user", content: text });
-  await answerIn(c, "", byVoice);
+  await answerIn(c, contextOf(c), byVoice); // an agent's log keeps its instructions and data
 }
 async function sendProject(text, byVoice) {
   const p = proj(), chats = chatsOf(p.id);
@@ -1315,6 +1555,7 @@ function renderMain(v) {
 function renderFreeChat(v) {
   v.replaceChildren();
   const c = S.id ? rowById(S.id) : null;
+  if (c?.data.unseen) { c.data.unseen = false; save(c); renderSide(); }
   if (c?.data.msgs?.length || busy === "new") return thread(c, v);
   v.innerHTML = `<div class="hello">${logoHtml("lifehub", 56)}<h2>Жаңа чат</h2><p>Жобаға да, кеңістікке де жатпайтын кез келген сұрақ. Бұл чат ешқайда бағытталмайды.</p></div>
     <div class="sugg">${["Сабаққа қызықты кіріспе ойлап бер", "Ата-аналар жиналысына кіріспе сөз жаз", "Демалыс күнге жоспар құр"].map((t) => `<button class="glass" type="button" data-say="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;

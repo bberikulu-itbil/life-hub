@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
-  PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, decryptKey, encryptKey, freeToolModels, listModels,
+  PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, decryptKey, encryptKey, freeToolModels, listModels,
   parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
   transcribe, translateMessages, type RouteTarget,
 } from "./core.ts";
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
   }
   if (body.action === "models") return json({ models: await freeToolModels() });
   // projects: takes a project's context and routes messages; keys: the settings page can add provider keys.
-  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq, openrouter: !!orKey, projects: true, skills: true, keys: !!secret, dry: true });
+  if (body.action === "caps") return json({ stt: !!groq, groq: !!groq, openrouter: !!orKey, projects: true, skills: true, agents: true, keys: !!secret, dry: true });
 
   // The settings page: which providers are connected, never the keys themselves.
   if (body.action === "providers") {
@@ -178,6 +178,18 @@ Deno.serve(async (req) => {
     } catch (e) {
       return json({ error: `Модельдер жауап бермеді: ${(e as Error).message}` }, 502);
     }
+  }
+
+  // An agent's proposed saves, approved by the user: run as the model's tool calls would have run.
+  if (body.action === "apply") {
+    const calls = approvedCalls(body.actions), today = String(body.now ?? "").slice(0, 10);
+    if (!calls.length) return json({ error: "Сақтайтын жазба жоқ." }, 400);
+    const out = [];
+    for (const c of calls) {
+      const r = await runTool(db, c.tool, c.args, today).catch((e) => ({ error: (e as Error).message }));
+      out.push({ tool: c.tool, args: c.args, ok: !r.error, ...(r.error ? { error: String(r.error) } : {}) });
+    }
+    return json({ actions: out });
   }
 
   const history = cleanHistory(body.messages);
