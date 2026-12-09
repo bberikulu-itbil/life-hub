@@ -441,6 +441,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
     <p>Барлық қосымшаларың мен жобаларыңның басқару орталығы.</p>
   </div>
   <form id="login-form" class="form glass">
+    <p class="msg-line">Тіркелген соң бірден кіресің — пошта растауы қажет емес.</p>
     <label for="email">Email</label>
     <input id="email" type="email" autocomplete="email" required>
     <label for="password">Құпиясөз</label>
@@ -2682,10 +2683,10 @@ $("login-form").onsubmit = async (e) => {
   const { data, error } = signup ? await sb.auth.signUp({ email, password }) : await sb.auth.signInWithPassword({ email, password });
   $("login-btn").disabled = false;
   if (error) {
-    const known = { "Invalid login credentials": "Email немесе құпиясөз қате.", "Email not confirmed": "Алдымен поштаңдағы растау сілтемесін бас." };
+    const known = { "Invalid login credentials": "Email немесе құпиясөз қате.", "Email not confirmed": "Email немесе құпиясөз қате." };
     $("login-msg").textContent = known[error.message] || error.message;
   } else if (signup && !data.session) {
-    $("login-msg").textContent = "Поштаңа растау хаты жіберілді. Сілтемені бас та, осында қайта кір.";
+    $("login-msg").textContent = "Тіркелу аяқталмады. Кіруді қайта көр.";
   } else {
     $("login-msg").textContent = "";
   }
