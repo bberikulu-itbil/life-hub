@@ -155,3 +155,13 @@ test("goals: pace chip, +1 updates result once, done tab and weekly review",()=>
   a.run(`goalTab='review';render();`);
   assert.match(text(),/Меже/);
 });
+
+test("profile: stats strip, signed-out explanation and Life Hub link",()=>{
+  const a=app(),tx=n=>typeof n==='string' ? n:(n.children || []).map(tx).join(' ');
+  a.run(`S.goals=[{id:'g',title:'А',why:'',deadline:JO.addDays(today(),9)}];go('profile');`);
+  const t=tx(a.ids.view);
+  assert.match(t,/күн қатарынан/);assert.match(t,/белсенді мақсат/);
+  assert.match(t,/Кіргенше деректер осы құрылғыда/);
+  assert.match(t,/Life Hub-қа өту/);
+  assert.equal(a.walk(a.ids.view).find(e=>e.tag==='a'||e.tagName==='A')?.attrs.href,'../');
+});

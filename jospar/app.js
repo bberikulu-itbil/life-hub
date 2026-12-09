@@ -669,13 +669,17 @@ async function signOut() {
 function profilePage() {
   const state=(Sync.state === "local" && S.synced) || (Sync.state === "ok" && S.pending.length) ? "wait":Sync.state, signedIn=Boolean(Sync.email);
   const row=(label,value,fn)=>h("button",{class:"setting-row",onclick:fn},h("span",{},label),h("small",{class:"muted"},value),ic("chevron"));
+  const t=today(),ps=JO.profileStats(S,t),tile=(n,l)=>h("div",{class:"profile-tile"},h("b",{class:"num"},String(n)),h("small",{class:"muted"},l));
   return [h("h1",{},"Профиль"),
     sec("Аккаунт",h("div",{class:"profile-identity"},h("span",{class:"avatar","aria-hidden":"true"},preferences.avatar),main(preferences.name || "Есіміңізді қосыңыз",signedIn ? Sync.email : "Аккаунтқа кірмегенсіз")),
-      h("p",{class:"muted"},CLOUD[state]+(state === "wait" ? ` · ${S.pending.length} өзгеріс`:"")+(state === "err" ? `: ${Sync.error}`:"")),
+      h("p",{class:"muted"},signedIn || state === "err" ? CLOUD[state]+(state === "wait" ? ` · ${S.pending.length} өзгеріс`:"")+(state === "err" ? `: ${Sync.error}`:"") : "Кірсеңіз, жазбаларыңыз бұлтқа сақталады және басқа құрылғыда да ашылады. Кіргенше деректер осы құрылғыда ғана тұрады."),
       h("div",{class:"settings-actions"},signedIn ? [h("button",{disabled:Sync.busy,onclick:()=>Sync.now()},Sync.busy ? "Синхрондалып жатыр…":"Қазір синхрондау"),h("button",{class:"danger",onclick:signOut},"Шығу")] : h("button",{class:"primary",onclick:signInForm},"Кіру"))),
+    h("div",{class:"profile-stats"},tile(ps.cur,"күн қатарынан"),tile(ps.week,"ұпай осы аптада"),tile(S.goals.filter(g=>!JO.goalDone(S,g,t)).length,"белсенді мақсат")),
+    h("button",{class:"ghost",onclick:()=>{goalTab="stats";go("goals");}},"Толық статистика — Мақсат бөлімінде",ic("chevron")),
     sec("Баптаулар",row("Аты және аватар",preferences.name || "Көрсетілмеген",profileForm),row("Уақыт белдеуі",preferences.timeZone,profileForm),row("Апта басы",preferences.weekStart===0 ? "Жексенбі":"Дүйсенбі",profileForm),
       h("div",{class:"setting-block"},h("b",{},"Мәтін өлшемі"),readingControls())),
-    sec("Деректер",h("div",{class:"settings-actions"},h("button",{onclick:exportBackup},"Сақтық көшірме жүктеу"),h("button",{onclick:importBackup},"Көшірмеден қалпына келтіру"),h("button",{disabled:!undoState,onclick:undoLast},"Соңғы әрекетті қайтару")),h("p",{class:"muted helper"},`${S.habits.length} әдет · ${S.tasks.length} тапсырма · ${S.goals.length} мақсат`))];
+    sec("Деректер",h("div",{class:"settings-actions"},h("button",{onclick:exportBackup},"Сақтық көшірме жүктеу"),h("button",{onclick:importBackup},"Көшірмеден қалпына келтіру"),h("button",{disabled:!undoState,onclick:undoLast},"Соңғы әрекетті қайтару")),h("p",{class:"muted helper"},`${S.habits.length} әдет · ${S.tasks.length} тапсырма · ${S.goals.length} мақсат`)),
+    sec("Экожүйе",h("a",{class:"setting-row",href:"../"},h("span",{},"Life Hub-қа өту"),ic("chevron")))];
 }
 
 function plusMenu() {
