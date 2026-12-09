@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
-  PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, decryptKey, encryptKey, freeToolModels, listModels,
+  APPS, PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, decryptKey, encryptKey, freeToolModels, listModels,
   extractHtml, siteMessages, parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
   transcribe, translateMessages, type RouteTarget,
 } from "./core.ts";
@@ -52,21 +52,34 @@ Deno.serve(async (req) => {
     global: { headers: scheduler ? { Authorization: `Bearer ${serviceRole}`, apikey: serviceRole } : { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false },
   });
-  const { data: owner } = scheduler ? { data: true } : await db.rpc("is_hub_owner");
-  if (owner !== true) return json({ error: "Бұл Hub-қа тек оның иесі кіре алады." }, 403);
+  // Every account may use the hub; RLS keeps each one to its own rows. Only the owner (the first account)
+  // may fall back to the project's own keys (Supabase secrets); everyone else brings their own in Settings.
+  let isOwner = false;
+  if (!scheduler) {
+    const { data: auth } = await db.auth.getUser();
+    if (!auth?.user) return json({ error: "Алдымен аккаунтқа кір." }, 401);
+    isOwner = (await db.rpc("is_hub_owner")).data === true;
+  }
 
   // Keys: the ones added on the settings page (encrypted, in hub_key items) win over Supabase secrets.
   const secret = Deno.env.get("HUB_SECRET") ?? "";
-  const { data: keyRows } = await db.from("items").select("id, data").eq("app", "hub_key");
-  const saved: Record<string, { id: string; data: any }> = Object.fromEntries((keyRows ?? []).map((r: any) => [r.data?.provider, r]));
+  let saved: Record<string, { id: string; data: any }> = {}, groq = "", orKey = "";
   async function keyOf(id: string): Promise<string> {
     const row = saved[id];
     if (row && secret) { try { return await decryptKey(secret, row.data.enc); } catch { /* a changed HUB_SECRET: fall back to env */ } }
     const env = PROVIDERS[id]?.env;
-    return env ? Deno.env.get(env) ?? "" : "";
+    return env && isOwner ? Deno.env.get(env) ?? "" : "";
   }
+  // The scheduler (service role) sees every account's rows, so it loads one account's keys at a time.
+  async function loadKeys(userId = "") {
+    let q = db.from("items").select("id, data").eq("app", "hub_key");
+    if (userId) q = q.eq("user_id", userId);
+    const { data: keyRows } = await q;
+    saved = Object.fromEntries((keyRows ?? []).map((r: any) => [r.data?.provider, r]));
+    groq = await keyOf("groq"); orKey = await keyOf("openrouter");
+  }
+  if (!scheduler) await loadKeys();
 
-  const groq = await keyOf("groq");
   // Voice: audio comes as form data (file + lang), only the transcript goes back.
   if ((req.headers.get("content-type") ?? "").startsWith("multipart/form-data")) {
     if (!groq) return json({ error: "Дауысты тану қосылмаған: Баптаулар → ЖИ провайдерлері бөлімінде Groq кілтін қос." }, 501);
@@ -79,7 +92,6 @@ Deno.serve(async (req) => {
   }
 
   const body = await req.json().catch(() => ({}));
-  const orKey = await keyOf("openrouter");
 
   // One caller per connected provider, in the user's order. OpenRouter runs the model chain (the user's models, then free ones).
   async function providers(onlyId?: string): Promise<{ id: string; call: Model }[]> {
@@ -134,11 +146,17 @@ Deno.serve(async (req) => {
   if (body.action === "scheduled_agents") {
     if (!scheduler) return json({ error: "Scheduler рұқсаты жоқ." }, 403);
     const nowDate = new Date(), nowMs = nowDate.getTime(), today = localParts(nowDate);
-    const { data: agentRows, error: agentError } = await db.from("items").select("id, user_id, data").eq("app", "hub_agent");
+    const { data: allAgents, error: agentError } = await db.from("items").select("id, user_id, data").eq("app", "hub_agent");
     if (agentError) return json({ error: agentError.message }, 500);
-    const ownerId = agentRows?.[0]?.user_id;
-    if (!ownerId) return json({ ran: [], skipped: "Агент иесі табылмады." });
-    const { data: rows } = await db.from("items").select("id, app, data, done, created_at").in("app", ["hub_agent", "hub_chat", "hub_project", "hub_table", "hub_note", "hub_memory", "hub_skill", "jo_task", "money", "lang", "books", "health", "ideas"]).limit(2000);
+    const hubOwner = (await db.rpc("hub_owner_id")).data;
+    const ran: any[] = [];
+    // One account at a time: its own keys, its own rows; tools read and write only its rows.
+    for (const ownerId of [...new Set((allAgents ?? []).map((r: any) => r.user_id).filter(Boolean))] as string[]) {
+    const agentRows = (allAgents ?? []).filter((r: any) => r.user_id === ownerId);
+    isOwner = ownerId === hubOwner;
+    await loadKeys(ownerId);
+    const tools = toolsFor([]).filter((t) => t.function.name !== "ask_user");
+    const { data: rows } = await db.from("items").select("id, app, data, done, created_at").eq("user_id", ownerId).in("app", ["hub_agent", "hub_chat", "hub_project", "hub_table", "hub_note", "hub_memory", "hub_skill", "jo_task", "money", "lang", "books", "health", "ideas"]).limit(2000);
     const all = rows ?? [], byApp = (app: string) => all.filter((r: any) => r.app === app), projects = byApp("hub_project");
     const projectContext = (id: string) => {
       const p = all.find((r: any) => r.app === "hub_project" && r.id === id);
@@ -156,8 +174,7 @@ Deno.serve(async (req) => {
     }).filter(Boolean).join("\n\n").slice(0, 16000);
     const skillRows = byApp("hub_skill");
     const saveTools = new Set([...Object.values(APPS).map((a) => a.tool), "create_artifact"]);
-    const ran: any[] = [];
-    for (const row of agentRows ?? []) {
+    for (const row of agentRows) {
       const a = row.data ?? {}, slot = scheduledSlot(a, nowDate), last = Number(a.last) || 0;
       if (a.on === false || !slot || slot > nowMs || nowMs - slot > 8 * 86_400_000 || last >= slot) continue;
       const chats = all.filter((r: any) => r.app === "hub_chat" && r.data?.agent === row.id);
@@ -192,6 +209,7 @@ Deno.serve(async (req) => {
       await db.from("items").update({ data: chat.data }).eq("id", chat.id);
       ran.push({ id: row.id, name: a.name, pending: !!answer.pending, error: answer.error || null });
     }
+    }
     return json({ ran, now: scheduledNow(nowDate) });
   }
 
@@ -208,7 +226,7 @@ Deno.serve(async (req) => {
   // The settings page: which providers are connected, never the keys themselves.
   if (body.action === "providers") {
     const list = await Promise.all(providerOrder(body.order).map(async (id) => {
-      const p = PROVIDERS[id], row = saved[id], env = p.env ? !!Deno.env.get(p.env) : false;
+      const p = PROVIDERS[id], row = saved[id], env = p.env && isOwner ? !!Deno.env.get(p.env) : false;
       return { id, name: p.name, free: !!p.free, connected: !!(row || env), source: row ? "settings" : env ? "secret" : null, last4: row?.data.last4 ?? null, model: row?.data.model || p.model };
     }));
     return json({ providers: list, keys: !!secret });

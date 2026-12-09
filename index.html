@@ -881,6 +881,8 @@ const spaceChat = (space) => of("hub_chat", (d) => d.space === space)[0];
 const freeChats = () => of("hub_chat", (d) => !d.project && !d.space && !d.main && !d.agent).sort((a, b) => (b.data.at || Date.parse(b.created_at) || 0) - (a.data.at || Date.parse(a.created_at) || 0));
 const chatName = (text) => { const t = text.replace(/\s+/g, " ").trim(); return t.length > 40 ? t.slice(0, 38).trimEnd() + "…" : t || "Жаңа чат"; };
 const rowById = (id) => H.rows.find((r) => r.id === id);
+// Ready-made skills and agents arrive once per account (the flag was once per browser: an account with data keeps it).
+const seeded = (k) => { const own = `${k}.${H.uid}`; if (store.get(k) && H.rows.length && !store.get(own)) store.set(own, true); return own; };
 
 async function loadHub() {
   const { data, error } = await sb.from("items").select("id, app, data, created_at").in("app", HUB).order("created_at");
@@ -899,9 +901,9 @@ async function loadHub() {
     const legacy = store.get("hub.chat", []).filter((m) => m.content && !m.error).map(({ role, content, actions, model }) => ({ role, content, actions, model }));
     if (legacy.length && await create("hub_chat", { name: "Бұрынғы чат", msgs: legacy.slice(-40), at: Date.now() - 1 }).catch(() => null)) localStorage.removeItem("hub.chat");
     // The ready-made skills arrive once; deleted ones come back only from Settings → Skills.
-    if (!of("hub_skill").length && !store.get("hub.skillsSeeded")) { await seedSkills().then(() => store.set("hub.skillsSeeded", true)).catch(() => {}); }
+    if (!of("hub_skill").length && !store.get(seeded("hub.skillsSeeded"))) { await seedSkills().then(() => store.set(seeded("hub.skillsSeeded"), true)).catch(() => {}); }
     await migrateSeedSkills().catch(() => {});
-    if (!of("hub_agent").length && !store.get("hub.agentsSeeded")) { await seedAgents().then(() => store.set("hub.agentsSeeded", true)).catch(() => {}); }
+    if (!of("hub_agent").length && !store.get(seeded("hub.agentsSeeded"))) { await seedAgents().then(() => store.set(seeded("hub.agentsSeeded"), true)).catch(() => {}); }
     await migrateSeedAgents().catch(() => {});
     setTimeout(checkAgents, 2500);
   }
@@ -1355,7 +1357,7 @@ async function migrateSeedSkills() {
     await save(row);
   }
   // /жоспар was added after the first seed migration; add it without reviving any user-deleted older skill.
-  if (store.get("hub.skillsSeeded") && !of("hub_skill", (d) => d.cmd === "жоспар").length) {
+  if (store.get(seeded("hub.skillsSeeded")) && !of("hub_skill", (d) => d.cmd === "жоспар").length) {
     const seed = seeds.get("жоспар"); if (seed) await create("hub_skill", { ...seed, on: true, order: skills().length, seed: true });
   }
 }
@@ -2807,7 +2809,7 @@ let startedFor = null;
 async function start(session) {
   if (startedFor === session.user.id) return;
   startedFor = session.user.id;
-  H.email = session.user.email || "";
+  H.email = session.user.email || ""; H.uid = session.user.id;
   $("acct").textContent = H.email ? `Кірген: ${H.email}` : "";
   $("login").hidden = true; $("app").hidden = false;
   render(); // empty frame at once; the projects arrive next

@@ -250,11 +250,13 @@ export const totals = (rows: { data: any }[]) =>
 // `today` is the user's local date (YYYY-MM-DD) from the client; the server clock is UTC and can be a day off.
 export async function runTool(db: any, name: string, args: any, today = "", ownerId = ""): Promise<any> {
   const appId = Object.keys(APPS).find((k) => APPS[k].tool === name);
+  // The scheduler runs with the service role: ownerId keeps every read and change to that account's rows.
+  const mine = (q: any) => ownerId ? q.eq("user_id", ownerId) : q;
   if (appId) {
     const data = cleanRecord(APPS[appId], args);
     if (typeof data === "string") return { error: data };
     if (appId === "lang") { // one entry per word, whatever the case
-      const { data: same } = await db.from("items").select("id").eq("app", "lang").ilike("data->>word", String(data.word)).limit(1);
+      const { data: same } = await mine(db.from("items").select("id").eq("app", "lang")).ilike("data->>word", String(data.word)).limit(1);
       if (same?.length) return { saved: false, exists: true, app: appId, id: same[0].id, note: "the word is already in the vocabulary" };
     }
     const { data: row, error } = await db.from("items").insert({ app: appId, data, ...(ownerId ? { user_id: ownerId } : {}) }).select("id").single();
@@ -282,7 +284,7 @@ export async function runTool(db: any, name: string, args: any, today = "", owne
   }
   if (name === "list_items") {
     if (!APPS[args.app]) return { error: "unknown app" };
-    let q = db.from("items").select("id, data, done, created_at").eq("app", args.app).order("created_at", { ascending: false }).limit(200);
+    let q = mine(db.from("items").select("id, data, done, created_at").eq("app", args.app)).order("created_at", { ascending: false }).limit(200);
     if (/^\d{4}-\d{2}-\d{2}$/.test(String(args.since ?? ""))) q = q.gte("created_at", args.since);
     const { data: rows, error } = await q;
     if (error) return { error: error.message };
@@ -295,7 +297,7 @@ export async function runTool(db: any, name: string, args: any, today = "", owne
     return out;
   }
   if (name === "update_item") {
-    const { data: row, error } = await db.from("items").select("app, data").eq("id", args.id).maybeSingle();
+    const { data: row, error } = await mine(db.from("items").select("app, data").eq("id", args.id)).maybeSingle();
     if (error || !row) return { error: error?.message ?? "record not found" };
     const patch: Record<string, unknown> = {};
     let next: Record<string, unknown> | null = null; // the new data, when it changes
@@ -310,7 +312,7 @@ export async function runTool(db: any, name: string, args: any, today = "", owne
     }
     if (next) patch.data = next;
     if (!Object.keys(patch).length) return { error: "nothing to change" };
-    const { error: e2 } = await db.from("items").update(patch).eq("id", args.id);
+    const { error: e2 } = await mine(db.from("items").update(patch).eq("id", args.id));
     return e2 ? { error: e2.message } : { updated: true };
   }
   return { error: `unknown tool ${name}` };
