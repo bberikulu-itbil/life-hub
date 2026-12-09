@@ -144,8 +144,57 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .send { background: linear-gradient(160deg, var(--acc-2), var(--acc)); color: var(--acc-ink); box-shadow: var(--shadow-primary); }
 .send:hover { background: linear-gradient(160deg, var(--acc-2), var(--acc)); }
 .send:disabled { opacity: .45; cursor: default; }
-.mic.on { background: var(--warn); color: #fff; animation: pulse 1.4s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--warn) 25%, transparent); } }
+/* жауап астындағы иконкалар және ⋯ мәзірі */
+.turn { align-self: flex-start; max-width: 88%; min-width: 0; display: grid; gap: .15rem; }
+.turn > .msg { max-width: 100%; }
+.msg-tools { display: flex; flex-wrap: wrap; gap: 2px; margin-left: .1rem; color: var(--mute); }
+.msg-tools button { width: 36px; height: 36px; border: 0; background: none; border-radius: 10px; display: grid; place-items: center; color: inherit; }
+.msg-tools button:hover, .msg-tools button.on, .msg-tools button[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.pop { position: fixed; z-index: 70; width: 264px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 22px; display: flex; flex-direction: column; box-shadow: var(--shadow-glass), 0 16px 40px var(--sh); }
+.pop-when { padding: 6px 12px 4px; font-size: .8rem; color: var(--mute); }
+.pop-model { margin: 4px; padding: .6rem .7rem; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, transparent); display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.pop-model > div { display: grid; min-width: 0; line-height: 1.3; }
+.pop-model b { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-model small { font-size: .75rem; color: var(--mute); overflow-wrap: anywhere; }
+.pop hr { border: 0; height: 1px; background: var(--line); margin: 4px 8px; }
+.pop button { min-height: 44px; border: 0; background: none; border-radius: 12px; display: flex; align-items: center; gap: .75rem; padding: 0 .75rem; text-align: left; font-size: .94rem; color: var(--ink); }
+.pop button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.pop button > span { flex: 1; }
+.pop button > .pmark { flex: none; }
+.pop button.armed { color: var(--warn); }
+.pop .psub { color: var(--mute); font-size: .78rem; }
+/* диктовка */
+#talk-btn svg, #dict-ok svg { pointer-events: none; }
+.composer.dictating > textarea, .composer.dictating > #mic, .composer.dictating > #send, .composer.dictating > #talk-btn { display: none; }
+.dict { flex: 1; min-width: 0; display: flex; align-items: center; gap: .4rem; }
+.dict canvas { flex: 1; min-width: 0; height: 32px; color: var(--acc); }
+.dict-time { flex: none; font-size: .82rem; color: var(--mute); font-variant-numeric: tabular-nums; }
+.icon-btn.soft { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+/* дауыс ассистенті: толық экран */
+.vmode { position: fixed; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 12px) 20px calc(env(safe-area-inset-bottom, 0px) + 26px); }
+.vmode::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 15% 10%, var(--blob1), transparent 45%), radial-gradient(circle at 90% 85%, var(--blob3), transparent 45%); opacity: .5; }
+.vm-top { display: flex; align-items: center; gap: .5rem; max-width: 640px; width: 100%; margin: 0 auto; }
+.vm-top b { flex: 1; text-align: center; }
+.vm-top .icon-btn { background: var(--glass-2); box-shadow: 0 2px 8px var(--sh); }
+.vm-hist { max-width: 640px; width: 100%; margin: 1rem auto 0; display: grid; gap: .55rem; max-height: 30vh; overflow-y: auto; }
+.vm-hist .u { justify-self: end; max-width: 85%; padding: .45rem .85rem; border-radius: 18px 18px 6px 18px; background: color-mix(in srgb, var(--ink) 8%, transparent); font-size: .95rem; }
+.vm-hist .a { font-size: .95rem; color: var(--mute); white-space: pre-wrap; }
+.vm-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; text-align: center; min-height: 0; }
+.orb { --lvl: 0; width: min(200px, 48vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, transparent 35%), radial-gradient(circle at 70% 35%, var(--lifehub-blob1), transparent 55%), radial-gradient(circle at 35% 75%, var(--lifehub-blob3), transparent 55%), radial-gradient(circle at 75% 80%, var(--lifehub-blob2), transparent 55%), #e9ecf6; box-shadow: 0 0 0 calc(10px + var(--lvl) * 22px) color-mix(in srgb, var(--lifehub-blob1) 40%, transparent), 0 24px 60px var(--sh); transform: scale(calc(1 + var(--lvl) * .12)); transition: transform .12s, box-shadow .12s; }
+.vmode[data-state="think"] .orb { animation: orb-spin 2.4s linear infinite; }
+.vmode[data-state="speak"] .orb, .vmode.fake-lvl[data-state="listen"] .orb { animation: orb-breathe 1.2s ease-in-out infinite; }
+.vmode[data-state="idle"] .orb { filter: saturate(.4); }
+@keyframes orb-spin { to { rotate: 360deg; } }
+@keyframes orb-breathe { 50% { transform: scale(1.07); } }
+.vm-status { margin: 0; font-size: .9rem; font-weight: 600; color: var(--mute); }
+.vm-heard { margin: 0; max-width: 520px; font-size: 1.15rem; font-style: italic; line-height: 1.4; min-height: 1.4em; }
+.vm-ctl { display: flex; justify-content: center; align-items: flex-start; gap: 1.6rem; }
+.vm-ctl > div { display: grid; justify-items: center; gap: .35rem; font-size: .76rem; color: var(--mute); }
+.vm-b { width: 64px; height: 64px; border-radius: 50%; border: 0; background: var(--glass-2); color: var(--ink); display: grid; place-items: center; box-shadow: 0 4px 14px var(--sh); }
+.vm-b[aria-pressed="true"] { background: var(--acc); color: var(--acc-ink); }
+.vm-b.end { background: var(--warn); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .orb { animation: none !important; transition: none; } }
 
 /* жоба */
 .p-head { display: flex; gap: .9rem; align-items: center; margin: .3rem 0 1rem; }
@@ -399,7 +448,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
               <section class="card glass">
                 <h2>Дауыс</h2>
                 <label class="tool"><span class="nm">Жазған хабарға да дауыспен жауап беру</span><span class="sw"><input id="speak" type="checkbox"><i></i></span></label>
-                <label class="tool"><span class="nm">Сөйлесу режимі<small>дауыспен сұрасаң, жауаптан кейін микрофон өзі қайта тыңдайды</small></span><span class="sw"><input id="talk" type="checkbox"><i></i></span></label>
+                <label class="tool"><span class="nm">Дауыс ассистенті өзі қайта тыңдасын<small>жауапты оқып болғанда микрофон өзі қосылады</small></span><span class="sw"><input id="talk" type="checkbox"><i></i></span></label>
                 <label for="tts-voice">Қазақша дауыс</label>
                 <select id="tts-voice" class="in">
                   <option value="raya">Рая · ISSAI, құрылғыда, тегін (бір рет 21 МБ)</option>
@@ -431,13 +480,26 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
     <div class="composer-wrap" id="composer-wrap">
       <p id="voice-msg" class="voice-msg" role="status" hidden></p>
       <form id="composer" class="composer glass">
-        <button id="lang" class="lang-btn" type="button" aria-label="Сөйлеу тілін ауыстыру">ҚАЗ</button>
+        <div id="dict" class="dict" hidden>
+          <button id="dict-x" class="icon-btn soft" type="button" aria-label="Диктовканы тоқтату, мәтінсіз">
+            <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+          <button id="lang" class="lang-btn" type="button" aria-label="Сөйлеу тілін ауыстыру">ҚАЗ</button>
+          <canvas id="dict-wave" aria-hidden="true"></canvas>
+          <span id="dict-time" class="dict-time">0:00</span>
+          <button id="dict-ok" class="icon-btn send" type="button" aria-label="Дайын, мәтінге айналдыру">
+            <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+          </button>
+        </div>
         <textarea id="input" rows="1" placeholder="Hub-қа жаз…" aria-label="Хабарлама"></textarea>
-        <button id="mic" class="icon-btn mic" type="button" aria-label="Дауыспен айту" hidden>
-          <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+        <button id="mic" class="icon-btn mic" type="button" aria-label="Дауысты мәтінге айналдыру" title="Дауысты мәтінге айналдыру" hidden>
+          <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>
         </button>
         <button id="send" class="icon-btn send" type="submit" aria-label="Жіберу">
           <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+        <button id="talk-btn" class="icon-btn send" type="button" aria-label="Дауыс ассистенті" title="Дауыс ассистенті" hidden>
+          <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
         </button>
       </form>
     </div>
@@ -445,6 +507,33 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
 </div>
 <div class="backdrop" id="modal" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="pop glass-2" id="msg-menu" role="menu" aria-label="Хабарлама туралы" hidden></div>
+<div class="vmode" id="vmode" role="dialog" aria-modal="true" aria-label="Дауыс ассистенті" data-state="idle" hidden>
+  <div class="vm-top">
+    <button id="vm-min" class="icon-btn" type="button" aria-label="Чатқа қайту">
+      <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <b>Дауыс ассистенті</b>
+    <button id="vm-lang" class="lang-btn" type="button" aria-label="Сөйлеу тілін ауыстыру">ҚАЗ</button>
+  </div>
+  <div class="vm-hist" id="vm-hist"></div>
+  <div class="vm-mid">
+    <div class="orb" id="vm-orb" aria-hidden="true"></div>
+    <p class="vm-status" id="vm-status" role="status"></p>
+    <p class="vm-heard" id="vm-heard"></p>
+  </div>
+  <div class="vm-ctl">
+    <div><button id="vm-mic" class="vm-b" type="button" aria-pressed="false" aria-label="Сөйлеу">
+      <svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>
+    </button><span id="vm-mic-l">Сөйлеу</span></div>
+    <div><button id="vm-text" class="vm-b" type="button" aria-label="Мәтінмен жазу">
+      <svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="3"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg>
+    </button><span>Мәтін</span></div>
+    <div><button id="vm-end" class="vm-b end" type="button" aria-label="Сөйлесуді аяқтау">
+      <svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button><span>Аяқтау</span></div>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
 <script>
@@ -506,6 +595,19 @@ const P = {
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M14.5 8.5l2.5 2.5"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5 15V6a3 3 0 0 1 3-3h9"/>',
+  like: '<path d="M7 10v11H4V10zM7 10l4-7a2.5 2.5 0 0 1 3 3l-1 4h6a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7"/>',
+  dislike: '<path d="M17 14V3h3v11zM17 14l-4 7a2.5 2.5 0 0 1-3-3l1-4H5a2 2 0 0 1-2-2.3l1.4-7A2 2 0 0 1 6.4 3H17"/>',
+  volume: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  share: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  retry: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  swap: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M14 6.5h4a2 2 0 0 1 2 2V11M10 17.5H6a2 2 0 0 1-2-2V13"/>',
+  branch: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M18 11c0 4-6 3-11 6.5"/>',
+  bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>',
+  back: '<path d="m15 6-6 6 6 6"/>',
   up: '<polyline points="18 15 12 9 6 15"/>',
   down: '<polyline points="6 9 12 15 18 9"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
@@ -683,13 +785,29 @@ function bubble(m) {
   }
   if (m.content) { const t = el("div", "text"); t.innerHTML = esc(m.content).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); b.append(t); }
   if (m.actions?.length) { const row = el("div", "acts"); row.append(...m.actions.map(chip)); b.append(row); }
-  if (m.model) b.append(el("div", "meta", m.model));
   return b;
 }
+// An answer gets a row of icons under it: copy, like, dislike, read aloud, share, ⋯ (time, model, retry…).
+function turn(m, i, row) {
+  if (m.role === "user") return bubble(m);
+  const w = el("div", "turn"), last = i === row.data.msgs.length - 1;
+  w.append(bubble(m));
+  const btn = (act, icon, label, on) => `<button type="button" data-mact="${act}" data-mi="${i}" aria-label="${label}" title="${label}"${on !== undefined ? ` aria-pressed="${!!on}"` : ""}${on ? ' class="on"' : ""}>${ic(icon, 18, 1.9)}</button>`;
+  const t = el("div", "msg-tools");
+  t.setAttribute("role", "toolbar"); t.setAttribute("aria-label", "Хабарлама әрекеттері");
+  if (m.error) { if (!last) return w; t.innerHTML = btn("retry", "retry", "Қайталау"); }
+  else t.innerHTML = btn("copy", "copy", "Көшіру") + btn("like", "like", "Ұнады", m.rate === 1) + btn("dislike", "dislike", "Ұнамады", m.rate === -1)
+    + btn("speak", speakingMsg === m ? "stop" : "volume", speakingMsg === m ? "Оқуды тоқтату" : "Дауыстап оқу") + btn("share", "share", "Бөлісу")
+    + `<button type="button" data-mact="more" data-mi="${i}" aria-label="Тағы" title="Тағы" aria-haspopup="menu" aria-expanded="false">${ic("dots", 18, 1.9)}</button>`;
+  w.append(t);
+  return w;
+}
+let shownRow = null; // the chat whose messages are on screen (the icons under answers act on it)
 function thread(row, into) {
   const log = el("div", "log");
   log.setAttribute("aria-live", "polite");
-  log.append(...(row?.data.msgs || []).map(bubble));
+  shownRow = row;
+  log.append(...(row?.data.msgs || []).map((m, i) => turn(m, i, row)));
   if (busy && busy === (row?.id ?? "new")) { const t = el("div", "msg assistant glass typing"); t.setAttribute("aria-label", "Hub ойланып жатыр"); t.innerHTML = "<i></i><i></i><i></i>"; log.append(t); }
   into.append(log);
 }
@@ -702,23 +820,174 @@ async function errorText(error) {
   try { return (await error.context.json()).error || error.message; } catch { return "Байланыс қатесі: " + error.message; }
 }
 const historyOf = (row) => (row.data.msgs || []).filter((m) => !m.error && m.content).map(({ role, content }) => ({ role, content })).slice(-20);
-async function ask(row, context) {
-  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), toolsOff: store.get("hub.toolsOff", []), now: localNow(), ...(context && { context }) } });
-  if (error) return { role: "assistant", error: true, content: await errorText(error) };
-  return { role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model };
+// over: provider options for this one request (a retry with another provider).
+async function ask(row, context, over) {
+  const t0 = performance.now();
+  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), ...over, toolsOff: store.get("hub.toolsOff", []), now: localNow(), ...(context && { context }) } });
+  const ms = Math.round(performance.now() - t0);
+  if (error) return { role: "assistant", error: true, content: await errorText(error), at: Date.now() };
+  return { role: "assistant", content: data.reply || (data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model, ms, at: Date.now() };
 }
-function push(row, m) { row.data.msgs = [...(row.data.msgs || []), m].slice(-80); row.data.at = Date.now(); }
+function push(row, m) { m.at ??= Date.now(); row.data.msgs = [...(row.data.msgs || []), m].slice(-80); row.data.at = Date.now(); }
 function speakReply(m, byVoice) {
-  if (!m.error && (speakOn || byVoice)) speak(m.content).then((done) => { if (done && byVoice && store.get("hub.talk", true)) listen(true); });
+  if (byVoice && vm.on) return vmReply(m);
+  if (!m.error && speakOn) speak(m.content);
 }
 // Runs one turn in a chat: the user's message is already in it.
-async function answerIn(row, context, byVoice) {
+async function answerIn(row, context, byVoice, over) {
   busy = row.id ?? "new"; render();
-  const m = await ask(row, context);
+  const m = await ask(row, context, over);
   push(row, m); busy = null;
   await save(row); render();
   speakReply(m, byVoice);
 }
+
+/* ---------- жауап астындағы иконкалар және ⋯ мәзірі ---------- */
+const PNAME = { groq: "Groq", openrouter: "OpenRouter", gemini: "Google Gemini", openai: "OpenAI", deepseek: "DeepSeek", mistral: "Mistral" };
+// The server names the model as "groq/llama-3.3-70b-versatile"; OpenRouter's come without a provider ("meta-llama/…:free").
+function modelInfo(s) {
+  if (!s) return null;
+  const [head, ...rest] = String(s).split("/");
+  const prov = PNAME[head] && head !== "openrouter" && rest.length ? head : "openrouter";
+  const id = prov === head ? rest.join("/") : String(s).replace(/^openrouter\//, "");
+  return { prov, id, name: id.split("/").pop().replace(/:free$/, "") };
+}
+const KK_DAYS = ["жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"];
+function whenText(at) {
+  const d = new Date(at), now = new Date(), p = (n) => String(n).padStart(2, "0");
+  const day = d.toDateString() === now.toDateString() ? "Бүгін" : `${d.getDate()} ${KK_MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? " " + d.getFullYear() : ""}, ${KK_DAYS[d.getDay()]}`;
+  return `${day}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch { const a = el("textarea"); a.value = t; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); }
+}
+const contextOf = (row) => row.data.project ? projectContext(rowById(row.data.project), row) : row.data.space ? spaceContext(row.data.space) : "";
+// A new answer to the last question; the old answer (or error) goes.
+async function regenerate(row, over) {
+  const msgs = row.data.msgs || [];
+  if (msgs.at(-1)?.role === "assistant") msgs.pop();
+  if (msgs.at(-1)?.role !== "user" || busy) return render();
+  try { await answerIn(row, contextOf(row), false, over); } catch (e) { busy = null; toast("Қате: " + (e.message || e)); render(); }
+}
+let speakingMsg = null;
+async function msgAct(act, i, btn) {
+  const row = shownRow, m = row?.data.msgs?.[i];
+  if (!m) return;
+  if (act === "copy") { await copyText(m.content); toast("Көшірілді"); }
+  else if (act === "like" || act === "dislike") {
+    const v = act === "like" ? 1 : -1;
+    if (m.rate === v) delete m.rate; else m.rate = v;
+    for (const b of btn.parentElement.querySelectorAll("[data-mact=like],[data-mact=dislike]")) {
+      const on = m.rate === (b.dataset.mact === "like" ? 1 : -1);
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+    }
+    if (row.id) saveSoon(row);
+  }
+  else if (act === "speak") {
+    if (speakingMsg === m) return stopSpeaking();
+    unlockSpeech();
+    const set = (b, on) => { if (!b) return; b.innerHTML = ic(on ? "stop" : "volume", 18, 1.9); b.setAttribute("aria-label", on ? "Оқуды тоқтату" : "Дауыстап оқу"); b.title = b.getAttribute("aria-label"); b.classList.toggle("on", on); };
+    const p = speak(m.content); // stops whatever was reading first
+    speakingMsg = m; set(btn, true);
+    await p.catch(() => false);
+    if (speakingMsg !== m) return set(btn, false);
+    speakingMsg = null;
+    // the chat may have been drawn again meanwhile: reset the button that is on screen now
+    set(shownRow === row ? $("scroll").querySelector(`[data-mact=speak][data-mi="${i}"]`) : null, false);
+  }
+  else if (act === "share") {
+    if (navigator.share) navigator.share({ text: m.content }).catch(() => {});
+    else { await copyText(m.content); toast("Мәтін көшірілді: енді қалаған жеріңе қоя бересің"); }
+  }
+  else if (act === "retry") regenerate(row);
+  else if (act === "more") { if (menuFor === btn && !$("msg-menu").hidden) closeMsgMenu(); else openMsgMenu(btn, row, i); }
+}
+let menuFor = null; // the ⋯ button whose menu is open
+function closeMsgMenu() {
+  if ($("msg-menu").hidden) return;
+  $("msg-menu").hidden = true;
+  menuFor?.setAttribute("aria-expanded", "false");
+  menuFor?.focus({ preventScroll: true });
+  menuFor = null;
+}
+function placeMenu() {
+  const menu = $("msg-menu"), r = menuFor.getBoundingClientRect(), h = menu.offsetHeight, w = menu.offsetWidth;
+  menu.style.left = Math.max(8, Math.min(r.left - w + r.width + 8, innerWidth - w - 8)) + "px";
+  menu.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
+}
+function openMsgMenu(btn, row, i, view = "main") {
+  const m = row.data.msgs[i], menu = $("msg-menu"), info = modelInfo(m.model);
+  const last = i === row.data.msgs.length - 1 && !busy;
+  const item = (act, icon, label, extra = "") => `<button type="button" role="menuitem" data-mm="${act}">${ic(icon, 18, 1.9)}<span>${label}</span>${extra}</button>`;
+  if (view === "main") {
+    const [mark, color] = PMARK[info?.prov] || ["?", "#4b5563"];
+    menu.innerHTML = [
+      m.at && `<div class="pop-when">${esc(whenText(m.at))}</div>`,
+      info && `<div class="pop-model"><span class="pmark" style="background:${color}">${mark}</span><div><small>Модель</small><b title="${esc(info.id)}">${esc(info.name)}</b><small>${esc(join(PNAME[info.prov], m.ms && (m.ms / 1000).toFixed(1).replace(".", ",") + " с"))}</small></div></div>`,
+      (m.at || info) && "<hr>",
+      last && item("retry", "retry", "Қайталау"),
+      last && item("other", "swap", "Басқа модельмен", ic("chev", 16)),
+      row.id && item("branch", "branch", "Жаңа чатта жалғастыру"),
+      projects().length && item("note", "bookmark", "Жобаға сақтау"),
+    ].filter(Boolean).join("");
+  } else {
+    const off = store.get("hub.provOff", []);
+    const list = (provList || []).filter((p) => p.connected);
+    menu.innerHTML = item("back", "back", "Артқа") + "<hr>" + (provList === null ? `<div class="pop-when">Жүктелуде…</div>`
+      : list.length ? list.map((p) => `<button type="button" role="menuitem" data-prov="${p.id}"><span class="pmark" style="background:${(PMARK[p.id] || [, "#4b5563"])[1]};width:26px;height:26px;font-size:.7rem">${(PMARK[p.id] || ["?"])[0]}</span><span>${esc(p.name)}${off.includes(p.id) ? ' <span class="psub">· өшірулі</span>' : ""}<br><span class="psub">${esc(p.model || "тегін модельдер тізбегі")}</span></span></button>`).join("")
+      : `<div class="pop-when">Қосылған провайдер жоқ. Баптаулар → ЖИ провайдерлері.</div>`);
+    if (provList === null) loadProviders().then(() => { if (menuFor === btn) openMsgMenu(btn, row, i, "other"); });
+  }
+  menuFor?.setAttribute("aria-expanded", "false");
+  menuFor = btn; btn.setAttribute("aria-expanded", "true");
+  menu.hidden = false; placeMenu();
+  menu.querySelector("button")?.focus({ preventScroll: true });
+  menu.onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const act = b.dataset.mm;
+    if (act === "other") return openMsgMenu(btn, row, i, "other");
+    if (act === "back") return openMsgMenu(btn, row, i);
+    // A turn that saved records would save them again: ask for a second tap.
+    const saved = (m.actions || []).some((a) => a.ok && a.tool !== "list_items");
+    if (b.dataset.prov) {
+      if (saved && !armed(b)) return toast("Бұл жауап жазба сақтаған: қайталасаң, тағы сақталуы мүмкін. Тағы бас.");
+      const ids = provList.map((p) => p.id);
+      closeMsgMenu();
+      return regenerate(row, { order: [b.dataset.prov, ...ids.filter((x) => x !== b.dataset.prov)], off: ids.filter((x) => x !== b.dataset.prov) });
+    }
+    if (act === "retry") {
+      if (saved && !armed(b)) return toast("Бұл жауап жазба сақтаған: қайталасаң, тағы сақталуы мүмкін. Тағы бас.");
+      closeMsgMenu(); return regenerate(row);
+    }
+    closeMsgMenu();
+    if (act === "branch") {
+      const msgs = row.data.msgs.slice(0, i + 1).map(({ from, route, ...x }) => x);
+      const c = await create("hub_chat", { name: `${(row.data.name || "Чат").replace(/ \(жалғасы\)$/, "")} (жалғасы)`, msgs, at: Date.now() }).catch((err) => toast("Ашылмады: " + err.message));
+      if (c) { go({ kind: "chat", id: c.id, chat: null, tab: "chat" }); toast("Жаңа чат ашылды"); }
+    }
+    if (act === "note") noteModal(m.content, row.data.project);
+  };
+}
+function noteModal(text, pid) {
+  const line = String(text).split("\n").find((l) => l.trim()) || "Жазба";
+  const ps = projects(), first = line.replace(/[\\/:*?"<>|*_#`]/g, "").trim().slice(0, 40).trim() || "Жазба";
+  modal(`<h3>Жобаға жазба ретінде сақтау</h3>
+    <label class="lb">Жоба<select class="in" id="nt-proj">${ps.map((p) => `<option value="${p.id}"${p.id === pid ? " selected" : ""}>${esc(p.data.name)}</option>`).join("")}</select></label>
+    <label class="lb">Жазбаның аты<input class="in" id="nt-name" value="${esc(first)}.md" required maxlength="80"></label>`, async (f) => {
+    const p = f.querySelector("#nt-proj").value, name = f.querySelector("#nt-name").value.trim();
+    await create("hub_note", { project: p, name: /\.md$/i.test(name) ? name : name + ".md", md: text });
+    toast(`Сақталды: ${rowById(p)?.data.name} › Жазбалар`);
+  });
+}
+$("msg-menu").addEventListener("keydown", (e) => {
+  const items = [...$("msg-menu").querySelectorAll("button")], k = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus(); }
+  else if (e.key === "Tab") closeMsgMenu();
+});
+document.addEventListener("pointerdown", (e) => { if (!$("msg-menu").hidden && !$("msg-menu").contains(e.target) && !menuFor?.contains(e.target)) closeMsgMenu(); });
+addEventListener("resize", closeMsgMenu);
+$("scroll").addEventListener("scroll", closeMsgMenu, { passive: true });
 
 /* ---------- контекст: жоба не кеңістік не біледі ---------- */
 // Phone numbers stay on the device unless the project allows them: free models may keep what they are sent.
@@ -811,7 +1080,7 @@ async function send(text, byVoice = false) {
     else { if (S.kind !== "main") go({ kind: "main", id: null, chat: null, tab: "chat" }); await sendMain(text, byVoice); }
   } catch (e) { busy = null; toast("Қате: " + (e.message || e)); render(); }
 }
-$("composer").onsubmit = (e) => { e.preventDefault(); unlockSpeech(); const t = $("input").value; $("input").value = ""; grow(); send(t); };
+$("composer").onsubmit = (e) => { e.preventDefault(); unlockSpeech(); const t = $("input").value; $("input").value = ""; grow(); composerBtns(); send(t); };
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("composer").requestSubmit(); } });
 const grow = () => { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; };
 $("input").addEventListener("input", grow);
@@ -1168,7 +1437,8 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button, a[data-nav], #scrim");
   if (!t || !$("app").contains(t) && !$("modal").contains(t)) return;
   const d = t.dataset;
-  if (t.id === "scrim") { document.body.classList.remove("drawer"); t.hidden = true; }
+  if (d.mact) msgAct(d.mact, +d.mi, t);
+  else if (t.id === "scrim") { document.body.classList.remove("drawer"); t.hidden = true; }
   else if (d.close !== undefined) closeModal();
   else if (d.new !== undefined) go({ kind: "chat", id: null, chat: null, tab: "chat" }); // a draft: saved on the first message
   else if (d.free) go({ kind: "chat", id: d.free, chat: null, tab: "chat" });
@@ -1223,58 +1493,59 @@ document.addEventListener("submit", async (e) => {
   await create("hub_memory", { space: S.id, text: v }).catch((err) => toast("Сақталмады: " + err.message));
   render();
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeModal(); document.body.classList.remove("drawer"); $("scrim").hidden = true; } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("msg-menu").hidden) return closeMsgMenu(); if (vm.on) return closeVoice(); closeModal(); document.body.classList.remove("drawer"); $("scrim").hidden = true; } });
 $("menu").innerHTML = ic("menu", 22);
 $("menu").onclick = () => { document.body.classList.add("drawer"); $("scrim").hidden = false; };
 
 /* ---------- voice ---------- */
-// Browser speech: recognition goes to the browser maker's service (Google in Chrome, Apple in Safari); no server code needed.
+// Two separate tools: the mic dictates into the box (you check the text and send it yourself);
+// the wave button opens the voice assistant, a full-screen talk where the answers are read aloud.
+// Recognition: Whisper on the server when it has a Groq key, otherwise the browser's own (Google in Chrome, Apple in Safari).
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const LANGS = { "kk-KZ": "ҚАЗ", "en-US": "ENG" };
+const MIC_DENIED = "Микрофонға рұқсат берілмеді. Браузер баптауынан рұқсат бер.";
+const REC_ERR = { "not-allowed": MIC_DENIED, "service-not-allowed": MIC_DENIED, "language-not-supported": "Бұл браузер бұл тілді танымайды. Chrome-да көр немесе тілді ауыстыр.", "network": "Дауысты тануға интернет керек." };
 let voiceLang = store.get("hub.lang", "kk-KZ");
 let speakOn = store.get("hub.speak", false);
-let rec = null;
 const say = (t) => { $("voice-msg").textContent = t; $("voice-msg").hidden = !t; };
-const showLang = () => { $("lang").textContent = LANGS[voiceLang]; $("input").lang = voiceLang.slice(0, 2); };
-$("lang").onclick = () => { voiceLang = voiceLang === "kk-KZ" ? "en-US" : "kk-KZ"; store.set("hub.lang", voiceLang); showLang(); };
+const showLang = () => { $("lang").textContent = $("vm-lang").textContent = LANGS[voiceLang]; $("input").lang = voiceLang.slice(0, 2); };
+$("lang").onclick = $("vm-lang").onclick = () => { voiceLang = voiceLang === "kk-KZ" ? "en-US" : "kk-KZ"; store.set("hub.lang", voiceLang); showLang(); };
 showLang();
 
 let serverStt = false; // Whisper on the server (GROQ_API_KEY set); otherwise the browser's own recognition
-let recorder = null, actx = null;
+let actx = null;
 const audioCtx = () => (actx ??= new (window.AudioContext || window.webkitAudioContext)());
-$("mic").hidden = !Rec && !window.MediaRecorder;
-$("mic").onclick = () => {
-  unlockSpeech();
-  if (recorder) return recorder.stop();
-  if (rec) return rec.stop();
-  listen();
-};
+const canVoice = () => serverStt ? !!navigator.mediaDevices : !!Rec;
+// With text in the box the wave button turns into send; without voice there is only send.
+function composerBtns() {
+  const has = !!$("input").value.trim(), v = canVoice();
+  $("mic").hidden = !v;
+  $("send").hidden = v && !has;
+  $("talk-btn").hidden = !v || has;
+}
 async function checkVoice() {
   const { data } = await sb.functions.invoke("assistant", { body: { action: "caps" } }).catch(() => ({}));
   // caps also says whether this server knows projects (context and routing); an older one answers without it.
   caps = data ? { ...data, projects: !!data.projects } : {};
   serverStt = !!data?.stt && !!window.MediaRecorder;
-  $("mic").hidden = !serverStt && !Rec;
+  composerBtns();
   voiceInfo(); renderProviders();
   if (S.kind === "main" && H.loaded) render();
 }
-// auto: started by itself after a spoken answer; then silence ends the conversation quietly
-function listen(auto = false) {
-  stopSpeaking();
-  return serverStt ? record(auto) : browserListen(auto);
-}
-async function record(auto) {
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch { return say("Микрофонға рұқсат берілмеді. Браузер баптауынан рұқсат бер."); }
+
+// One recording, sent to Whisper. silence: stop by itself (1.4 s of quiet after speech, 7 s without any);
+// otherwise only stop() or max ends it. onLevel gets the loudness (0–1) for the picture; onStop runs when recording ends.
+async function capture({ silence = true, max = 30000, onLevel, onStop } = {}) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).catch(() => null);
+  if (!stream) return { error: MIC_DENIED };
   const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported?.(t)) || "";
   const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
   mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  // Stops by itself: 1.4 s of quiet after speech, 7 s without speech, or 30 s in all.
-  const c = audioCtx(), src = c.createMediaStreamSource(stream), an = c.createAnalyser();
+  const c = audioCtx(); c.resume?.();
+  const src = c.createMediaStreamSource(stream), an = c.createAnalyser();
   an.fftSize = 1024; src.connect(an);
   const buf = new Float32Array(an.fftSize), t0 = performance.now();
-  let spoke = false, quietSince = t0, floor = 0.01;
+  let spoke = false, quietSince = t0, floor = 0.01, cancelled = false;
   const tick = () => {
     if (mr.state !== "recording") return;
     an.getFloatTimeDomainData(buf);
@@ -1282,53 +1553,177 @@ async function record(auto) {
     const rms = Math.sqrt(sum / buf.length), now = performance.now();
     if (now - t0 < 300) floor = Math.max(floor, rms * 1.5); // the room's own noise, measured first
     else if (rms > floor * 2.5) { spoke = true; quietSince = now; }
-    if ((spoke && now - quietSince > 1400) || (!spoke && now - t0 > 7000) || now - t0 > 30000) return mr.stop();
+    onLevel?.(Math.min(1, rms / Math.max(floor * 8, 0.04)));
+    if ((silence && ((spoke && now - quietSince > 1400) || (!spoke && now - t0 > 7000))) || now - t0 > max) return mr.stop();
     requestAnimationFrame(tick);
   };
-  mr.onstop = async () => {
-    stream.getTracks().forEach((t) => t.stop()); src.disconnect();
-    recorder = null; $("mic").classList.remove("on");
-    if (!spoke || !chunks.length) return say(auto ? "" : "Дауыс естілмеді, қайта көр.");
-    say("Танып жатырмын…");
-    const f = new FormData();
-    f.append("file", new Blob(chunks, { type: mr.mimeType || type || "audio/webm" }), "voice");
-    f.append("lang", voiceLang.slice(0, 2));
-    const { data, error } = await sb.functions.invoke("assistant", { body: f });
-    if (error) return say(await errorText(error));
-    say("");
-    if (data.text) send(data.text, true); else say("Дауыс естілмеді, қайта көр.");
-  };
-  recorder = mr; mr.start();
-  $("mic").classList.add("on");
-  say("Тыңдап тұрмын… Айтып болғанда өзі тоқтайды.");
-  requestAnimationFrame(tick);
+  const done = new Promise((resolve) => {
+    mr.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop()); src.disconnect();
+      onStop?.();
+      if (cancelled) return resolve({ cancelled: true });
+      if (!spoke || !chunks.length) return resolve({ text: "" });
+      const f = new FormData();
+      f.append("file", new Blob(chunks, { type: mr.mimeType || type || "audio/webm" }), "voice");
+      f.append("lang", voiceLang.slice(0, 2));
+      const { data, error } = await sb.functions.invoke("assistant", { body: f });
+      resolve(error ? { error: await errorText(error) } : { text: String(data?.text || "").trim() });
+    };
+  });
+  mr.start(); requestAnimationFrame(tick);
+  return { done, stop: () => mr.state === "recording" && mr.stop(), cancel: () => { cancelled = true; if (mr.state === "recording") mr.stop(); } };
 }
-function browserListen(auto) {
+
+/* диктовка: дауыс → жолақтағы мәтін */
+let dict = null; // { stop, cancel } while dictating
+const levels = [];
+let dictTimer = 0, dictRaf = 0, dictT0 = 0, fakeLevels = false;
+function drawWave() {
+  const cv = $("dict-wave"), dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const g = cv.getContext("2d"), n = Math.floor(w / 6);
+  if (fakeLevels) levels.push(0.25 + 0.2 * Math.sin(performance.now() / 180)); // browser recognition: a calm "listening" line
+  while (levels.length > n) levels.shift();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  g.fillStyle = getComputedStyle(cv).color;
+  levels.forEach((v, k) => { const bh = Math.max(3, v * h); const x = w - (levels.length - k) * 6, y = (h - bh) / 2; g.beginPath(); if (g.roundRect) g.roundRect(x, y, 3, bh, 1.5); else g.rect(x, y, 3, bh); g.fill(); });
+  dictRaf = requestAnimationFrame(drawWave);
+}
+function setDictating(on) {
+  $("composer").classList.toggle("dictating", on);
+  $("dict").hidden = !on;
+  clearInterval(dictTimer); cancelAnimationFrame(dictRaf);
+  if (!on) { composerBtns(); return; }
+  levels.length = 0; dictT0 = Date.now(); $("dict-time").textContent = "0:00";
+  dictTimer = setInterval(() => { const s = Math.floor((Date.now() - dictT0) / 1000); $("dict-time").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 500);
+  drawWave();
+  $("dict-ok").focus();
+}
+function putText(t) {
+  const i = $("input"), base = i.value.trim();
+  i.value = [base, t].filter(Boolean).join(" ");
+  grow(); composerBtns(); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+}
+async function startDictation() {
+  if (dict) return;
+  unlockSpeech(); stopSpeaking(); say("");
+  if (!serverStt) return browserDictate();
+  fakeLevels = false; setDictating(true);
+  dict = { stop() {}, cancel() { dict = null; setDictating(false); } }; // until the mic answers
+  const cap = await capture({ silence: false, max: 120000, onLevel: (v) => levels.push(v), onStop: () => setDictating(false) });
+  if (!dict) return cap.cancel?.(); // cancelled while asking for the mic
+  if (cap.error) { dict = null; setDictating(false); return say(cap.error); }
+  dict = cap;
+  const r = await cap.done;
+  dict = null; say("");
+  if (r.error) say(r.error);
+  else if (r.text) putText(r.text);
+  else if (!r.cancelled) say("Дауыс естілмеді, қайта көр.");
+}
+function browserDictate() {
   if (!Rec) return say("Бұл браузер дауысты тани алмайды. Телефон пернетақтасындағы микрофонды қолдан.");
-  rec = new Rec();
-  rec.lang = voiceLang;
-  rec.interimResults = true;
-  const base = $("input").value.trim();
-  let heard = false;
-  rec.onresult = (e) => {
-    $("input").value = [base, [...e.results].map((r) => r[0].transcript).join("")].filter(Boolean).join(" ");
-    heard = e.results[e.results.length - 1].isFinal;
-    grow();
+  const r = new Rec(), base = $("input").value.trim();
+  r.lang = voiceLang; r.interimResults = true; r.continuous = true;
+  let text = "", cancelled = false;
+  r.onresult = (e) => { text = [...e.results].map((x) => x[0].transcript).join(""); say(text.length > 140 ? "…" + text.slice(-140) : text); };
+  r.onerror = (e) => { if (e.error !== "aborted" && e.error !== "no-speech") say(REC_ERR[e.error] || "Дауыс танылмады: " + e.error); };
+  r.onend = () => {
+    dict = null; setDictating(false);
+    if ($("voice-msg").textContent === text) say("");
+    if (!cancelled && text.trim()) { $("input").value = base; putText(text.trim()); }
   };
-  rec.onerror = (e) => say(auto && e.error === "no-speech" ? "" : {
-    "not-allowed": "Микрофонға рұқсат берілмеді. Браузер баптауынан рұқсат бер.",
-    "language-not-supported": "Бұл браузер бұл тілді танымайды. Chrome-да көр немесе тілді ауыстыр.",
-    "no-speech": "Дауыс естілмеді, қайта көр.",
-  }[e.error] || "Дауыс танылмады: " + e.error);
-  rec.onend = () => {
-    rec = null;
-    $("mic").classList.remove("on");
-    if (heard) { const t = $("input").value; $("input").value = ""; grow(); send(t, true); }
-  };
-  say("");
-  rec.start();
-  $("mic").classList.add("on");
+  dict = { stop: () => r.stop(), cancel: () => { cancelled = true; r.abort(); } };
+  fakeLevels = true; setDictating(true);
+  r.start();
 }
+$("mic").onclick = startDictation;
+$("dict-ok").onclick = () => { if (!dict) return; if (serverStt) say("Танып жатырмын…"); dict.stop(); };
+$("dict-x").onclick = () => { dict?.cancel(); say(""); };
+$("input").addEventListener("input", composerBtns);
+composerBtns();
+
+/* дауыс ассистенті: толық экран, сөйлесу */
+const vm = { on: false, muted: false, cap: null, rec: null, gen: 0 };
+function vmState(state, status) {
+  $("vmode").dataset.state = state;
+  $("vm-status").textContent = status;
+  const listening = state === "listen";
+  $("vm-mic").setAttribute("aria-pressed", listening);
+  $("vm-mic").setAttribute("aria-label", listening ? "Микрофонды өшіру" : "Сөйлеу");
+  $("vm-mic-l").textContent = listening ? "Тыңдап тұр" : "Сөйлеу";
+  if (!listening) $("vm-orb").style.setProperty("--lvl", 0);
+}
+// the last question and answer of the chat on screen
+function vmHist() {
+  const msgs = (shownRow?.data.msgs || []).filter((m) => m.content), u = msgs.findLast((m) => m.role === "user"), a = msgs.at(-1);
+  $("vm-hist").innerHTML = (u ? `<div class="u">${esc(u.content)}</div>` : "") + (a && a.role === "assistant" ? `<div class="a">${esc(a.content)}</div>` : "");
+}
+function openVoice() {
+  if (!canVoice()) return say("Бұл браузерде микрофон жоқ.");
+  dict?.cancel(); closeMsgMenu(); unlockSpeech(); stopSpeaking();
+  vm.on = true; vm.muted = false;
+  $("vm-heard").textContent = "";
+  $("vmode").hidden = false; $("vmode").classList.toggle("fake-lvl", !serverStt);
+  vmHist(); vmListen();
+}
+function closeVoice() {
+  if (!vm.on) return;
+  vm.on = false; vm.gen++;
+  vm.cap?.cancel(); vm.rec?.abort();
+  stopSpeaking();
+  $("vmode").hidden = true;
+  $("talk-btn").focus({ preventScroll: true });
+}
+function vmHear() { // browser recognition: one phrase
+  return new Promise((resolve) => {
+    const r = new Rec();
+    r.lang = voiceLang; r.interimResults = true;
+    let text = "", err = "";
+    r.onresult = (e) => { text = [...e.results].map((x) => x[0].transcript).join(""); $("vm-heard").textContent = text; };
+    r.onerror = (e) => { if (e.error !== "aborted" && e.error !== "no-speech") err = REC_ERR[e.error] || "Дауыс танылмады: " + e.error; };
+    r.onend = () => { vm.rec = null; resolve(err ? { error: err } : { text: text.trim() }); };
+    vm.rec = r; r.start();
+  });
+}
+async function vmListen() {
+  if (!vm.on || vm.muted) return;
+  if (busy) return vmState("idle", "Алдыңғы жауап күтілуде. Сосын микрофонды бас.");
+  const gen = ++vm.gen;
+  vmState("listen", "Тыңдап тұрмын…");
+  let r;
+  if (serverStt) {
+    const cap = await capture({ onLevel: (v) => $("vm-orb").style.setProperty("--lvl", v.toFixed(2)), onStop: () => { if (gen === vm.gen) vmState("think", "Танып жатырмын…"); } });
+    if (gen !== vm.gen) return cap.cancel?.();
+    if (cap.error) return vmState("idle", cap.error);
+    vm.cap = cap; r = await cap.done; vm.cap = null;
+  } else r = await vmHear();
+  if (gen !== vm.gen || !vm.on) return;
+  if (r.error) return vmState("idle", r.error);
+  if (!r.text) return vmState("idle", "Дауыс естілмеді. Сөйлеу үшін микрофонды бас.");
+  $("vm-heard").textContent = `«${r.text}»`;
+  vmState("think", "Ойланып жатырмын…");
+  await send(r.text, true);
+  if (gen === vm.gen && vm.on && $("vmode").dataset.state === "think") vmState("idle", "Жауап келмеді. Микрофонды басып, қайта сөйле.");
+}
+// The answer has come: read it aloud, then listen again (Settings → Voice can turn that off).
+async function vmReply(m) {
+  const gen = ++vm.gen;
+  vmHist();
+  if (m.error) return vmState("idle", m.content);
+  vmState("speak", "Жауап беріп жатырмын…");
+  const done = await speak(m.content);
+  if (gen !== vm.gen || !vm.on) return;
+  if (done && store.get("hub.talk", true)) vmListen();
+  else vmState("idle", "Сөйлеу үшін микрофонды бас.");
+}
+$("talk-btn").onclick = openVoice;
+$("vm-mic").onclick = () => {
+  unlockSpeech();
+  if ($("vmode").dataset.state === "listen") { vm.muted = true; vm.gen++; vm.cap?.cancel(); vm.rec?.abort(); vmState("idle", "Микрофон өшірулі"); }
+  else { vm.muted = false; stopSpeaking(); vmListen(); } // tapping while it speaks interrupts it
+};
+$("vm-text").onclick = () => { closeVoice(); $("input").focus(); };
+$("vm-end").onclick = $("vm-min").onclick = closeVoice;
 
 /* Kazakh voice on the device: ISSAI KazakhTTS (Piper) through Kitapp's worker, so a model downloaded there is shared. */
 const PIPER = { raya: "kk_KZ-raya-x_low", iseke: "kk_KZ-iseke-x_low" };
