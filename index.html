@@ -616,8 +616,8 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
             </div>
             <div class="pane" data-pane="apps" hidden>
               <section class="card glass">
-                <h2>Қосымшалар <small>ассистент жаза алатын жерлер</small></h2>
-                <p class="hint">Өшірілген қосымшаға ассистент жазба қоспайды, бірақ бар жазбаларын оқи береді.</p>
+                <h2>Қосымшалар <small>экранда және ассистентте</small></h2>
+                <p class="hint">Қосылған қосымша бүйір мәзірде, басты бетте және қосымшалар тізімінде көрінеді, ассистент оны чаттар мен жобаларда қолданады. Өшірілгенін ассистент оқымайды да, оған жазбайды да. MindSpace, Kitapp, FinSaulyq, Jospar және Broadcast әуелде өшік тұрады.</p>
                 <div class="tools" id="app-tools"></div>
               </section>
               <section class="card glass">
@@ -964,7 +964,19 @@ function setUiLang(l) {
 document.documentElement.lang = uiLang;
 if (uiLang !== "kk") trTree(document.body);
 
-const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory", "hub_skill", "hub_agent", "hub_artifact"];
+const HUB = ["hub_project", "hub_chat", "hub_table", "hub_note", "hub_memory", "hub_skill", "hub_agent", "hub_artifact", "hub_pref"];
+// Apps on screen and for the assistant. The optional ones stay hidden until turned on in Settings → Қосымшалар;
+// the choice is kept in the account (hub_pref {appsOn, appsOff}), so the scheduled agents follow it too.
+const OPT_APPS = ["money", "books", "jo_task", "ideas", "broadcast"];
+const prefRow = () => of("hub_pref")[0];
+const appOn = (id) => { const p = prefRow()?.data || {}; return OPT_APPS.includes(id) ? (p.appsOn || []).includes(id) : !(p.appsOff || []).includes(id); };
+const spaces = () => Object.entries(APPS).filter(([id]) => appOn(id));
+const appsOff = () => Object.keys(APPS).filter((id) => !appOn(id));
+async function setAppOn(id, on) {
+  const r = prefRow(), d = { appsOn: [], appsOff: [], ...r?.data }, key = OPT_APPS.includes(id) ? "appsOn" : "appsOff", s = new Set(d[key]);
+  (key === "appsOn") === on ? s.add(id) : s.delete(id); d[key] = [...s];
+  if (r) { r.data = d; await save(r); } else await create("hub_pref", d);
+}
 const H = { rows: [], loaded: false };
 const of = (app, pred = () => true) => H.rows.filter((r) => r.app === app && pred(r.data));
 const projects = () => of("hub_project");
@@ -1055,7 +1067,7 @@ function renderSide() {
     ${fc.slice(0, showAllChats ? fc.length : 8).map((c) => `<button class="item${on("chat", c.id) ? " on" : ""}" type="button" data-free="${c.id}">${ic("chat", 15)}<span class="nm">${esc(c.data.name || "Чат")}</span></button>`).join("")}
     ${fc.length > 8 ? `<button class="item more" type="button" data-more-chats><span class="nm muted">${showAllChats ? "Азырақ көрсету" : `Тағы ${fc.length - 8} чат`}</span></button>` : ""}` : ""}
     <div class="side-h">Кеңістіктер</div>
-    ${Object.entries(APPS).map(([id, a]) => `<button class="item${on("space", id) ? " on" : ""}" type="button" data-space="${id}">${logoHtml(a.brand)}<span class="nm">${a.name}</span></button>`).join("")}
+    ${spaces().map(([id, a]) => `<button class="item${on("space", id) ? " on" : ""}" type="button" data-space="${id}">${logoHtml(a.brand)}<span class="nm">${a.name}</span></button>`).join("")}
     <div class="side-foot">
       <button class="item${S.kind === "agents" ? " on" : ""}" type="button" data-nav="agents">${ic("bot")}<span class="nm">Агенттер</span>${agentUnseen() ? `<span class="badge" aria-label="жаңа: ${agentUnseen()}">${agentUnseen()}</span>` : ""}</button>
       <button class="item${S.kind === "artifacts" ? " on" : ""}" type="button" data-nav="artifacts">${ic("layers")}<span class="nm">Артефактілер</span></button>
@@ -1096,7 +1108,7 @@ function renderTop() {
 }
 
 function render() {
-  if (S.kind === "project" && !proj() || S.kind === "chat" && S.id && !rowById(S.id)) Object.assign(S, { kind: "main", id: null, chat: null, tab: "chat" });
+  if (S.kind === "project" && !proj() || S.kind === "chat" && S.id && !rowById(S.id) || S.kind === "space" && !appOn(S.id)) Object.assign(S, { kind: "main", id: null, chat: null, tab: "chat" });
   renderSide(); renderTop();
   $("settings").hidden = S.kind !== "settings";
   $("view").hidden = S.kind === "settings";
@@ -1194,7 +1206,7 @@ const historyOf = (row) => (row.data.msgs || []).filter((m) => !m.error && m.con
 // over: provider options for this one request (a retry with another provider).
 async function ask(row, context, over) {
   const t0 = performance.now();
-  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), ...over, toolsOff: store.get("hub.toolsOff", []), now: localNow(), ...(context && { context }) } });
+  const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), ...over, toolsOff: appsOff(), now: localNow(), ...(context && { context }) } });
   const ms = Math.round(performance.now() - t0);
   if (error) return { role: "assistant", error: true, content: await errorText(error), at: Date.now() };
   const qa = askOf({ actions: data.actions }), q = qa && askText(qa); // the questions stay in the history for the next turn
@@ -1489,7 +1501,7 @@ function skillContext(sk) {
   for (const k of sk.data.scope || []) {
     if (k === "projects") parts.push(...projects().map((p) => projectContext(p)));
     else if (k.startsWith("project:")) { const p = rowById(k.slice(8)); if (p) parts.push(projectContext(p)); }
-    else if (k.startsWith("space:") && APPS[k.slice(6)]) parts.push(spaceContext(k.slice(6)));
+    else if (k.startsWith("space:") && APPS[k.slice(6)] && appOn(k.slice(6))) parts.push(spaceContext(k.slice(6)));
   }
   // An older server knows no skills: then the instructions ride along with the data.
   if (!caps.skills) parts.unshift(`Skill «${sk.data.name}», the user's instructions for this answer:\n${sk.data.md}`);
@@ -1571,7 +1583,7 @@ function skillModal(row) {
     <label class="lb">Қашан керек<input class="in" id="sk-about" value="${esc(d.about || "")}" maxlength="120" placeholder="Бір жолмен: бұл дағды не істейді"></label>
     <label class="lb">Нұсқаулық<textarea class="in" id="sk-md" rows="8" required maxlength="6000" placeholder="ЖИ не істеуі керек: қадамдар, жауаптың түрі, ұзындығы">${esc(d.md || "")}</textarea></label>
     <fieldset class="lb" style="border:0;padding:0;margin:0"><legend style="padding:0;margin-bottom:.3rem">Қай деректерді оқиды</legend><div class="scope-chips">
-      ${Object.entries(APPS).map(([id, a]) => opt("space:" + id, a.name)).join("")}${opt("projects", "Барлық жобалар")}${projects().map((p) => opt("project:" + p.id, p.data.name)).join("")}
+      ${spaces().map(([id, a]) => opt("space:" + id, a.name)).join("")}${opt("projects", "Барлық жобалар")}${projects().map((p) => opt("project:" + p.id, p.data.name)).join("")}
     </div></fieldset>
     ${row ? `<button class="btn ghost danger" type="button" id="sk-del" data-arm-text="Тағы бас: өшіріледі">Дағдыны өшіру</button>` : ""}`, async (f) => {
     const cmd = f.querySelector("#sk-cmd").value.trim().replace(/^\//, "").toLowerCase();
@@ -2008,7 +2020,7 @@ function scopeContext(scope) {
   for (const k of scope || []) {
     if (k === "projects") parts.push(...projects().map((p) => projectContext(p)));
     else if (k.startsWith("project:")) { const p = rowById(k.slice(8)); if (p) parts.push(projectContext(p)); }
-    else if (k.startsWith("space:") && APPS[k.slice(6)]) parts.push(spaceContext(k.slice(6)));
+    else if (k.startsWith("space:") && APPS[k.slice(6)] && appOn(k.slice(6))) parts.push(spaceContext(k.slice(6)));
   }
   return joinCtx(...parts);
 }
@@ -2130,7 +2142,7 @@ function renderAgents(v) {
 function scopeChips(scope, name = "scope") {
   const has = new Set(scope || []);
   const opt = (k, label) => `<label><input type="checkbox" name="${name}" value="${esc(k)}" ${has.has(k) ? "checked" : ""}>${esc(label)}</label>`;
-  return `<div class="scope-chips">${Object.entries(APPS).map(([id, a]) => opt("space:" + id, a.name)).join("")}${opt("projects", "Барлық жобалар")}${projects().map((p) => opt("project:" + p.id, p.data.name)).join("")}</div>`;
+  return `<div class="scope-chips">${spaces().map(([id, a]) => opt("space:" + id, a.name)).join("")}${opt("projects", "Барлық жобалар")}${projects().map((p) => opt("project:" + p.id, p.data.name)).join("")}</div>`;
 }
 function agentModal(row) {
   const d = row?.data || { name: "", about: "", md: "", when: "manual", time: "08:00", scope: [], skills: [], approve: true, on: true, icon: "bot", color: "#5a6276" };
@@ -2202,7 +2214,7 @@ async function routeTo(text, targets) {
 const chatTarget = (c) => { const p = rowById(c.data.project); return { id: c.id, label: `${p.data.name} › ${c.data.name}`, about: p.data.desc || "" }; };
 const mainTargets = () => [
   ...projects().flatMap((p) => chatsOf(p.id)).map(chatTarget),
-  ...Object.entries(APPS).map(([id, a]) => ({ id: "space:" + id, label: `Space: ${a.name} (${a.app})`, about: a.sub })),
+  ...spaces().map(([id, a]) => ({ id: "space:" + id, label: `Space: ${a.name} (${a.app})`, about: a.sub })),
 ];
 // The main page is a dispatcher: a task goes to a project chat or a space, anything else opens a new standalone chat.
 async function sendMain(text, byVoice) {
@@ -2273,7 +2285,7 @@ function renderMain(v) {
   const ps = projects();
   const sugg = [
     ...ps.slice(0, 2).map((p) => [chatsOf(p.id)[0] ? `${p.data.name}: жаңа тапсырма` : p.data.name, `→ ${p.data.name}`, p.id]),
-    ["Кофеге 1500 теңге жұмсадым", "→ Қаржы"], ["Ертең не істеуім керек?", "→ Жоспар"], ["serendipity сөзін сөздікке қос", "→ Тіл үйрену"],
+    ...[["Кофеге 1500 теңге жұмсадым", "→ Қаржы", null, "money"], ["Ертең не істеуім керек?", "→ Жоспар", null, "jo_task"], ["serendipity сөзін сөздікке қос", "→ Тіл үйрену", null, "lang"]].filter((s) => appOn(s[3])),
   ].slice(0, 4);
   v.innerHTML = `
     <div class="hello">${logoHtml("lifehub", 64)}<h2>Сәлем! Не істейміз?</h2><p>Тапсырманы осында жаз: қай жобаға, қай кеңістікке жататынын өзім анықтап, жұмысты сонда жалғастырамын. Ешқайсысына жатпаса, жаңа чат ашамын.</p></div>
@@ -2291,7 +2303,7 @@ function renderMain(v) {
     <div class="sugg" style="margin-top:1rem">${sugg.map(([t, r, pid]) => `<button class="glass" type="button" ${pid ? `data-project="${pid}"` : `data-say="${esc(t)}"`}>${esc(t)}<small>${esc(r)}</small></button>`).join("")}</div>`;
   // Settings → Таңғы шолу chooses the cards; with none the block goes.
   const on = briefOn(), cards = [...v.querySelectorAll(".bstat")];
-  cards.forEach((b) => { b.hidden = !on[{ jo_task: "tasks", money: "money", books: "books" }[b.dataset.space]]; b.classList.toggle("bstat", !b.hidden); });
+  cards.forEach((b) => { b.hidden = !on[{ jo_task: "tasks", money: "money", books: "books" }[b.dataset.space]] || !appOn(b.dataset.space); b.classList.toggle("bstat", !b.hidden); });
   const shown = cards.filter((b) => !b.hidden).length;
   if (!shown) v.querySelector(".brief").remove(); else v.querySelector(".brief-grid").style.gridTemplateColumns = shown < 3 ? `repeat(${shown}, 1fr)` : "";
   loadBrief();
@@ -2503,14 +2515,14 @@ function renderMemory(v) {
 /* ---------- қосымшалар ---------- */
 function renderApps(v) {
   v.innerHTML = `<div class="grid" id="grid"></div>
-    <h2 style="font-size:1.1rem;margin:1.4rem 0 .6rem">MiniApp-тар</h2>
-    <div class="grid"><a class="tile glass" href="broadcast/"><span class="sicon" style="background:linear-gradient(160deg,var(--lifehub-acc-2),var(--lifehub-acc));width:44px;height:44px">${ic("send", 22)}</span><b>Broadcast</b><small>Топтарға жеке хабар: WhatsApp, Telegram</small></a></div>`;
+    ${appOn("broadcast") ? `<h2 style="font-size:1.1rem;margin:1.4rem 0 .6rem">MiniApp-тар</h2>
+    <div class="grid"><a class="tile glass" href="broadcast/"><span class="sicon" style="background:linear-gradient(160deg,var(--lifehub-acc-2),var(--lifehub-acc));width:44px;height:44px">${ic("send", 22)}</span><b>Broadcast</b><small>Топтарға жеке хабар: WhatsApp, Telegram</small></a></div>` : ""}`;
   loadGrid();
 }
 async function loadGrid() {
-  const counts = await Promise.all(Object.keys(APPS).map((id) => sb.from("items").select("id", { count: "exact", head: true }).eq("app", id)));
+  const counts = await Promise.all(spaces().map(([id]) => id).map((id) => sb.from("items").select("id", { count: "exact", head: true }).eq("app", id)));
   if (!$("grid")) return;
-  $("grid").replaceChildren(...Object.entries(APPS).map(([id, a], i) => {
+  $("grid").replaceChildren(...spaces().map(([id, a], i) => {
     const t = el("button", "tile glass"); t.type = "button"; t.dataset.space = id; t.dataset.tabTo = "records";
     const n = counts[i].error ? "–" : String(counts[i].count ?? 0);
     const c = el("span", "count", n); c.setAttribute("aria-label", `${n} жазба`);
@@ -3090,18 +3102,19 @@ document.addEventListener("click", async (e) => {
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t.dataset.poff) { const off = new Set(store.get("hub.provOff", [])); t.checked ? off.delete(t.dataset.poff) : off.add(t.dataset.poff); store.set("hub.provOff", [...off]); renderProviders(); }
-  else if (t.dataset.toolOff) { const off = new Set(store.get("hub.toolsOff", [])); t.checked ? off.delete(t.dataset.toolOff) : off.add(t.dataset.toolOff); store.set("hub.toolsOff", [...off]); }
+  else if (t.dataset.appOn) { setAppOn(t.dataset.appOn, t.checked).then(() => { renderSide(); renderBriefTools(); }).catch((err) => { t.checked = !t.checked; toast("Сақталмады: " + err.message); }); }
   else if (t.dataset.brief) { store.set("hub.brief", { ...briefOn(), [t.dataset.brief]: t.checked }); }
 });
 function renderAppTools() {
-  const off = store.get("hub.toolsOff", []);
-  $("app-tools").innerHTML = Object.entries(APPS).map(([id, a]) => `<label class="tool">${logoHtml(a.brand, 32)}<span class="nm">${a.app} · ${a.name}<small>${a.sub}</small></span><span class="sw"><input type="checkbox" data-tool-off="${id}" ${off.includes(id) ? "" : "checked"} aria-label="${a.app}"><i></i></span></label>`).join("");
+  const row = (id, mark, name, sub) => `<label class="tool">${mark}<span class="nm">${name}<small>${sub}</small></span><span class="sw"><input type="checkbox" data-app-on="${id}" ${appOn(id) ? "checked" : ""} aria-label="${esc(name)}"><i></i></span></label>`;
+  $("app-tools").innerHTML = Object.entries(APPS).map(([id, a]) => row(id, logoHtml(a.brand, 32), `${a.app} · ${a.name}`, a.sub)).join("")
+    + row("broadcast", `<span class="sicon" style="background:linear-gradient(160deg,var(--lifehub-acc-2),var(--lifehub-acc));width:32px;height:32px">${ic("send", 17)}</span>`, "Broadcast", "Топтарға жеке хабар: WhatsApp, Telegram");
 }
 const BRIEF = [["tasks", "Jospar · бүгінгі тапсырмалар"], ["money", "FinSaulyq · осы айдағы шығын"], ["books", "Kitapp · оқып жатқан кітап"]];
 const briefOn = () => ({ tasks: true, money: true, books: true, ...store.get("hub.brief", {}) });
 function renderBriefTools() {
   const on = briefOn();
-  $("brief-tools").innerHTML = BRIEF.map(([id, l]) => `<label class="tool"><span class="nm">${l}</span><span class="sw"><input type="checkbox" data-brief="${id}" ${on[id] ? "checked" : ""}><i></i></span></label>`).join("");
+  $("brief-tools").innerHTML = BRIEF.filter(([id]) => appOn({ tasks: "jo_task", money: "money", books: "books" }[id])).map(([id, l]) => `<label class="tool"><span class="nm">${l}</span><span class="sw"><input type="checkbox" data-brief="${id}" ${on[id] ? "checked" : ""}><i></i></span></label>`).join("");
 }
 $("models").value = store.get("hub.models", []).join("\n");
 $("save-models").onclick = () => {

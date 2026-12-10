@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
   APPS, PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, decryptKey, encryptKey, freeToolModels, listModels,
-  extractHtml, siteMessages, nextQuestionMessages, parseNext, MAX_QUESTIONS, type TraceStep, parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
+  extractHtml, siteMessages, nextQuestionMessages, appsOffFrom, parseNext, MAX_QUESTIONS, type TraceStep, parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
   transcribe, translateMessages, type RouteTarget,
 } from "./core.ts";
 
@@ -157,9 +157,10 @@ Deno.serve(async (req) => {
     const agentRows = (allAgents ?? []).filter((r: any) => r.user_id === ownerId);
     isOwner = ownerId === hubOwner;
     await loadKeys(ownerId);
-    const tools = toolsFor([]).filter((t) => t.function.name !== "ask_user");
-    const { data: rows } = await db.from("items").select("id, app, data, done, created_at").eq("user_id", ownerId).in("app", ["hub_agent", "hub_chat", "hub_project", "hub_table", "hub_note", "hub_memory", "hub_skill", "jo_task", "money", "lang", "books", "health", "ideas"]).limit(2000);
+    const { data: rows } = await db.from("items").select("id, app, data, done, created_at").eq("user_id", ownerId).in("app", ["hub_agent", "hub_pref", "hub_chat", "hub_project", "hub_table", "hub_note", "hub_memory", "hub_skill", "jo_task", "money", "lang", "books", "health", "ideas"]).limit(2000);
     const all = rows ?? [], byApp = (app: string) => all.filter((r: any) => r.app === app), projects = byApp("hub_project");
+    const off = appsOffFrom(byApp("hub_pref")[0]?.data);
+    const tools = toolsFor(off).filter((t) => t.function.name !== "ask_user");
     const projectContext = (id: string) => {
       const p = all.find((r: any) => r.app === "hub_project" && r.id === id);
       if (!p) return "";
@@ -171,7 +172,7 @@ Deno.serve(async (req) => {
       const k = String(key);
       if (k === "projects") return projects.map((p: any) => projectContext(p.id));
       if (k.startsWith("project:")) return [projectContext(k.slice(8))];
-      if (k.startsWith("space:")) return [`Space «${k.slice(6)}»: saved records can be read with list_items.`];
+      if (k.startsWith("space:")) return off.includes(k.slice(6)) ? [] : [`Space «${k.slice(6)}»: saved records can be read with list_items.`];
       return [];
     }).filter(Boolean).join("\n\n").slice(0, 16000);
     const skillRows = byApp("hub_skill");
@@ -195,8 +196,8 @@ Deno.serve(async (req) => {
       const skillText = [a.md, ...(Array.isArray(a.skills) ? a.skills : []).map((cmd: string) => skillRows.find((s: any) => s.data?.cmd === cmd)?.data).filter(Boolean).map((s: any) => `Дағды «${s.name}» (/${s.cmd}):\n${s.md}`)].filter(Boolean).join("\n\n");
       const dry = a.approve !== false;
       const exec = dry
-        ? async (name: string, args: any) => name === "list_items" ? runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId) : { saved: name !== "update_item", updated: name === "update_item", dry: true, id: "dry" }
-        : (name: string, args: any) => runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId);
+        ? async (name: string, args: any) => name === "list_items" ? runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId, off) : { saved: name !== "update_item", updated: name === "update_item", dry: true, id: "dry" }
+        : (name: string, args: any) => runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId, off);
       let answer: any;
       try {
         answer = await runLoop([{ role: "system", content: systemPrompt(scheduledNow(nowDate)) + skillPrompt({ name: a.name, md: skillText }) + contextPrompt(contextFor(a.scope)) }, ...cleanHistory(msgs)], (messages) => callAny(messages, tools), withSites(cleanHistory(msgs), exec));
@@ -330,11 +331,11 @@ Deno.serve(async (req) => {
   const trace: TraceStep[] = [];
   if (history.at(-1)?.role !== "user") return json({ error: "Хабарлама бос." }, 400);
 
-  const now = String(body.now ?? "").slice(0, 80), tools = toolsFor(body.toolsOff).filter((t) => body.clarify !== false || t.function.name !== "ask_user");
+  const now = String(body.now ?? "").slice(0, 80), off = (Array.isArray(body.toolsOff) ? body.toolsOff : []).map(String), tools = toolsFor(off).filter((t) => body.clarify !== false || t.function.name !== "ask_user");
   // dry: a test run. Saves and changes are reported as done but nothing is written; reading is real.
   const exec = body.dry === true
-    ? async (name: string, args: any) => name === "list_items" ? runTool(db, name, args, now.slice(0, 10)) : { saved: name !== "update_item", updated: name === "update_item", dry: true, id: "dry" }
-    : (name: string, args: any) => runTool(db, name, args, now.slice(0, 10));
+    ? async (name: string, args: any) => name === "list_items" ? runTool(db, name, args, now.slice(0, 10), "", off) : { saved: name !== "update_item", updated: name === "update_item", dry: true, id: "dry" }
+    : (name: string, args: any) => runTool(db, name, args, now.slice(0, 10), "", off);
   try {
     const out = await runLoop(
       [{ role: "system", content: systemPrompt(now) + langPrompt(body.lang, body.replyLang) + stylePrompt(body.style) + skillPrompt(body.skill) + contextPrompt(body.context) }, ...history],
