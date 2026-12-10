@@ -1,5 +1,5 @@
 "use strict";
-/* Jospar интерфейсі: Басты бет, Тапсырмалар (+ әдеттер), Мақсат (+ аналитика), Профиль. Деректер осы құрылғыда (localStorage), Hub-қа кірсең бұлтпен синхрондалады; логика — core.js (JO). */
+/* Jospar интерфейсі: Басты бет, Тапсырмалар (+ әдеттер), Мақсат (+ аналитика), Профиль. Деректер осы құрылғыда (localStorage), K2Life-қа кірсең бұлтпен синхрондалады; логика — core.js (JO). */
 const KEY = "jospar.v1";
 const DEF = { habits: [], logs: [], tasks: [], goals: [], pending: [], synced: false };
 const LISTS = ["habits", "logs", "tasks", "goals"];
@@ -679,7 +679,7 @@ function profilePage() {
     sec("Баптаулар",row("Аты және аватар",preferences.name || "Көрсетілмеген",profileForm),row("Уақыт белдеуі",preferences.timeZone,profileForm),row("Апта басы",preferences.weekStart===0 ? "Жексенбі":"Дүйсенбі",profileForm),
       h("div",{class:"setting-block"},h("b",{},"Мәтін өлшемі"),readingControls())),
     sec("Деректер",h("div",{class:"settings-actions"},h("button",{onclick:exportBackup},"Сақтық көшірме жүктеу"),h("button",{onclick:importBackup},"Көшірмеден қалпына келтіру"),h("button",{disabled:!undoState,onclick:undoLast},"Соңғы әрекетті қайтару")),h("p",{class:"muted helper"},`${S.habits.length} әдет · ${S.tasks.length} тапсырма · ${S.goals.length} мақсат`)),
-    sec("Экожүйе",h("a",{class:"setting-row",href:"../"},h("span",{},"Life Hub-қа өту"),ic("chevron")))];
+    sec("Экожүйе",h("a",{class:"setting-row",href:"../"},h("span",{},"K2Life-қа өту"),ic("chevron")))];
 }
 
 function plusMenu() {

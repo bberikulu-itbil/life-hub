@@ -1,8 +1,8 @@
 'use strict';
-/* Kitapp: қосымша логосы (баптаудан ауыстырылады) және Life Hub қосымшаларына өту панелі. */
+/* Kitapp: қосымша логосы (баптаудан ауыстырылады) және K2Life.ai қосымшаларына өту панелі. */
 
 const LOGOS = [
-  { id: 'book', icon: 'book', bg: ['#93b0f9', '#5380f6', '#3f71f4'], name: 'Көк' }, // Life Hub экожүйесінің белгішесімен бірдей,
+  { id: 'book', icon: 'book', bg: ['#93b0f9', '#5380f6', '#3f71f4'], name: 'Көк' }, // K2Life.ai экожүйесінің белгішесімен бірдей,
   { id: 'open', icon: 'book-open', bg: ['#34d399', '#059669'], name: 'Жасыл' },
   { id: 'head', icon: 'headphones', bg: ['#f472b6', '#db2777'], name: 'Қызғылт' },
   { id: 'zap', icon: 'zap', bg: ['#fcd34d', '#f59e0b'], name: 'Сары' },
@@ -56,21 +56,21 @@ function bindLogoPicker(after) {
   $('#logoGrid').onclick = e => { const id = e.target.closest('[data-l]')?.dataset.l; if (!id) return; localStorage.kLogo = id; applyLogo(); toast('Белгіше ауыстырылды'); after(); };
 }
 
-/* ---------- Life Hub қосымшалары ---------- */
+/* ---------- K2Life.ai қосымшалары ---------- */
 const HUB_APPS = [
-  { name: 'Life Hub', sub: 'Ассистент', icon: 'home', url: '../', color: '#3b6ef5' },
+  { name: 'K2Life.ai', sub: 'Ассистент', icon: 'home', url: '../', color: '#3b6ef5' },
   { name: 'Kitapp', sub: 'Кітаптар', icon: 'book', url: './', color: '#3f71f4', here: true },
   { name: 'Тіл', sub: 'Сөздік', icon: 'globe', url: '../til/', color: '#0891b2', check: true },
   { name: 'Сынып хабарлары', sub: 'Ата-аналарға', icon: 'megaphone', url: '../broadcast/', color: '#db2777' },
-  { name: 'Қаржы', sub: 'Hub ішінде', icon: 'wallet', url: '../', color: '#f59e0b' },
-  { name: 'Жоспар', sub: 'Hub ішінде', icon: 'check2', url: '../', color: '#7c3aed' },
-  { name: 'Денсаулық', sub: 'Hub ішінде', icon: 'activity', url: '../', color: '#e5484d' },
-  { name: 'Ойлар', sub: 'Hub ішінде', icon: 'bulb', url: '../', color: '#ea580c' },
+  { name: 'Қаржы', sub: 'K2Life ішінде', icon: 'wallet', url: '../', color: '#f59e0b' },
+  { name: 'Жоспар', sub: 'K2Life ішінде', icon: 'check2', url: '../', color: '#7c3aed' },
+  { name: 'Денсаулық', sub: 'K2Life ішінде', icon: 'activity', url: '../', color: '#e5484d' },
+  { name: 'Ойлар', sub: 'K2Life ішінде', icon: 'bulb', url: '../', color: '#ea580c' },
 ];
 async function openApps(anchor) {
   closeMenu();
   const m = document.createElement('div'); m.className = 'menu apps-pop';
-  m.innerHTML = `<div class="apps-hd"><b>Life Hub қосымшалары</b></div><div class="apps-grid">${HUB_APPS.map((a, i) => `<a href="${a.url}" class="app ${a.here ? 'here' : ''}" data-i="${i}"><span style="--c:${a.color}">${ic(a.icon, 24)}</span><b>${a.name}</b><small>${a.here ? 'Осы қосымша' : a.sub}</small></a>`).join('')}</div>`;
+  m.innerHTML = `<div class="apps-hd"><b>K2Life.ai қосымшалары</b></div><div class="apps-grid">${HUB_APPS.map((a, i) => `<a href="${a.url}" class="app ${a.here ? 'here' : ''}" data-i="${i}"><span style="--c:${a.color}">${ic(a.icon, 24)}</span><b>${a.name}</b><small>${a.here ? 'Осы қосымша' : a.sub}</small></a>`).join('')}</div>`;
   document.body.append(m);
   const r = anchor.getBoundingClientRect();
   m.style.top = Math.min(r.bottom + 6, innerHeight - m.offsetHeight - 8) + 'px';

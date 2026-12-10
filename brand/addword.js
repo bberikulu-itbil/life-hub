@@ -1,5 +1,5 @@
 'use strict';
-/* Life Hub: белгіленген ағылшын сөзін «Тіл» сөздігіне қосу (items кестесі, app = 'lang').
+/* K2Life.ai: белгіленген ағылшын сөзін «Тіл» сөздігіне қосу (items кестесі, app = 'lang').
    Қолдану: <script src="../brand/addword.js"> сосын AddWord.init({ sb: () => sb, toast, source: 'kitapp' }).
    Бетте ағылшынша 1–4 сөзді белгілесең, «Сөздікке қосу» батырмасы шығады. iframe ішіндегі мәтін (EPUB) үшін AddWord.watch(iframeDocument).
    ЖИ аудармасы тек ұсыныс: пайдаланушы тексеріп сақтайды (тегін модельдер қазақшаны жиі қателейді). */
@@ -86,7 +86,7 @@
     if (e1) throw new Error('Сақталмады: ' + e1.message);
     if (dup?.length) throw new Error(`«${word}» сөздікте бар.`);
     const { error } = await sb.from('items').insert({ app: 'lang', data: { word, translation, ...(example ? { example } : {}), source: cfg.source || 'hub' } });
-    if (error) throw new Error('Сақталмады: ' + (/row-level|JWT|auth/i.test(error.message) ? 'алдымен Life Hub-қа кір. ' : '') + error.message);
+    if (error) throw new Error('Сақталмады: ' + (/row-level|JWT|auth/i.test(error.message) ? 'алдымен K2Life-қа кір. ' : '') + error.message);
   }
 
   const watched = new WeakSet();

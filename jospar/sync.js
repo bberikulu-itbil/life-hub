@@ -1,7 +1,7 @@
 "use strict";
 /* Бұлтқа синхрондау (FinSaulyq-тағы тәсілмен бірдей). Жергілікті күй (S) — жұмыс көшірмесі (офлайн жұмыс істейді), Supabase `items` — негіз.
-   Өзгеріс кезекке (S.pending) түседі; желі мен Hub-қа кіру болғанда: алдымен жіберу, сосын серверді оқып біріктіру.
-   Ереже: соңғы жіберілген өзгеріс жеңеді (жалғыз қолданушы). Кіру — Hub-пен ортақ сессия (бір домен). */
+   Өзгеріс кезекке (S.pending) түседі; желі мен K2Life-қа кіру болғанда: алдымен жіберу, сосын серверді оқып біріктіру.
+   Ереже: соңғы жіберілген өзгеріс жеңеді (жалғыз қолданушы). Кіру — K2Life-пен ортақ сессия (бір домен). */
 const SB_URL = "https://lcmnkcpkbkrktediyvpo.supabase.co", SB_KEY = "sb_publishable_Z0BZxemzhkUPo_lfgxMAbA_9TkVXL2q";
 const Sync = { email: "", sb: null, busy: false, state: "local", error: "", timer: 0 }; // state: local | ok | wait | err
 try { Sync.sb = supabase.createClient(SB_URL, SB_KEY); } catch { /* кітапхана жүктелмеді — тек жергілікті режим */ }

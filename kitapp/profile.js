@@ -25,11 +25,11 @@ async function showProfile(section) {
   const row = (id, icon, title, sub) => `<button class="lrow" data-p="${id}">${ic(icon, 22)}<span>${title}<br><small class="muted">${sub}</small></span>${ic('chevron-right', 18)}</button>`;
 
   view.innerHTML = `
-    <header class="hd"><h1>Профиль</h1><button class="icon-btn glass" id="pApps" aria-label="Life Hub қосымшалары">${ic('apps', 22)}</button></header>
+    <header class="hd"><h1>Профиль</h1><button class="icon-btn glass" id="pApps" aria-label="K2Life.ai қосымшалары">${ic('apps', 22)}</button></header>
     <div class="glass sec"><div class="row" style="flex-wrap:nowrap">
       <div class="avatar">${esc((email || 'K')[0].toUpperCase())}</div>
-      <div style="min-width:0"><b>${email ? esc(email) : 'Hub-қа кірмегенсің'}</b><br>
-        <small class="muted">${email ? 'Life Hub аккаунты: ЖИ чат, ЖИ тазарту және бұлттық аудио осы арқылы жұмыс істейді' : `ЖИ мүмкіндіктері үшін <a href="../">Life Hub</a>-қа кіру керек`}</small></div></div>
+      <div style="min-width:0"><b>${email ? esc(email) : 'K2Life-қа кірмегенсің'}</b><br>
+        <small class="muted">${email ? 'K2Life.ai аккаунты: ЖИ чат, ЖИ тазарту және бұлттық аудио осы арқылы жұмыс істейді' : `ЖИ мүмкіндіктері үшін <a href="../">K2Life</a>-қа кіру керек`}</small></div></div>
       <div class="stats" style="margin-top:.8rem"><div class="stat"><b>${books.length}</b><small>Кітап</small></div><div class="stat"><b>${KS.fmtDur(S.total)}</b><small>Оқу уақыты</small></div><div class="stat"><b>${dr.length}</b><small>Жылдам оқу жаттығуы</small></div></div></div>
     <div class="glass list" id="pList">
       ${row('theme', 'sun', 'Сыртқы түр және мақсаттар', `${theme} тақырып · ${curLogo().name.toLowerCase()} белгіше · күніне ${+(localStorage.kGoal || 20)} мин · жылына ${+(localStorage.kYearGoal || 12)} кітап`)}
@@ -37,7 +37,7 @@ async function showProfile(section) {
       ${row('audio', 'headphones', 'Аудио баптаулары', `${esc(voiceLabel())} · ${+(localStorage.kRate || 1)}× жылдамдық`)}
       ${row('convert', 'layers', 'Кітапты өңдеу', `Таза нұсқа жасау · ЖИ тазарту ${localStorage.kAiClean !== '0' ? 'қосулы' : 'өшірулі'}`)}
       ${row('jobs', 'download', 'Дайындау және жүктеу', esc(jobsSummary()))}
-      ${row('cloud', 'cloud-up', 'Бұлтқа сақтау', !email ? 'Life Hub-қа кіргенде қосылады' : !cloudOn() ? 'өшірулі' : Cl.err ? 'қате: ' + esc(cloudErr(Cl.err)) : clState().last ? `соңғы синхрондау ${new Date(clState().last).toLocaleString('kk', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : 'қосулы')}
+      ${row('cloud', 'cloud-up', 'Бұлтқа сақтау', !email ? 'K2Life-қа кіргенде қосылады' : !cloudOn() ? 'өшірулі' : Cl.err ? 'қате: ' + esc(cloudErr(Cl.err)) : clState().last ? `соңғы синхрондау ${new Date(clState().last).toLocaleString('kk', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : 'қосулы')}
       ${row('downloads', 'drive', 'Жүктелгендер және интернетсіз', `${est.usage != null ? size(est.usage) + ' · ' : ''}${vs.length} файл, ${au.length} аудио · ${off ? 'интернетсіз дайын' : 'интернетсіз әлі дайын емес'}`)}
     </div><p class="app-ver">Kitapp ${APP_VERSION}</p>`;
   $('#pApps').onclick = e => openApps(e.currentTarget);
@@ -71,8 +71,8 @@ async function showProfileSec(key) {
   if (key === 'cloud') {
     const u = await cloudUser(), s = clState();
     view.innerHTML = `${pageHead('Бұлтқа сақтау')}
-      <div class="glass sec"><h3>${ic('cloud-up', 18)} Life Hub аккаунты</h3>
-        <p class="muted">${u ? `Кітаптар ${esc(u.email || '')} аккаунтына сақталады: файлдар, мұқаба, оқу орны, бетбелгі, ескертпе, конспект және оқу статистикасы. Басқа құрылғыда кірсеңіз, кітапхана сол күйінде ашылады. Аудио mp3 мен дайындалған мәтін әр құрылғыда бөлек жасалады.` : `Бұлтқа сақтау үшін <a href="../">Life Hub</a>-қа кіріңіз.`}</p>
+      <div class="glass sec"><h3>${ic('cloud-up', 18)} K2Life.ai аккаунты</h3>
+        <p class="muted">${u ? `Кітаптар ${esc(u.email || '')} аккаунтына сақталады: файлдар, мұқаба, оқу орны, бетбелгі, ескертпе, конспект және оқу статистикасы. Басқа құрылғыда кірсеңіз, кітапхана сол күйінде ашылады. Аудио mp3 мен дайындалған мәтін әр құрылғыда бөлек жасалады.` : `Бұлтқа сақтау үшін <a href="../">K2Life</a>-қа кіріңіз.`}</p>
         <label class="tgl"><input type="checkbox" id="cOn" ${cloudOn() ? 'checked' : ''}><span>Кітапхананы бұлтпен синхрондау<br><small class="muted">Өзгеріс бірнеше секундтан кейін жіберіледі. Бір файлға 50 МБ шегі бар.</small></span></label>
         <div class="row"><button class="primary" id="cNow" ${u ? '' : 'disabled'}>${ic('cloud-up', 16)} Қазір синхрондау</button></div>
         <small class="muted" id="cSt">${Cl.err ? 'Соңғы қате: ' + esc(cloudErr(Cl.err)) : s.last ? 'Соңғы синхрондау: ' + new Date(s.last).toLocaleString('kk') : ''}${s.dirty.length ? ` · жіберуді күтіп тұр: ${s.dirty.length} кітап` : ''}</small></div>`;
@@ -83,7 +83,7 @@ async function showProfileSec(key) {
     view.innerHTML = `${pageHead('Кітапты өңдеу')}
       <div class="glass sec"><h3>${ic('layers', 18)} Таза нұсқа</h3>
         <p class="muted">Жүктелген PDF кітап тыңдау мен жылдам оқуға арналған таза EPUB-қа айналады: бет нөмірлері, колонтитулдар, мазмұн жолдары мен сілтеме белгілері алынады, тараулар бөлінеді. Түпнұсқа файл өзгермейді.</p>
-        <label class="tgl"><input type="checkbox" id="pAi" ${localStorage.kAiClean !== '0' ? 'checked' : ''}><span>ЖИ-мен қосымша тазарту<br><small class="muted">Жергілікті тазартудан кейін қалған артық сөздер мен қате бөлінген сөздерді түзейді. Hub-қа кіру керек; кітапқа ~50-ге дейін сұрау жұмсалады. ЖИ мәтінді қысқартса, сол бөліктің түпнұсқасы қалады.</small></span></label></div>`;
+        <label class="tgl"><input type="checkbox" id="pAi" ${localStorage.kAiClean !== '0' ? 'checked' : ''}><span>ЖИ-мен қосымша тазарту<br><small class="muted">Жергілікті тазартудан кейін қалған артық сөздер мен қате бөлінген сөздерді түзейді. K2Life-қа кіру керек; кітапқа ~50-ге дейін сұрау жұмсалады. ЖИ мәтінді қысқартса, сол бөліктің түпнұсқасы қалады.</small></span></label></div>`;
     $('#pAi').onchange = e => { localStorage.kAiClean = e.target.checked ? '1' : '0'; };
   }
   $('#pBack').onclick = () => showProfile();

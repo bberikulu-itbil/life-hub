@@ -1,5 +1,5 @@
 'use strict';
-/* Kitapp: кітапхананы Life Hub аккаунтының бұлтына сақтау (Supabase Storage, «kitapp» бакеті).
+/* Kitapp: кітапхананы K2Life.ai аккаунтының бұлтына сақтау (Supabase Storage, «kitapp» бакеті).
    Әр кітап: <user>/<bookId>/book.json (ақпарат, оқу орны, ескертпе, бетбелгі, статистика),
    <versionId>.pdf|.epub (файлдар) және cover.jpg. Құрылғыға тән деректер (мәтін индексі, mp3) жүктелмейді.
    Ереже: соңғы өзгеріс жеңеді; құрылғыда әлі жіберілмеген өзгеріс болса, сол жіберіледі. */
@@ -91,7 +91,7 @@ async function applyBook(u, id, snap) {
 
 async function cloudSync({ manual } = {}) {
   if (Cl.busy || !cloudOn() || !db) return false;
-  const u = await cloudUser(); if (!u) { if (manual) toast('Бұлтқа сақтау үшін Life Hub-қа кіру керек'); return false; }
+  const u = await cloudUser(); if (!u) { if (manual) toast('Бұлтқа сақтау үшін K2Life-қа кіру керек'); return false; }
   Cl.busy = true; let changed = false;
   try {
     const list = ok(await store().list(u.id, { limit: 1000 })) || [];
@@ -117,7 +117,7 @@ async function cloudSync({ manual } = {}) {
   return changed;
 }
 
-const cloudErr = m => /bucket not found/i.test(m) ? 'бұлттық сақтау әлі бапталмаған (kitapp бакеті жоқ)' : /exceeded the maximum allowed size|too large/i.test(m) ? 'файл тым үлкен (бір файлға 50 МБ шегі)' : /row-level security|unauthorized|403/i.test(m) ? 'рұқсат жоқ: Hub иесінің аккаунтымен кіру керек' : m;
+const cloudErr = m => /bucket not found/i.test(m) ? 'бұлттық сақтау әлі бапталмаған (kitapp бакеті жоқ)' : /exceeded the maximum allowed size|too large/i.test(m) ? 'файл тым үлкен (бір файлға 50 МБ шегі)' : /row-level security|unauthorized|403/i.test(m) ? 'рұқсат жоқ: K2Life иесінің аккаунтымен кіру керек' : m;
 
 async function wipeLocal(id) {
   for (const n of ['versions', 'notes', 'sessions', 'drills', 'marks']) for (const r of await byBook(n, id)) await del(n, r.id);

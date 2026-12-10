@@ -138,7 +138,7 @@ export function parseTranslation(text: string): { translation: string; example: 
 
 export function systemPrompt(now: string): string {
   return [
-    "You are Hub, the personal assistant at the center of the user's ecosystem of apps.",
+    "You are K2Life, the personal assistant at the center of the user's ecosystem of apps.",
     `Apps you control: ${Object.values(APPS).map((a) => `${a.name} (${a.tool})`).join(", ")}.`,
     `User's local time: ${now || "unknown"}.`,
     "Rules:",
@@ -464,7 +464,7 @@ export async function callOpenRouter(key: string, chain: string[], messages: any
     // A slow free model holds the request; after 30 s the next three are tried.
     const res = await fetcher(`${OPENROUTER}/chat/completions`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Life Hub" },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "K2Life.ai" },
       body: JSON.stringify({ models: chain.slice(i, i + 3), messages, temperature: 0.4, ...(tools.length ? { tools, provider: { require_parameters: true } } : {}) }),
       signal: AbortSignal.timeout(30_000),
     }).catch((e) => new Response(JSON.stringify({ error: { message: e?.name === "TimeoutError" ? "timeout" : String(e) } }), { status: 504 }));

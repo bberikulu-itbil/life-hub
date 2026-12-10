@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Life Hub</title>
+<title>K2Life.ai</title>
 <meta name="theme-color" content="#eef1f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141925" media="(prefers-color-scheme: dark)">
-<meta name="apple-mobile-web-app-title" content="Life Hub">
+<meta name="apple-mobile-web-app-title" content="K2Life.ai">
 <link rel="icon" href="brand/logos/lifehub.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="brand/logos/lifehub-180.png">
 <link rel="stylesheet" href="brand/tokens.css">
 <style>
 html{touch-action:manipulation} /* екі рет басқанда үлкеймесін */
-/* Liquid Glass (Life Hub дизайн жүйесі). Каркас: бүйір тізім (Басты бет, Жобалар, Кеңістіктер), ортада чат не жоба беті. */
+/* Liquid Glass (K2Life.ai дизайн жүйесі). Каркас: бүйір тізім (Басты бет, Жобалар, Кеңістіктер), ортада чат не жоба беті. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
@@ -555,7 +555,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
 <main id="login" class="login" hidden>
   <img class="logo" src="brand/logos/lifehub.svg" width="64" height="64" alt="">
   <div style="display:grid;gap:.3rem">
-    <h1>Life Hub</h1>
+    <h1>K2Life.ai</h1>
     <p>Барлық қосымшаларың мен жобаларыңның басқару орталығы.</p>
   </div>
   <form id="login-form" class="form glass">
@@ -591,7 +591,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
             <div class="pane" data-pane="providers">
               <section class="card glass">
                 <h2>Ауысу реті</h2>
-                <p class="hint">Hub провайдерлерді осы ретпен сынайды. Біреуі жауап бермесе немесе лимиті бітсе, келесісіне өзі ауысады. Ретін ↑↓ батырмаларымен өзгертесің.</p>
+                <p class="hint">K2Life провайдерлерді осы ретпен сынайды. Біреуі жауап бермесе немесе лимиті бітсе, келесісіне өзі ауысады. Ретін ↑↓ батырмаларымен өзгертесің.</p>
                 <div class="chain" id="chain"></div>
               </section>
               <section class="card glass">
@@ -623,7 +623,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
               <section class="card glass">
                 <h2>Сыртқы байланыстар <small>жақында</small></h2>
                 <div class="agrid">
-                  <div class="app"><span class="pmark" style="background:#229ed9">TG</span><span class="nm"><b>Telegram-бот</b><small>Hub-қа Telegram-нан жазу</small></span><span class="tag off">жақында</span></div>
+                  <div class="app"><span class="pmark" style="background:#229ed9">TG</span><span class="nm"><b>Telegram-бот</b><small>K2Life-қа Telegram-нан жазу</small></span><span class="tag off">жақында</span></div>
                   <div class="app"><span class="pmark" style="background:#4285f4">31</span><span class="nm"><b>Google Calendar</b><small>Jospar тапсырмалары күнтізбеде</small></span><span class="tag off">жақында</span></div>
                   <div class="app"><span class="pmark" style="background:#0f9d58">GS</span><span class="nm"><b>Google Sheets</b><small>Жоба кестелерін синхрондау</small></span><span class="tag off">жақында</span></div>
                 </div>
@@ -727,7 +727,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
           </button>
         </div>
         <button id="plus" class="icon-btn" type="button" aria-label="Қосу және жасау" title="Қосу және жасау" aria-haspopup="menu" aria-expanded="false" aria-controls="plus-pick"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-        <textarea id="input" rows="1" placeholder="Hub-қа жаз…" aria-label="Хабарлама"></textarea>
+        <textarea id="input" rows="1" placeholder="K2Life-қа жаз…" aria-label="Хабарлама"></textarea>
         <button id="mic" class="icon-btn mic" type="button" aria-label="Дауысты мәтінге айналдыру" title="Дауысты мәтінге айналдыру" hidden>
           <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg>
         </button>
@@ -908,7 +908,7 @@ const I18N = {
   "Мәзір, батырмалар, хабарлар": ["Меню, кнопки, сообщения", "Menus, buttons, messages"],
   "Сәлем! Не істейміз?": ["Привет! Чем займёмся?", "Hi! What shall we do?"], "Бүгін": ["Сегодня", "Today"], "Бүгінгі тапсырма": ["Задачи на сегодня", "Today's tasks"],
   "Осы айда жұмсалды": ["Потрачено в этом месяце", "Spent this month"], "Оқып жатырмын": ["Читаю", "Reading"], "бос күн": ["свободный день", "free day"],
-  "Тапсырма жаз…": ["Напиши задачу…", "Write a task…"], "Кез келген сұрақ жаз…": ["Задай любой вопрос…", "Ask anything…"], "Hub-қа жаз…": ["Напиши в Hub…", "Write to Hub…"], "Жобаға жаз…": ["Напиши в проект…", "Write to the project…"],
+  "Тапсырма жаз…": ["Напиши задачу…", "Write a task…"], "Кез келген сұрақ жаз…": ["Задай любой вопрос…", "Ask anything…"], "K2Life-қа жаз…": ["Напиши в Hub…", "Write to Hub…"], "Жобаға жаз…": ["Напиши в проект…", "Write to the project…"],
   "Хабарлама": ["Сообщение", "Message"], "Жіберу": ["Отправить", "Send"], "Дауысты мәтінге айналдыру": ["Голос в текст", "Voice to text"], "Дауыс ассистенті": ["Голосовой ассистент", "Voice assistant"],
   "Қосу және жасау": ["Добавить и создать", "Add and create"], "Қосу": ["Добавить", "Add"], "Жасау": ["Создать", "Create"], "Сурет": ["Фото", "Photo"], "Камера": ["Камера", "Camera"], "Файл": ["Файл", "File"],
   "жақында": ["скоро", "soon"], "мәтін, CSV": ["текст, CSV", "text, CSV"], "Сурет салу": ["Нарисовать картинку", "Draw an image"], "Фото сапалы растрлы сурет": ["Растровое изображение фото-качества", "Photo-quality raster image"],
@@ -1044,7 +1044,7 @@ function renderSide() {
   const nav = (k, icon, label) => `<button class="item${S.kind === k ? " on" : ""}" type="button" data-nav="${k}">${ic(icon)}<span class="nm">${label}</span></button>`;
   const ps = projects(), fc = freeChats();
   $("side").innerHTML = `
-    <div class="brand">${logoHtml("lifehub", 30)}Life Hub</div>
+    <div class="brand">${logoHtml("lifehub", 30)}K2Life.ai</div>
     <button class="new-chat" type="button" data-new>${ic("edit", 18)}Жаңа чат</button>
     <button class="item${S.kind === "main" ? " on" : ""}" type="button" data-nav="main">${logoHtml("lifehub")}<span class="nm">Басты бет</span></button>
     <div class="side-h">Жобалар <button type="button" aria-label="Жоба қосу" data-add-project>${ic("plus", 16)}</button></div>
@@ -1091,7 +1091,7 @@ function renderTop() {
   $("input").placeholder = S.kind === "main" ? "Тапсырма жаз…"
     : S.kind === "chat" ? "Кез келген сұрақ жаз…"
     : S.kind === "space" ? `${APPS[S.id].name} кеңістігіне жаз…`
-    : c ? `«${c.data.name}» чатына жаз…` : p ? "Жобаға жаз…" : "Hub-қа жаз…";
+    : c ? `«${c.data.name}» чатына жаз…` : p ? "Жобаға жаз…" : "K2Life-қа жаз…";
   $("send").disabled = !!busy;
 }
 
@@ -1618,7 +1618,7 @@ document.addEventListener("change", (e) => {
   else if (x.name === "vstyle") store.set("hub.vstyle", x.value);
 });
 $("tts-rate").addEventListener("input", (e) => { store.set("hub.ttsRate", +e.target.value); $("tts-rate-v").textContent = `×${(+e.target.value).toFixed(1)}`; });
-$("tts-rate").addEventListener("change", () => { unlockSpeech(); speak("Сәлем! Мен Life Hub ассистентімін."); });
+$("tts-rate").addEventListener("change", () => { unlockSpeech(); speak("Сәлем! Мен K2Life.ai ассистентімін."); });
 
 /* ---------- нақтылау: кезекпен сұрау, төменгі парақ ---------- */
 // The ask_user reply is a draft plan. The sheet asks one question at a time; after each answer the server rebuilds the
@@ -1815,7 +1815,7 @@ function runCard(row) {
   if (runFor !== busy) { runFor = busy; runAt = Date.now(); }
   const lastUser = [...(row?.data.msgs || [])].reverse().find((m) => m.role === "user")?.content || "";
   const making = /^Жауаптарым:|сайт|дизайн|прототип|артефакт|лендинг|презентац|құжат жаса|кесте жаса/i.test(lastUser);
-  const box = el("div", "msg assistant glass run"); box.setAttribute("role", "status"); box.setAttribute("aria-label", t("Hub жұмыс істеп жатыр"));
+  const box = el("div", "msg assistant glass run"); box.setAttribute("role", "status"); box.setAttribute("aria-label", t("K2Life жұмыс істеп жатыр"));
   box.dataset.making = making ? "1" : "";
   box.innerHTML = `<div class="run-head"><span class="run-anim"></span><b>${t(making ? "Жасап жатырмын" : "Ойлануда")}</b><small data-run-t></small></div>`
     + (making ? `<ol class="run-steps">${RUN_STEPS.map(([l]) => `<li class="rs"><span class="rs-i">${ic("check", 11, 3.5)}</span>${esc(t(l))}</li>`).join("")}</ol>` : "");
@@ -2998,7 +2998,7 @@ $("speak").checked = speakOn;
 $("talk").checked = store.get("hub.talk", true);
 $("talk").onchange = () => store.set("hub.talk", $("talk").checked);
 $("tts-voice").value = ttsVoice();
-$("tts-voice").onchange = () => { store.set("hub.tts", $("tts-voice").value); voiceInfo(); unlockSpeech(); speak("Сәлем! Мен Life Hub ассистентімін."); };
+$("tts-voice").onchange = () => { store.set("hub.tts", $("tts-voice").value); voiceInfo(); unlockSpeech(); speak("Сәлем! Мен K2Life.ai ассистентімін."); };
 $("speak").onchange = () => { speakOn = $("speak").checked; store.set("hub.speak", speakOn); if (!speakOn) stopSpeaking(); };
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();

@@ -255,7 +255,7 @@ function receiptFlow() {
   input.addEventListener("change", async () => {
     const file = input.files[0]; input.remove();
     if (!file) return;
-    if (!Sync.sb || !(await Sync.sb.auth.getSession()).data.session) return alert("Чекті оқу үшін алдымен Hub-қа кір, содан кейін осы бетті қайта аш.");
+    if (!Sync.sb || !(await Sync.sb.auth.getSession()).data.session) return alert("Чекті оқу үшін алдымен K2Life-қа кір, содан кейін осы бетті қайта аш.");
     const wait = h("dialog", {}, h("h3", {}, "Чекті оқып жатыр…"), h("p", { class: "muted" }, "Бұл біраз уақыт алуы мүмкін."));
     document.body.append(wait); wait.showModal();
     try {
@@ -1050,9 +1050,9 @@ const valid = (x) => {
     a("transfers", (t) => n(t.amount) && t.amount > 0 && s(t.from) && s(t.to));
 };
 
-const CLOUD = { local: "Бұлт өшік: Hub-қа кіріп, осы бетті қайта аш", ok: "Бұлтпен синхрондалды", wait: "Бұлтқа жіберуге күтіп тұр", err: "Бұлт қатесі" };
+const CLOUD = { local: "Бұлт өшік: K2Life-қа кіріп, осы бетті қайта аш", ok: "Бұлтпен синхрондалды", wait: "Бұлтқа жіберуге күтіп тұр", err: "Бұлт қатесі" };
 
-// Аккаунт: Hub-пен ортақ Supabase сессиясы. Кіру Hub-та, мұнда — шығу, email және құпиясөзді өзгерту
+// Аккаунт: K2Life-пен ортақ Supabase сессиясы. Кіру K2Life-та, мұнда — шығу, email және құпиясөзді өзгерту
 const authDone = (error, ok) => alert(error ? error.message : ok);
 function changeEmail() {
   ask("Email өзгерту", [{ name: "email", label: "Жаңа email", type: "email" }], async (v) => {
@@ -1070,7 +1070,7 @@ function changePass() {
 }
 // Шыққанда құрылғы тазаланады: келесі кірген адамның деректері араласпасын. Алдымен жіберілмеген өзгерістер бұлтқа кетеді
 async function signOut() {
-  if (!confirm("Шығу ма? Құрылғыдағы деректер тазаланады, бұлттағылары қалады. Hub пен басқа қосымшалардан да шығасың.")) return;
+  if (!confirm("Шығу ма? Құрылғыдағы деректер тазаланады, бұлттағылары қалады. K2Life пен басқа қосымшалардан да шығасың.")) return;
   await Sync.now();
   if (S.pending.length || Sync.state === "err") return alert("Кейбір өзгерістер бұлтқа жіберілмеген (желі жоқ немесе қате). Алдымен синхрондап ал, содан кейін шық.");
   const { error } = await Sync.sb.auth.signOut({ scope: "local" });
@@ -1128,7 +1128,7 @@ function settings() {
       h("div", { class: "row" }, h("span", {}, "Қала"), h("span", {}, st.city)),
       h("div", { class: "row" }, h("span", {}, "Ашылғанда санперне"), h("button", { onclick: () => { S.settings.pad = st.pad === false; save(); } }, st.pad === false ? "Өшірулі" : "Қосулы")));
   const cloudSec = [S.email ? accountSec() : null, sec("Бұлт", null, h("p", { class: "muted" }, cloud),
-      h("div", { class: "end", style: "margin-top:0;justify-content:flex-start" }, state === "local" ? h("a", { class: "btn", href: "../" }, "Hub-қа кіру") : h("button", { onclick: () => Sync.now() }, "Қазір синхрондау")),
+      h("div", { class: "end", style: "margin-top:0;justify-content:flex-start" }, state === "local" ? h("a", { class: "btn", href: "../" }, "K2Life-қа кіру") : h("button", { onclick: () => Sync.now() }, "Қазір синхрондау")),
       h("p", { class: "muted" }, "Қосымша интернетсіз де жұмыс істейді: өзгерістер құрылғыда сақталып, желі мен кіру болғанда бұлтқа жіберіледі.")),
     sec("Байланыс", null, h("span", { class: "chip" }, navigator.onLine ? "Желіде" : "Офлайн режим"))];
   const SUBS = { wallets: ["Шоттар", walletPage().slice(1)], income: ["Кіріс көздері", [incSec]], savings: ["Жинақтар", [savSec]], fin: ["Қаржылық параметрлер", [finSec]], payer: ["Төлемгер баптаулары", [payerSec]], about: ["Қосымша туралы", ABOUT.map(([t, p]) => h("section", { class: "sec" }, h("h2", {}, t), h("p", { class: "muted" }, p)))], city: ["Қала және енгізу", [citySec]], cloud: ["Бұлт", cloudSec] };
@@ -1151,7 +1151,7 @@ const ABOUT = [
   ["Төлемгер дегеніміз не", "Төлемгер — өмірде қайталанатын шығын: тіс пастасы, шаш қию, Netflix, кофе, абонемент. Әр төлемді енгізгенде қосымша орташа бағаны мен төлемдер арасындағы күнді есептейді. Сонда келесі төлемнің қашан болатыны, айына қанша кететіні және ескерту алдын ала белгілі болады."],
   ["Төлемгер не береді", "Ұмытпайсың: мерзімі жақындағанда «Алда күтілетін» тізімінде шығады. Бағаны салыстырасың: орташа баға мен цикл өзгерсе, көресің. Болжам: Summary-де келесі айлардағы жалпы міндетті шығын есептеледі. Циклі жоқ төлемді «Бақыланатын» деп белгіле — ол тек тарихты жинайды."],
   ["Бөліп-төлем, жинақ, Wish List", "Бөліп-төлем (қызыл) — алынған затты ай сайын жабу. Жинақ (көк) — мақсатқа ақша жинау. Wish List — әлі алмаған арманың: қажеттілік пе, қалау ма екенін белгілесең, приоритет өздігінен қойылады; кейін сатып аласың, жинайсың не бөліп-төлемге аласың."],
-  ["Деректер", "Қолданба интернетсіз де жұмыс істейді. Hub аккаунтына кірсең, деректер бұлтқа сақталады және басқа құрылғыда көрінеді. «Көшірме жүктеу» файлды өзіңе сақтайды."],
+  ["Деректер", "Қолданба интернетсіз де жұмыс істейді. K2Life аккаунтына кірсең, деректер бұлтқа сақталады және басқа құрылғыда көрінеді. «Көшірме жүктеу» файлды өзіңе сақтайды."],
 ];
 const PAGES = { home, plan, stock, set: settings };
 const NAV = [["home", "Журнал", "home"], ["plan", "Summary", "bars"], ["+"], ["stock", "Есеп", "box"], ["set", "Профиль", "user"]];

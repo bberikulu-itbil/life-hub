@@ -1,7 +1,7 @@
 'use strict';
 /* Kitapp 2-кезең: ЖИ чат. Кітап мәтіні құрылғыда бөлшектеніп сақталады, сұраққа керек үзінділер ғана Edge Function-ға кетеді. */
 
-// Life Hub-пен бір сайт (origin), сондықтан Hub-қа кірген сессия осында да жұмыс істейді.
+// K2Life-пен бір сайт (origin), сондықтан K2Life-қа кірген сессия осында да жұмыс істейді.
 const SB_URL = 'https://lcmnkcpkbkrktediyvpo.supabase.co', SB_KEY = 'sb_publishable_Z0BZxemzhkUPo_lfgxMAbA_9TkVXL2q';
 const sb = supabase.createClient(SB_URL, SB_KEY);
 const ALL = '__all__';
@@ -157,7 +157,7 @@ async function showChat(bookId) {
     <div class="glass sec"><h3>${ic('chat')} ${b ? esc(b.title) : 'Бүкіл кітапхана бойынша чат'}</h3>
       <small style="color:var(--mute)">Чат кітап мәтінінен сұраққа керек үзінділерді тауып, ЖИ-ға жібереді. Мәтіннің қалған бөлігі құрылғыдан шықпайды.</small>
       <div id="idx" style="margin-top:.6rem"></div>
-      ${session ? '' : '<p style="color:var(--warn)">ЖИ жұмыс істеуі үшін алдымен <a href="../">Life Hub</a>-қа кіру керек.</p>'}
+      ${session ? '' : '<p style="color:var(--warn)">ЖИ жұмыс істеуі үшін алдымен <a href="../">K2Life</a>-қа кіру керек.</p>'}
     </div>
     <div class="chat" id="msgs"></div>
     <div class="composer"><textarea id="cIn" rows="2" placeholder="Кітап туралы сұра…"></textarea>
@@ -200,7 +200,7 @@ async function showChat(bookId) {
   let busy = false;
   const send = async () => {
     const q = $('#cIn').value.trim(); if (!q || busy) return;
-    if (!session) return toast('Алдымен Life Hub-қа кір');
+    if (!session) return toast('Алдымен K2Life-қа кір');
     busy = true; $('#cSend').disabled = true; $('#cIn').value = '';
     chat.messages.push({ role: 'user', content: q }); draw();
     try {

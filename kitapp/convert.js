@@ -184,7 +184,7 @@ async function showConvert(b, v, done) {
       <small>Тыңдау мен жылдам оқуға арналған таза кітап: бет нөмірлерісіз, колонтитулсыз, тараулары бөлінген.</small></div></div>
     <div class="glass sec"><div class="steps">${steps.map(([k, t]) => `<div class="step" data-step="${k}"><i></i><span>${t}</span></div>`).join('')}</div>
       <div class="prog"><i id="cf"></i></div><small id="cl" class="muted">Басталуда…</small>
-      ${ai ? '' : `<p class="muted" style="margin-top:.6rem">${ic('info', 14)} ${session ? 'ЖИ тазарту Профильде өшірулі.' : 'ЖИ тазарту үшін Life Hub-қа кір; әзірге тек жергілікті тазарту жасалады.'}</p>`}
+      ${ai ? '' : `<p class="muted" style="margin-top:.6rem">${ic('info', 14)} ${session ? 'ЖИ тазарту Профильде өшірулі.' : 'ЖИ тазарту үшін K2Life-қа кір; әзірге тек жергілікті тазарту жасалады.'}</p>`}
       <div class="row end" style="margin-top:.6rem"><button id="cStop">${ic('x', 16)} Тоқтату</button></div></div>
     <div id="cRev"></div><div id="cRes"></div>`;
   $('#cStop').onclick = () => { ctl.stopped = true; done(); };

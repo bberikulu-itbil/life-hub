@@ -274,7 +274,7 @@ function fromRow(r) {
 const toRow = (k, e) => {
   const { id, ...data } = e;
   if (k !== "tasks") return { id, app: APP_OF[k], data };
-  const { done, ...rest } = data; // «орындалды» — items.done бағанында: Hub пен ассистент те сол бағанды өзгертеді
+  const { done, ...rest } = data; // «орындалды» — items.done бағанында: K2Life пен ассистент те сол бағанды өзгертеді
   return { id, app: APP_OF[k], data: rest, done };
 };
 
