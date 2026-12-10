@@ -130,11 +130,11 @@ Deno.serve(async (req) => {
   // A site artifact: its brief becomes a full page in a second model call, before it is saved or proposed.
   // When that fails, a brief that is not HTML is kept as a document rather than shown as a broken page.
   async function buildSite(args: any, history: any[]) {
-    if (args?.kind !== "site" || typeof args.content !== "string") return;
+    if (!["site", "design"].includes(args?.kind) || typeof args.content !== "string") return;
     try {
-      const r = await callAny(siteMessages(args.content, String(args.name ?? ""), history), []);
+      const r = await callAny(siteMessages(args.content, String(args.name ?? ""), history, args.kind), []);
       const html = extractHtml(r.message?.content);
-      if (html.length > 800) { args.content = html; return; }
+      if (html.length > (args.kind === "design" ? 2000 : 800)) { args.content = html; return; }
     } catch { /* falls through */ }
     if (!extractHtml(args.content)) args.kind = "doc";
   }

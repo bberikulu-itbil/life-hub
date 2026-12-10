@@ -98,12 +98,12 @@ export const TOOLS = [
     },
     required: ["id"],
   }),
-  fn("create_artifact", "Save the answer as a reusable document, table, or HTML page in the user's Artifacts library. Use this only when the user asks to create, save, export, or format an answer as one of these.", {
+  fn("create_artifact", "Save the answer as a reusable document, table, web page or UI design (prototype) in the user's Artifacts library. Use this only when the user asks to create, save, export, or format an answer as one of these.", {
     type: "object",
     properties: {
-      kind: { type: "string", enum: ["doc", "table", "site"], description: "doc for text, table for structured rows, site for a complete HTML page" },
+      kind: { type: "string", enum: ["doc", "table", "site", "design"], description: "doc for text, table for structured rows, site for a complete web page, design for a Figma-like board of app or site screens with a clickable prototype" },
       name: { type: "string", description: "Short readable title in the user's language, no file extension" },
-      content: { type: "string", description: "For doc: text or Markdown. For table: JSON with columns:string[] and rows:string[][]. For site: a detailed brief (purpose, audience, sections, every fact the user gave); the server designs and writes the page from it." },
+      content: { type: "string", description: "For doc: text or Markdown. For table: JSON with columns:string[] and rows:string[][]. For site or design: a detailed brief (purpose, audience, platform, screens or sections, style, every fact the user gave); the server designs and builds it from the brief." },
     },
     required: ["kind", "name", "content"],
   }),
@@ -149,8 +149,8 @@ export function systemPrompt(now: string): string {
     "- The reply may be read aloud: avoid tables, code and markdown symbols unless the user asks for them.",
     "- A message, letter or announcement the user will send to others (parents, students, colleagues) is ready to copy into WhatsApp: plain text without markdown, polite, short, every fact from the context kept exactly (date, time, place), at most one emoji.",
     "- When the user asks to save, add, remember, plan or log something, call the matching tool right away without asking permission. Fill obvious fields yourself: Kazakh translation and an example sentence for an English word, a category for money, real dates for words like 'ертең'.",
-    "- When the user asks to create, save, export or format the answer as a document, table or HTML page, call create_artifact exactly once. For a table, pass valid JSON with columns and rows; for a site, pass a detailed brief, not HTML.",
-    "- Before create_artifact for a site, slides or a longer document, know its purpose, audience, sections, style and the facts to show. If some of these are unknown (for example only 'a site about school'), first call ask_user once with all the questions together: who it is for (single, e.g. the school's official site, a class page, a subject page, an event page), which sections (multi), the style (single), and names, dates or addresses to show (text). When the answers come back, or the user says not to ask, create it right away from what you know; do not ask again.",
+    "- When the user asks to create, save, export or format the answer as a document, table, web page or design, call create_artifact exactly once. A prototype, mockup, app or site design, UI or «Figma-like» screens is kind design; a working web page is kind site. For a table, pass valid JSON with columns and rows; for a site or design, pass a detailed brief, not HTML.",
+    "- Before create_artifact for a site, design, slides or a longer document, know its purpose, audience, sections or screens, style and the facts to show (for a design also the platform: phone app, web app or site). If some of these are unknown (for example only 'a site about school'), first call ask_user once with all the questions together: who it is for (single, e.g. the school's official site, a class page, a subject page, an event page), which sections (multi), the style (single), and names, dates or addresses to show (text). When the answers come back, or the user says not to ask, create it right away from what you know; do not ask again.",
     "- After create_artifact, say in one short sentence what you made and that it is in Артефактілер.",
     "- One message may need several tools (for example an expense and a task): call all of them.",
     "- To answer questions about saved data, call list_items first and never invent records. For money questions use the totals it returns.",
@@ -276,9 +276,9 @@ export async function runTool(db: any, name: string, args: any, today = "", owne
   }
   if (name === "create_artifact") {
     const kind = String(args?.kind ?? "").trim();
-    if (!["doc", "table", "site"].includes(kind)) return { error: "kind must be doc, table or site" };
+    if (!["doc", "table", "site", "design"].includes(kind)) return { error: "kind must be doc, table, site or design" };
     const nameText = String(args?.name ?? "").trim().slice(0, 160);
-    const raw = String(args?.content ?? "").trim().slice(0, 40000);
+    const raw = String(args?.content ?? "").trim().slice(0, kind === "site" || kind === "design" ? 150000 : 40000); // a page or board is long
     if (!nameText) return { error: "missing: name" };
     if (!raw) return { error: "missing: content" };
     const data: Record<string, unknown> = { kind, name: nameText, content: raw, at: Date.now() };
@@ -331,19 +331,50 @@ export async function runTool(db: any, name: string, args: any, today = "", owne
 }
 
 // The tool-calling loop: ask the model, run the tools it calls, repeat until it answers in text.
-// Sites: the chat model writes only a brief; a second call with these rules writes the page, so the page is not
-// squeezed into a tool argument by a model busy with the conversation.
+// Sites and designs: the chat model writes only a brief; a second call with these rules writes the page, so the page
+// is not squeezed into a tool argument by a model busy with the conversation. The Kazakh version of this design
+// theory, for people, is docs/design-theory.md; keep the two in step.
+export const DESIGN_THEORY = [
+  "Design theory to apply (decide with it; never print these names on the page unless asked):",
+  "- Gestalt: proximity groups related items (tight spacing inside a group, wide between groups); similarity (same look = same role); common region (cards); continuity and alignment lines; closure; figure-ground (content clearly on its background); focal point.",
+  "- CRAP: contrast (if two things differ, make them clearly different), repetition (reuse styles, components), alignment (everything sits on a grid line), proximity.",
+  "- Visual hierarchy: one primary focus per screen; rank by size, weight, colour, position and space; the reading path follows the F-pattern for text-heavy pages and the Z-pattern for landing pages; the most important action is the most visible (von Restorff), only one primary button per view.",
+  "- Grid and space: 8-pt spacing scale (4, 8, 12, 16, 24, 32, 48, 64, 96); 12-column grid on desktop, 4 on mobile, max content width ~1200px; generous white space (macro between sections 64–120px, micro inside components); rule of thirds and the golden ratio (1:1.618) for hero and image proportions.",
+  "- Typography: at most two families (a display + a text face, or one family in several weights); a modular type scale (ratio 1.25 or 1.333: 14, 16, 20, 25, 31, 39, 49); body 16–18px, line-height 1.5–1.7 for text and 1.1–1.25 for headings; line length 45–75 characters; left-aligned text; letter-spacing slightly negative on large headings, positive on small caps labels; clear weight contrast (400 vs 700).",
+  "- Colour: 60-30-10 (dominant neutral, secondary, accent); harmony from colour theory (monochromatic, analogous, complementary, split-complementary, triadic) chosen to fit the mood (blue trust, green growth, orange energy, purple creativity, red urgency); tints and shades of one hue instead of many hues; semantic colours (success, warning, danger, info); WCAG contrast at least 4.5:1 for text, 3:1 for large text and UI parts; never colour alone to carry meaning; a dark mode with desaturated colours if asked.",
+  "- Usability laws: Fitts (big, close targets; touch targets at least 44×44px); Hick (few choices per step, progressive disclosure); Jakob (follow familiar patterns: logo top left, nav top or bottom tab bar, search with a magnifier); Miller (chunk information in groups of 5–7); Tesler (the system absorbs complexity); Doherty (respond in under 400 ms, show feedback); serial position (key items first and last); aesthetic-usability effect (polish earns trust); peak-end rule (a pleasant finish to flows).",
+  "- Norman and Nielsen: affordances and signifiers (buttons look pressable, links look like links), feedback for every action, constraints and mapping; Nielsen's 10 heuristics: visible status, match the real world, user control (undo, back), consistency and standards, error prevention, recognition over recall, flexibility, minimalist design, helpful error messages, help.",
+  "- Components and systems: atomic design (atoms → molecules → organisms → templates → pages); design tokens as CSS variables (colour, type, space, radius, shadow); every interactive part has default, hover, focus-visible, active and disabled states; consistent radius (e.g. 8/12/16) and an elevation scale of soft shadows.",
+  "- Accessibility (POUR): semantic HTML (header, nav, main, section, footer, button), one h1 then ordered headings, alt text, labels for inputs, visible focus rings, keyboard reachable, prefers-reduced-motion respected, language attribute set.",
+  "- Motion: purposeful and quick (150–300 ms, ease-out to enter, ease-in to leave), animate transform and opacity only, no autoplay distractions.",
+  "- Responsive: mobile first; breakpoints around 640, 768, 1024, 1280px; fluid type with clamp(); images and grids that reflow; navigation collapses to a menu or tab bar.",
+  "- Style schools to borrow from when they fit: Swiss/International (grid, strong type, asymmetry), Bauhaus (geometry, primary colours, form follows function), Dieter Rams (less but better, honest, unobtrusive), Material Design (elevation, clear states), Apple HIG (clarity, deference, depth), flat and soft-neumorphic or glass only with care for contrast, editorial (big type, columns).",
+  "- Content design: headlines say the benefit, buttons are verbs (Тіркелу, Жазылу), short paragraphs, scannable lists, numbers and facts over adjectives, one idea per section, trust signals (contacts, results, testimonials) near the call to action.",
+].join("\n");
 const SITE_RULES = [
-  "You are a skilled web designer. Write one complete, self-contained, responsive HTML5 page: inline <style>, a little inline <script> only if it helps (menu toggle, tabs), no external files except an optional Google Font, no images from the web (use CSS gradients, emoji or inline SVG).",
-  "Structure: a sticky header with the name and anchor navigation, a hero with a clear heading, a short lead and a call to action, then 4–6 sections that fit the brief (cards, lists, schedule, timeline, tiles with SVG or emoji, FAQ, contacts), and a footer.",
+  "You are a senior web designer. Write one complete, self-contained, responsive HTML5 page: inline <style>, a little inline <script> only if it helps (menu toggle, tabs, accordion), no external files except an optional Google Font, no images from the web (use CSS gradients, emoji or inline SVG illustrations).",
+  "Structure: a sticky header with the name and anchor navigation, a hero with a clear heading, a short lead and one primary call to action, then 4–6 sections that fit the brief (cards, lists, schedule, timeline, tiles with SVG or emoji, FAQ, contacts), and a footer.",
   "Content: real, specific text written from the brief and the conversation, in the user's language (Kazakh by default: correct literary Kazakh with Kazakh letters). No lorem ipsum. A fact you do not know (phone, address, names) goes in square brackets, like [мекенжай].",
-  "Look: a modern, coherent palette with CSS variables, system font stack, generous spacing, rounded cards with soft shadows, good contrast, hover states, a mobile layout via media queries, smooth scrolling.",
+  "Build: design tokens as CSS variables at :root (palette, type scale, spacing, radius, shadow), a system font stack or one Google Font, a mobile layout via media queries, smooth scrolling, focus-visible styles.",
+  DESIGN_THEORY,
   "Return only the HTML document, starting with <!DOCTYPE html>.",
 ].join("\n");
-export function siteMessages(brief: string, name: string, history: any[] = []) {
+// Designs: a Figma-like board of screens for an app or a site, with a design-system panel and a clickable prototype.
+const DESIGN_RULES = [
+  "You are a senior product (UI/UX) designer. Produce a Figma-like design board as one complete, self-contained HTML5 page: inline <style> and <script>, no external files except an optional Google Font, no images from the web (inline SVG, CSS gradients, emoji).",
+  "Board: a light neutral canvas with a subtle dot grid, a slim top bar with the project name, the frame count and a «Прототип» button. Frames sit side by side in a horizontally scrollable row, each with a small grey label above (e.g. «01 · Басты бет»). An app gets phone frames 390×844 with rounded corners and a status bar; a site gets desktop frames 1440 wide scaled to fit (transform: scale) plus one 390-wide mobile frame of the home page.",
+  "Screens: 3–6 screens covering the main user flow (for example onboarding, home, list, detail, form, success). Each is a real, finished UI with realistic content in the user's language: navigation (top bar or bottom tab bar), cards, lists, inputs, buttons, empty or success states. Consistent components across screens.",
+  "Prototype: elements that lead somewhere carry data-go=\"<frame id>\". The «Прототип» button (and clicking any data-go element) opens a full-size view of one frame centred on a dark backdrop with a quick slide or fade transition; data-go elements navigate inside it; Esc, a «← Тақта» button or clicking the backdrop returns to the board.",
+  "Design system panel below the frames: colour swatches with hex and role (primary, secondary, accent, neutrals, success, warning, danger), the type scale with sizes and weights, the spacing scale, radius and shadow tokens, and the component states (button primary/secondary/disabled, input default/focus/error, chip, card).",
+  "Annotations: 3–6 small numbered callouts on the frames, listed beside the design system, each one line on a design decision and the principle behind it (for example «Негізгі батырма жалғыз әрі ең жарқын — көрнекі иерархия»).",
+  "Content and language: Kazakh by default, correct literary Kazakh; unknown facts in square brackets.",
+  DESIGN_THEORY,
+  "Return only the HTML document, starting with <!DOCTYPE html>.",
+].join("\n");
+export function siteMessages(brief: string, name: string, history: any[] = [], kind = "site") {
   const said = history.filter((m) => m?.role === "user" && typeof m.content === "string").slice(-6).map((m) => m.content.slice(0, 1500)).join("\n---\n");
   return [
-    { role: "system", content: SITE_RULES },
+    { role: "system", content: kind === "design" ? DESIGN_RULES : SITE_RULES },
     { role: "user", content: `Page: ${name}\nBrief:\n${String(brief).slice(0, 6000)}${said ? `\n\nWhat the user said in the chat:\n${said}` : ""}` },
   ];
 }

@@ -1337,6 +1337,18 @@ const SKILL_SEEDS = [
 Бүгіннен бастап алдағы 30 күндегілерін күні бойынша ретте: аты, күні, неше жасқа толады (туған жылы болса).
 Әрқайсысына бір қысқа сыйлық идеясын қос.
 Ешкім табылмаса, соны айт және кестеге туған күн бағанын қосуды ұсын.` },
+  { cmd: "сайт", name: "Сайт жасау", mark: "Са", icon: "web", version: 1, color: "#3b6ef5", about: "Дизайн теориясымен жасалған толық, бейімделгіш веб-бет", scope: [], md:
+`Толық веб-бет жаса да, create_artifact арқылы kind "site" етіп Артефактілерге сақта.
+1. Алдымен керегін анықта: кімге арналған, мақсаты (таныстыру, жазылу, сату, ақпарат), қандай бөлімдер, стиль мен түс, көрсетілетін нақты деректер (атау, мекенжай, телефон, күндер). Білмегендерін ask_user арқылы бір картада бірден сұра.
+2. content өрісіне HTML емес, толық бриф жаз: мақсат, аудитория, бөлімдер реті, әр бөлімнің мазмұны, стиль, түстер, барлық нақты дерек.
+3. Сервер бетті дизайн теориясымен жасайды: көрнекі иерархия, 8-пункт тор, модульдік қаріп шкаласы, 60-30-10 түс ережесі, жалғыз негізгі батырма, мобильге бейім, WCAG контрасты.
+Соңында не жасалғанын бір сөйлеммен айт.` },
+  { cmd: "дизайн", name: "Дизайн және прототип", mark: "Ди", icon: "layers", version: 1, color: "#0f766e", about: "Қосымша не сайт экрандары: Figma сияқты тақта және прототип", scope: [], md:
+`Қосымшаның не сайттың UI дизайнын жаса да, create_artifact арқылы kind "design" етіп Артефактілерге сақта.
+1. Алдымен керегін анықта: платформа (телефон қосымшасы, веб-қосымша, сайт), кімге арналған, негізгі әрекет жолы (қандай экрандар), стиль (минимал, жарқын, ресми, ойын сияқты), бренд түсі. Білмегендерін ask_user арқылы бір картада бірден сұра.
+2. content өрісіне толық бриф жаз: платформа, 3–6 экранның аты мен әрқайсысының мазмұны, экрандар арасындағы өту жолы, стиль, түстер, нақты мәтіндер.
+3. Сервер Figma сияқты тақта жасайды: қатар тұрған экрандар, «Прототип» батырмасымен басып өту, дизайн жүйесі (түстер, қаріп шкаласы, аралықтар, компонент күйлері) және әр шешімнің қай қағидаға сүйенетінін түсіндіретін нөмірлі ескертпелер (Гештальт, Фиттс, Хик, Якоб заңдары, Нильсен эвристикасы).
+Соңында не жасалғанын бір сөйлеммен айт.` },
   { cmd: "қысқа", name: "Қысқаша мазмұн", mark: "Қ", icon: "file", version: 2, color: "#3b6ef5", about: "Мәтінді 5 тармақпен және бір негізгі оймен", scope: [], md:
 `Мен берген мәтінді не тақырыпты 5 тармақпен қысқаша жеткіз, әр тармақ бір сөйлем.
 Соңында «Негізгі ой:» деп бір сөйлем қос.
@@ -1363,9 +1375,14 @@ async function migrateSeedSkills() {
     row.data = { ...row.data, ...seed, on: row.data.on !== false, order: row.data.order ?? seed.order };
     await save(row);
   }
-  // /жоспар was added after the first seed migration; add it without reviving any user-deleted older skill.
-  if (store.get(seeded("hub.skillsSeeded")) && !of("hub_skill", (d) => d.cmd === "жоспар").length) {
-    const seed = seeds.get("жоспар"); if (seed) await create("hub_skill", { ...seed, on: true, order: skills().length, seed: true });
+  // Skills added after the first seed arrive once per account; one the user deleted later stays deleted.
+  if (!store.get(seeded("hub.skillsSeeded"))) return;
+  const key = seeded("hub.lateSeeds"), done = store.get(key, []);
+  for (const cmd of ["жоспар", "сайт", "дизайн"]) {
+    if (done.includes(cmd)) continue;
+    const seed = seeds.get(cmd);
+    if (seed && !of("hub_skill", (d) => d.cmd === cmd).length) await create("hub_skill", { ...seed, on: true, order: skills().length, seed: true });
+    done.push(cmd); store.set(key, done);
   }
 }
 // The data a skill reads: whole projects (their tables and notes) and spaces (read through list_items).
@@ -1576,14 +1593,14 @@ document.addEventListener("input", (e) => {
 /* ---------- «+» мәзірі ---------- */
 function renderPlus() {
   const soon = `<em class="soon">${esc(t("жақында"))}</em>`;
-  const make = [["doc", "#0a7586", "Құжат", "Хат, жоспар немесе нұсқаулық"], ["table", "#0d7a52", "Кесте", "Жолдар мен бағандар түрінде"], ["site", "#3b6ef5", "HTML бет", "Ашып көруге болатын веб-бет"],
+  const make = [["doc", "#0a7586", "Құжат", "Хат, жоспар немесе нұсқаулық"], ["table", "#0d7a52", "Кесте", "Жолдар мен бағандар түрінде"], ["site", "#3b6ef5", "HTML бет", "Ашып көруге болатын веб-бет"], ["design", "#0f766e", "Дизайн, прототип", "Қосымша не сайт экрандары, Figma сияқты"],
     ["image", "#be2f63", "Сурет салу", "Фото сапалы растрлы сурет"], ["vector", "#c2410c", "Векторлы сурет", "Логотип, иконка, плакат: SVG"], ["slides", "#6646d6", "Слайдтар", "Суреттері өзі салынған презентация"]];
   $("plus-pick").innerHTML = `<div class="sp-h">${esc(t("Қосу"))}</div><div class="plus-grid">
       <button type="button" role="menuitem" disabled>${ic("image", 20)}<span>${esc(t("Сурет"))}</span><em>${esc(t("жақында"))}</em></button>
       <button type="button" role="menuitem" disabled>${ic("camera", 20)}<span>${esc(t("Камера"))}</span><em>${esc(t("жақында"))}</em></button>
       <button type="button" role="menuitem" id="plus-file">${ic("file", 20)}<span>${esc(t("Файл"))}</span><em style="color:var(--mute);font-weight:400">${esc(t("мәтін, CSV"))}</em></button></div>
     <div class="sp-h">${esc(t("Жасау"))}</div>`
-    + make.map(([i, c, n, s]) => { const active = ["doc", "table", "site"].includes(i); return `<button type="button" class="sp-o" role="menuitem" ${active ? `data-make-art="${i}"` : "disabled"}><span class="smark" style="background:${c}">${ic(i === "doc" ? "file" : i, 18)}</span><span><b>${esc(t(n))}</b><small>${esc(t(s))}</small></span>${active ? "" : soon}</button>`; }).join("");
+    + make.map(([i, c, n, s]) => { const active = ["doc", "table", "site", "design"].includes(i); return `<button type="button" class="sp-o" role="menuitem" ${active ? `data-make-art="${i}"` : "disabled"}><span class="smark" style="background:${c}">${ic(i === "doc" ? "file" : i === "design" ? "layers" : i, 18)}</span><span><b>${esc(t(n))}</b><small>${esc(t(s))}</small></span>${active ? "" : soon}</button>`; }).join("");
 }
 function togglePlus(open = $("plus-pick").hidden) {
   if (open) { renderPlus(); $("skill-pick").hidden = true; }
@@ -1594,7 +1611,7 @@ $("plus").addEventListener("click", () => togglePlus());
 $("plus-pick").addEventListener("click", (e) => {
   if (e.target.closest("#plus-file")) { togglePlus(false); $("file-in").click(); return; }
   const b = e.target.closest("[data-make-art]"); if (!b) return;
-  const kind = b.dataset.makeArt, labels = { doc: "құжат", table: "кесте", site: "HTML бет" };
+  const kind = b.dataset.makeArt, labels = { doc: "құжат", table: "кесте", site: "HTML бет", design: "дизайн прототипі (Figma сияқты экрандар)" };
   togglePlus(false); $("input").value = `Осы тапсырма бойынша ${labels[kind]} жаса да, нәтижені Артефактілерге сақта. create_artifact құралын қолдан.\n\n`;
   grow(); composerBtns(); $("input").focus();
 });
@@ -1612,7 +1629,7 @@ $("file-in").addEventListener("change", async (e) => {
 /* ---------- Артефактілер ---------- */
 // hub_artifact {kind: doc|table|site, name, content, columns?, rows?, chat?, at}.
 const ART_KINDS = { image: ["Сурет", "image", "linear-gradient(135deg,#f6c56b,#be2f63)"], vector: ["Вектор", "vector", "radial-gradient(circle at 50% 55%,#0d7a52 0 30%,#e8f5ef 31%)"],
-  site: ["HTML бет", "web", "linear-gradient(135deg,#3b6ef5,#6646d6)"], slides: ["Слайд", "slides", "repeating-linear-gradient(0deg,#ede9fb 0 18px,#fff 18px 36px)"], doc: ["Құжат", "file", "linear-gradient(#fff,#f1f3f8)"], table: ["Кесте", "table", "linear-gradient(135deg,#d1fae5,#0d7a52)"] };
+  site: ["HTML бет", "web", "linear-gradient(135deg,#3b6ef5,#6646d6)"], design: ["Дизайн", "layers", "linear-gradient(135deg,#0f766e,#5eead4)"], slides: ["Слайд", "slides", "repeating-linear-gradient(0deg,#ede9fb 0 18px,#fff 18px 36px)"], doc: ["Құжат", "file", "linear-gradient(#fff,#f1f3f8)"], table: ["Кесте", "table", "linear-gradient(135deg,#d1fae5,#0d7a52)"] };
 let artFilter = "all";
 function renderArtifacts(v) {
   const all = of("hub_artifact").sort((a, b) => (b.data.at || 0) - (a.data.at || 0)), list = artFilter === "all" ? all : all.filter((a) => a.data.kind === artFilter);
@@ -1625,7 +1642,7 @@ function renderArtifacts(v) {
 }
 function artifactHtml(d) {
   const escHtml = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  if (d.kind === "site") return String(d.content || d.html || "");
+  if (d.kind === "site" || d.kind === "design") return String(d.content || d.html || "");
   if (d.kind === "table") {
     const cols = Array.isArray(d.columns) ? d.columns : [], rows = Array.isArray(d.rows) ? d.rows : [];
     return `<!doctype html><meta charset="utf-8"><title>${escHtml(d.name)}</title><style>body{font:15px system-ui;margin:32px;color:#182235}table{border-collapse:collapse;width:100%;max-width:900px}th,td{border:1px solid #d8dee9;padding:10px;text-align:left}th{background:#eef4f8}</style><h1>${escHtml(d.name)}</h1><table><thead><tr>${cols.map((x) => `<th>${escHtml(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${escHtml(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -1634,7 +1651,7 @@ function artifactHtml(d) {
 }
 function artifactFile(d) {
   const safe = String(d.name || "artifact").replace(/[\\/:*?"<>|]+/g, "-").trim() || "artifact";
-  if (d.kind === "site") return { name: `${safe}.html`, type: "text/html;charset=utf-8", text: String(d.content || d.html || "") };
+  if (d.kind === "site" || d.kind === "design") return { name: `${safe}.html`, type: "text/html;charset=utf-8", text: String(d.content || d.html || "") };
   if (d.kind === "table") {
     const cell = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
     const rows = [d.columns || [], ...(d.rows || [])].map((r) => (Array.isArray(r) ? r : []).map(cell).join(","));
