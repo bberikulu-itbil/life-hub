@@ -300,6 +300,23 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .ac-body { padding: .8rem .95rem .95rem; display: grid; gap: .6rem; } .ac-name { font-size: 1.05rem; } .ac-meta { color: var(--mute); font-size: .84rem; margin-top: -.5rem; }
 .ac-acts { display: flex; gap: .45rem; } .ac-acts .btn { flex: 1; padding: .55rem .7rem; } .ac-acts .icon-btn { border: 1px solid var(--line); border-radius: 14px; }
 .ac-sugg { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0 .95rem .95rem; } .ac-sugg button { padding: .38rem .75rem; border-radius: 99px; border: 1px solid var(--line); background: transparent; font-size: .84rem; }
+/* Windows қосымшасы: файлдар мен терминал */
+.files { display: grid; gap: .8rem; }
+.f-bar { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; } .f-path { flex: 1; min-width: 0; display: flex; align-items: center; gap: .35rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f-main { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: .8rem; min-height: 320px; }
+.f-list { border-radius: var(--r-card); padding: .4rem; display: grid; align-content: start; gap: 2px; max-height: 460px; overflow-y: auto; }
+.f-list .item { display: flex; align-items: center; gap: .5rem; padding: .45rem .55rem; border: 0; border-radius: 10px; background: none; text-align: left; color: var(--ink); }
+.f-list .item:hover, .f-list .item.on { background: color-mix(in srgb, var(--ink) 7%, transparent); } .f-list .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .f-list small { color: var(--mute); font-size: .76rem; }
+.f-list p { margin: .5rem; font-size: .88rem; }
+.f-view { border-radius: var(--r-card); display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.f-head { display: flex; align-items: center; gap: .4rem; padding: .45rem .5rem .45rem .9rem; border-bottom: 1px solid var(--line); } .f-head .sp { flex: 1; }
+.f-text { flex: 1; min-height: 320px; border: 0; border-radius: 0; resize: none; padding: .8rem .9rem; font: 13.5px/1.55 ui-monospace, Consolas, monospace; background: transparent; }
+.f-empty { margin: auto; padding: 2rem; text-align: center; }
+.term { border-radius: var(--r-card); padding: .8rem .9rem; display: grid; gap: .5rem; }
+.term h3 { font-size: 1rem; display: flex; align-items: center; gap: .4rem; } .term h3 small { color: var(--mute); font-weight: 400; font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-out { margin: 0; max-height: 280px; min-height: 90px; overflow: auto; padding: .7rem .8rem; border-radius: 12px; background: #1b2030; color: #dfe6f3; font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.term-in { display: flex; align-items: center; gap: .5rem; } .term-in span { font: 600 13px ui-monospace, Consolas, monospace; color: var(--mute); } .term-in input { flex: 1; min-width: 0; font: 13.5px ui-monospace, Consolas, monospace; }
+@media (max-width: 720px) { .f-main { grid-template-columns: 1fr; } .f-list { max-height: 220px; } }
 @media (prefers-reduced-motion: reduce) { .act *, .rs.now .rs-i, .sheet, .ask-note { animation: none !important; } }
 .arts { max-width: 900px; margin: 0 auto; display: grid; gap: .9rem; }
 .art-filter { display: flex; gap: .4rem; flex-wrap: wrap; }
@@ -697,6 +714,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
                 <div class="tools" id="brief-tools"></div>
               </section>
             </div>
+            <div class="pane" data-pane="desktop" hidden><section class="card glass" id="desk-pane"></section></div>
             <div class="pane" data-pane="account" hidden>
               <section class="card glass">
                 <h2>Аккаунт</h2>
@@ -746,6 +764,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
 <div class="sheet-scrim" id="ask-scrim" hidden></div>
 <section class="sheet glass-2" id="ask-sheet" role="dialog" aria-modal="true" aria-labelledby="ask-h" hidden></section>
 <div class="ask-note glass-2" id="ask-note" role="status" hidden></div>
+<div class="ask-note glass-2" id="desk-note" role="status" hidden></div>
 <div class="pop glass-2" id="msg-menu" role="menu" aria-label="Хабарлама туралы" hidden></div>
 <div class="vmode" id="vmode" role="dialog" aria-modal="true" aria-label="Дауыс ассистенті" data-state="idle" hidden>
   <div class="vm-top">
@@ -1090,7 +1109,7 @@ function renderTop() {
   else if (S.kind === "space") { title = `${logoHtml(APPS[S.id].brand, 28)}<span>${APPS[S.id].name}</span>`; tabs = [["chat", "Чат"], ["records", "Жазбалар"], ["memory", "Жад"]]; }
   else if (p) {
     title = `${pIcon(p, 28)}<span class="crumb">${c ? `<button type="button" data-project="${p.id}">${esc(p.data.name)}</button><span class="sep">›</span><span class="cur">${esc(c.data.name)}</span>` : `<span class="cur">${esc(p.data.name)}</span>`}</span>`;
-    tabs = [["chat", "Чаттар"], ["data", "Деректер"], ["notes", "Жазбалар"], ["config", "Баптау"]];
+    tabs = [["chat", "Чаттар"], ["data", "Деректер"], ["notes", "Жазбалар"], ...(desk ? [["files", "Файлдар"]] : []), ["config", "Баптау"]];
   }
   $("title").innerHTML = title;
   const acts = $("top-acts"), fc = S.kind === "chat" && rowById(S.id);
@@ -1120,7 +1139,7 @@ function render() {
   else if (S.kind === "artifacts") renderArtifacts(v);
   else if (S.kind === "apps") renderApps(v);
   else if (S.kind === "space") ({ chat: renderSpaceChat, records: renderRecords, memory: renderMemory })[S.tab](v);
-  else if (S.kind === "project") ({ chat: renderProjectChats, data: renderData, notes: renderNotes, config: renderProjectConfig })[S.tab](v);
+  else if (S.kind === "project") ({ chat: renderProjectChats, data: renderData, notes: renderNotes, files: renderFiles, config: renderProjectConfig })[S.tab](v);
   if (S.tab === "chat") $("scroll").scrollTop = $("scroll").scrollHeight; else if (!render.keep) $("scroll").scrollTop = 0;
   if (trActive) trTree(document.body);
   askNote();
@@ -1894,6 +1913,150 @@ document.addEventListener("click", (e) => {
   }
   const sg = e.target.closest("[data-art-sugg]"); if (!sg) return;
   $("input").value = `«${sg.dataset.artName}»: ${sg.dataset.artSugg.toLowerCase()} `; grow(); composerBtns(); $("input").focus();
+});
+
+/* ---------- Windows қосымшасы: көпір, файлдар, терминал, сақтық көшірме, жаңарту ---------- */
+// Inside the K2Life.ai Windows app (WebView2, desktop/src/K2Life.cs) the page talks to the host: project folders
+// under Documents\K2Life, a terminal whose every command the host confirms in its own dialog, file changes for
+// server backups, and app updates. In a browser `desk` is null and none of this shows.
+const desk = (() => {
+  const w = window.chrome?.webview; if (!w) return null;
+  const waits = new Map(), on = {}; let n = 0;
+  w.addEventListener("message", (e) => {
+    const m = e.data || {};
+    if (m.id && waits.has(m.id)) { const [ok, no] = waits.get(m.id); waits.delete(m.id); m.ok ? ok(m.result) : no(new Error(m.error || "қате")); }
+    else if (m.event) on[m.event]?.(m);
+  });
+  return { on, call: (cmd, args = {}) => new Promise((ok, no) => { const id = "d" + ++n; waits.set(id, [ok, no]); w.postMessage({ id, cmd, ...args }); }) };
+})();
+let deskInfo = null, deskUpdate = null;
+const deskBackup = { n: 0, at: 0, error: "" };
+// The project's folder name is fixed on first use, so renaming the project does not lose its files.
+const folderOf = (p) => p.data.folder || String(p.data.name || "Жоба").replace(/[\\/:*?"<>|]+/g, "-").replace(/^[.\s]+/, "").trim().slice(0, 80) || "Жоба";
+async function deskStart() {
+  if (!desk) return;
+  deskInfo = await desk.call("info").catch(() => null);
+  if (deskInfo?.update) deskOffer(deskInfo.update);
+  desk.on.update = deskOffer;
+  desk.on.changed = (m) => { backupQ = backupQ.then(() => backupFile(m)).catch((e) => { deskBackup.error = e.message; }); };
+}
+function deskOffer(u) {
+  deskUpdate = u; const box = $("desk-note");
+  box.innerHTML = `<span class="ask-ic">${ic("download", 18)}</span><div class="an-main"><b>K2Life.ai ${esc(u.version)} шықты</b><small>${esc(u.notes || "Жаңа нұсқаны орнатуға болады.")}</small></div>
+    <div class="an-acts"><button class="btn primary sm" type="button" data-desk-update>${ic("download", 15)}Жаңарту</button><button class="btn ghost sm" type="button" data-desk-later>Кейін</button></div>`;
+  box.hidden = false;
+}
+// Backups: every saved file goes to Storage (bucket «backups»), the last BACKUP_KEEP versions of each are kept.
+// Keys are base64url, since Storage keys take no Kazakh letters.
+const BACKUP_KEEP = 10;
+let backupQ = Promise.resolve();
+const b64u = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function backupFile(m) {
+  if (!H.uid) return;
+  const r = await desk.call("read", { project: m.project, path: m.path });
+  const body = r.text != null ? new Blob([r.text], { type: "text/plain;charset=utf-8" }) : new Blob([Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0))]);
+  const dir = `${H.uid}/${b64u(m.project)}/${b64u(m.path)}`, st = sb.storage.from("backups");
+  const up = await st.upload(`${dir}/${Date.now()}`, body, { upsert: false });
+  if (up.error) throw up.error;
+  const { data: old } = await st.list(dir, { limit: 100, sortBy: { column: "name", order: "desc" } });
+  const extra = (old || []).slice(BACKUP_KEEP).map((o) => `${dir}/${o.name}`);
+  if (extra.length) await st.remove(extra);
+  Object.assign(deskBackup, { n: deskBackup.n + 1, at: Date.now(), error: "" });
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-desk-update], [data-desk-later], [data-desk-reveal], [data-desk-root], [data-desk-check]"); if (!b) return;
+  if (b.dataset.deskLater !== undefined) { $("desk-note").hidden = true; return; }
+  if (b.dataset.deskReveal !== undefined) return desk.call("reveal", {}).catch((err) => toast(err.message));
+  if (b.dataset.deskRoot !== undefined) { const root = await desk.call("pick_root").catch((err) => toast(err.message)); if (root && deskInfo) { deskInfo.root = root; renderDeskPane(); } return; }
+  if (b.dataset.deskCheck !== undefined) { b.disabled = true; const u = await desk.call("check_update").catch(() => null); b.disabled = false; u ? deskOffer(u) : toast("Соңғы нұсқа орнатылған"); return; }
+  b.disabled = true; b.innerHTML = `${ic("download", 15)}Жүктеп жатырмын…`;
+  desk.call("update").catch((err) => { b.disabled = false; b.textContent = "Қайталау"; toast("Жаңартылмады: " + err.message); }); // the app restarts itself
+});
+// Settings → Windows қосымшасы: the download in a browser, the folder, version and backups inside the app.
+async function renderDeskPane() {
+  const box = $("desk-pane");
+  if (!desk) {
+    box.innerHTML = `<h2>Windows қосымшасы</h2><p class="hint">K2Life.ai-ды компьютерге орнат: жобалар Құжаттар\\K2Life папкасында сақталады, файлдарды осы жерден ашып өңдейсің, терминалдағы әр команда сенің рұқсатыңмен орындалады. Өзгерген файлдар серверге сақтық көшірме болып кетеді. Жаңа нұсқа шыққанда қосымшаның өзі ұсынады.</p><div class="acts" id="desk-dl"><span class="muted">Тексеріп жатырмын…</span></div>`;
+    const v = await fetch("desktop/version.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    $("desk-dl").innerHTML = v?.zip ? `<a class="btn primary" href="${esc(v.zip)}" download>${ic("download", 16)}Windows-қа жүктеу · ${esc(v.version)}</a><small class="muted">Zip-ті аш, K2Life.exe-ні іске қос: орнатуды өзі ұсынады. Windows 10/11, 64-бит.</small>` : `<span class="muted">Әзірге жарияланған нұсқа жоқ.</span>`;
+    return;
+  }
+  const i = deskInfo || {};
+  box.innerHTML = `<h2>Windows қосымшасы <small>нұсқа ${esc(i.version || "?")}</small></h2>
+    <div class="tool"><span class="nm">Жобалар папкасы<small>${esc(i.root || "")}</small></span><button class="btn ghost sm" type="button" data-desk-reveal>${ic("ext", 15)}Ашу</button><button class="btn ghost sm" type="button" data-desk-root>Өзгерту</button></div>
+    <div class="tool"><span class="nm">Сақтық көшірме<small>${deskBackup.error ? "Қате: " + esc(deskBackup.error) : deskBackup.at ? `Осы сеанста ${deskBackup.n} файл, соңғысы ${new Date(deskBackup.at).toLocaleTimeString()}` : "Файл өзгергенде серверге өзі кетеді, әр файлдың соңғы 10 нұсқасы сақталады."}</small></span></div>
+    <div class="tool"><span class="nm">Жаңарту<small>${deskUpdate ? `${esc(deskUpdate.version)} нұсқасы дайын` : "Жаңа нұсқа шыққанда осында және жоғарғы жолақта ұсынылады."}</small></span>${deskUpdate ? `<button class="btn primary sm" type="button" data-desk-update>Жаңарту</button>` : `<button class="btn ghost sm" type="button" data-desk-check>Тексеру</button>`}</div>`;
+}
+// Project → Файлдар: the folder on disk, a text editor and the terminal.
+const termLog = {};
+let fileOpen = null; // {path, text | binary, dirty}
+async function renderFiles(v) {
+  if (!desk) { S.tab = "chat"; return renderProjectChats(v); }
+  const p = proj();
+  if (renderFiles.p !== p.id) { renderFiles.p = p.id; S.fdir = ""; fileOpen = null; } // another project: its own folder
+  if (!p.data.folder) { p.data.folder = folderOf(p); save(p); }
+  const dir = S.fdir || "", f = p.data.folder;
+  v.innerHTML = `<div class="files">
+    <div class="f-bar"><button class="icon-btn soft" type="button" data-f-up aria-label="Жоғары" ${dir ? "" : "disabled"}>${ic("back", 17)}</button><span class="f-path">${ic("file", 15)}${esc(f)}${dir ? " / " + esc(dir.replace(/\//g, " / ")) : ""}</span>
+      <button class="btn ghost sm" type="button" data-f-new>${ic("plus", 15)}Файл</button><button class="btn ghost sm" type="button" data-f-reveal>${ic("ext", 15)}Папканы ашу</button></div>
+    <div class="f-main"><nav class="f-list glass" id="f-list" aria-label="Файлдар"><p class="muted">Жүктеп жатырмын…</p></nav><section class="f-view glass" id="f-view"></section></div>
+    <section class="term glass"><h3>${ic("hash", 16)}Терминал <small>PowerShell · ${esc(f)}${dir ? "\\" + esc(dir.replace(/\//g, "\\")) : ""}</small></h3>
+      <pre class="term-out" id="term-out" aria-live="polite">${esc(termLog[p.id] || "Команда жаз. Әрқайсысын K2Life өз терезесінде растатады.\n")}</pre>
+      <form class="term-in" id="term-form"><span aria-hidden="true">PS&gt;</span><input id="term-cmd" autocomplete="off" spellcheck="false" placeholder="мысалы: dir" aria-label="Команда"><button class="btn primary sm" type="submit">Орында</button></form></section></div>`;
+  $("term-out").scrollTop = 1e9;
+  drawFile();
+  try {
+    const list = await desk.call("list", { project: f, path: dir });
+    if (!$("f-list")) return;
+    $("f-list").innerHTML = list.length ? list.map((x) => `<button class="item${fileOpen?.path === (dir ? dir + "/" : "") + x.name ? " on" : ""}" type="button" data-f-item="${esc(x.name)}" data-dir="${x.dir ? 1 : ""}">${ic(x.dir ? "layers" : "file", 16)}<span class="nm">${esc(x.name)}</span>${x.dir ? "" : `<small>${x.size < 1024 ? x.size + " Б" : Math.round(x.size / 1024) + " КБ"}</small>`}</button>`).join("")
+      : `<p class="muted">Папка бос. «Файл» батырмасымен жаса немесе файлдарды Explorer-де осы папкаға сал.</p>`;
+  } catch (err) { if ($("f-list")) $("f-list").innerHTML = `<p class="muted">Ашылмады: ${esc(err.message)}</p>`; }
+}
+function drawFile() {
+  const box = $("f-view"); if (!box) return;
+  if (!fileOpen) { box.innerHTML = `<p class="muted f-empty">Файлды таңда.</p>`; return; }
+  box.innerHTML = `<div class="f-head"><b>${esc(fileOpen.path.split("/").pop())}</b><span class="sp"></span>${fileOpen.binary ? "" : `<button class="btn primary sm" type="button" data-f-save ${fileOpen.dirty ? "" : "disabled"}>Сақтау</button>`}<button class="icon-btn" type="button" data-f-close aria-label="Жабу">${ic("x", 18)}</button></div>`
+    + (fileOpen.binary ? `<p class="muted f-empty">Мәтін емес файл (${Math.round(fileOpen.size / 1024)} КБ). Оны Explorer-де аш.</p>` : `<textarea class="f-text" id="f-text" spellcheck="false" aria-label="${esc(fileOpen.path)}">${esc(fileOpen.text)}</textarea>`);
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-f-item], [data-f-up], [data-f-new], [data-f-reveal], [data-f-save], [data-f-close]"); if (!b || !desk) return;
+  const p = proj(); if (!p) return;
+  const f = p.data.folder, dir = S.fdir || "", rel = (n) => (dir ? dir + "/" : "") + n;
+  if (b.dataset.fUp !== undefined) { S.fdir = dir.split("/").slice(0, -1).join("/"); return render(); }
+  if (b.dataset.fReveal !== undefined) return desk.call("reveal", { project: f, path: dir }).catch((err) => toast(err.message));
+  if (b.dataset.fClose !== undefined) { if (fileOpen?.dirty && !confirm("Сақталмаған өзгеріс бар. Жабайын ба?")) return; fileOpen = null; return render(); }
+  if (b.dataset.fSave !== undefined) {
+    try { await desk.call("write", { project: f, path: fileOpen.path, text: $("f-text").value }); fileOpen.text = $("f-text").value; fileOpen.dirty = false; drawFile(); toast("Сақталды"); }
+    catch (err) { toast("Сақталмады: " + err.message); }
+    return;
+  }
+  if (b.dataset.fNew !== undefined) {
+    const name = prompt("Файлдың аты, мысалы: notes.md"); if (!name?.trim()) return;
+    try { await desk.call("write", { project: f, path: rel(name.trim()), text: "" }); fileOpen = { path: rel(name.trim()), text: "" }; render(); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const name = b.dataset.fItem;
+  if (b.dataset.dir) { S.fdir = rel(name); return render(); }
+  if (fileOpen?.dirty && !confirm("Сақталмаған өзгеріс бар. Басқа файлды ашайын ба?")) return;
+  try {
+    const r = await desk.call("read", { project: f, path: rel(name) });
+    fileOpen = r.text != null ? { path: rel(name), text: r.text } : { path: rel(name), binary: true, size: r.size };
+    render();
+  } catch (err) { toast(err.message); }
+});
+document.addEventListener("input", (e) => { if (e.target.id === "f-text" && fileOpen && !fileOpen.dirty) { fileOpen.dirty = true; const s = document.querySelector("[data-f-save]"); if (s) s.disabled = false; } });
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "term-form") return;
+  e.preventDefault();
+  const p = proj(), input = $("term-cmd"), command = input.value.trim(); if (!p || !command) return;
+  const out = (s) => { termLog[p.id] = ((termLog[p.id] || "") + s).slice(-60000); const o = $("term-out"); if (o) { o.textContent = termLog[p.id]; o.scrollTop = 1e9; } };
+  input.value = ""; out(`PS> ${command}\n`);
+  try {
+    const r = await desk.call("run", { project: p.data.folder, path: S.fdir || "", command, by: "user" });
+    out(r.declined ? "(бас тартылды)\n" : `${r.output || ""}${r.timeout ? "(2 минуттан асты, тоқтатылды)\n" : r.code ? `(шығу коды ${r.code})\n` : ""}`);
+    if (!r.declined) render.keep = true, render(), render.keep = false; // new files show in the list
+  } catch (err) { out(`Қате: ${err.message}\n`); }
 });
 
 /* ---------- «+» мәзірі ---------- */
@@ -3016,7 +3179,7 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();
 
 /* ---------- баптаулар ---------- */
-const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["lang", "globe", "Тіл"], ["skills", "bolt", "Дағдылар"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["account", "user", "Аккаунт"]];
+const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["lang", "globe", "Тіл"], ["skills", "bolt", "Дағдылар"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["desktop", "download", "Windows қосымшасы"], ["account", "user", "Аккаунт"]];
 const PMARK = { groq: ["G", "#f55036"], openrouter: ["OR", "#6b5cff"], gemini: ["Gm", "#4285f4"], openai: ["AI", "#10a37f"], deepseek: ["DS", "#4d6bfe"], mistral: ["M", "#fa520f"] };
 const PSUB = { groq: "тегін, өте жылдам · дауысты тану (Whisper) осы кілтпен", openrouter: "тегін модельдер + өз модельдерің (Claude, GPT, Gemini…)", gemini: "тегін лимиті бар, қазақшасы жақсы", openai: "ақылы", deepseek: "арзан", mistral: "тегін лимиті бар" };
 let provList = null; // from the server: [{id, name, free, connected, source, last4, model}]
@@ -3033,6 +3196,7 @@ function renderSettings() {
   if (S.set === "lang") renderLangPane();
   if (S.set === "voice") renderVoiceExtra();
   if (S.set === "brief") renderBriefTools();
+  if (S.set === "desktop") renderDeskPane();
 }
 async function loadProviders() {
   const { data, error } = await sb.functions.invoke("assistant", { body: { action: "providers", order: store.get("hub.order", []) } });
@@ -3190,6 +3354,7 @@ async function start(session) {
   $("login").hidden = true; $("app").hidden = false;
   render(); // empty frame at once; the projects arrive next
   await loadHub();
+  deskStart();
   render();
   checkVoice();
 }
