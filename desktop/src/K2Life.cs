@@ -1,4 +1,4 @@
-// K2Life.ai for Windows: the web app in a WebView2 window, plus what a browser cannot do:
+﻿// K2Life.ai for Windows: the web app in a WebView2 window, plus what a browser cannot do:
 // project folders on disk, a terminal (every command is confirmed in a native dialog), a file
 // watcher for server backups, and self-update from the published version.json.
 // Built with the C# 5 compiler of .NET Framework 4.8 (desktop/build.ps1), so no newer syntax.
@@ -30,7 +30,9 @@ namespace K2Life
     {
         public const string Version = "1.0.0";
         public const string Site = "https://bberikulu-itbil.github.io/life-hub/";
-        public const string Feed = Site + "desktop/version.json";
+        // Where version.json and the zips come from: the site, or the folder of the --url page while testing.
+        public static string Base = Site;
+        public static string Args = "";
         public static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "K2Life");
         public static readonly string InstallDir = Path.Combine(Data, "app");
         public static readonly string Exe = Application.ExecutablePath;
@@ -45,9 +47,10 @@ namespace K2Life
             string url = Site; bool dev = false;
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "--url" && i + 1 < args.Length) { url = args[++i]; dev = true; }
+                if (args[i] == "--url" && i + 1 < args.Length) { url = args[++i]; dev = true; Base = new Uri(new Uri(url), ".").AbsoluteUri; }
                 else if (args[i] == "--dev") dev = true;
             }
+            Args = string.Join(" ", args.Select(a => "\"" + a.Replace("\"", "") + "\""));
             if (!dev && !Installed() && !Install()) return;
             bool first;
             using (var one = new Mutex(true, "K2Life.ai.desktop", out first))
@@ -172,7 +175,7 @@ namespace K2Life
             Task.Run(async () =>
             {
                 object result = null; string error = null;
-                try { result = await Handle(Str(m, "cmd"), m); }
+                try { result = await Dispatch(Str(m, "cmd"), m); }
                 catch (Exception ex) { error = ex.Message; }
                 Post(new Dictionary<string, object> { { "id", id }, { "ok", error == null }, { "result", result }, { "error", error } });
             });
@@ -185,7 +188,7 @@ namespace K2Life
             BeginInvoke((Action)(() => { if (web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson(json); }));
         }
 
-        async Task<object> Handle(string cmd, Dictionary<string, object> m)
+        async Task<object> Dispatch(string cmd, Dictionary<string, object> m)
         {
             switch (cmd)
             {
@@ -200,7 +203,7 @@ namespace K2Life
                 case "run": return await Run(m);
                 case "pick_root": return UI(() => PickRoot());
                 case "check_update": await CheckUpdate(); return update;
-                case "update": return await Update();
+                case "update": return await ApplyUpdate();
                 default: throw new Exception("белгісіз команда: " + cmd);
             }
         }
@@ -392,7 +395,7 @@ namespace K2Life
                 using (var c = new WebClient { Encoding = Encoding.UTF8 })
                 {
                     c.Headers[HttpRequestHeader.CacheControl] = "no-cache";
-                    text = await c.DownloadStringTaskAsync(new Uri(App.Feed + "?t=" + DateTime.UtcNow.Ticks));
+                    text = await c.DownloadStringTaskAsync(new Uri(App.Base + "desktop/version.json?t=" + DateTime.UtcNow.Ticks));
                 }
                 var f = App.Json.Deserialize<Dictionary<string, object>>(text);
                 if (Newer(Str(f, "version"), App.Version))
@@ -410,14 +413,14 @@ namespace K2Life
             return System.Version.TryParse(a, out va) && System.Version.TryParse(b, out vb) && va > vb;
         }
 
-        async Task<object> Update()
+        async Task<object> ApplyUpdate()
         {
             if (update == null) throw new Exception("жаңа нұсқа жоқ");
             var ver = Str(update, "version");
             var dir = Path.Combine(App.Data, "update", ver);
             var zip = dir + ".zip";
             Directory.CreateDirectory(Path.GetDirectoryName(zip));
-            using (var c = new WebClient()) await c.DownloadFileTaskAsync(new Uri(new Uri(App.Site), Str(update, "zip")), zip);
+            using (var c = new WebClient()) await c.DownloadFileTaskAsync(new Uri(new Uri(App.Base), Str(update, "zip")), zip);
             string hash;
             using (var sha = SHA256.Create()) using (var s = File.OpenRead(zip)) hash = BitConverter.ToString(sha.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
             if (hash != Str(update, "sha256").ToLowerInvariant()) { File.Delete(zip); throw new Exception("жүктелген файл тексеруден өтпеді"); }
@@ -430,7 +433,7 @@ namespace K2Life
                 ":wait",
                 "tasklist /fi \"PID eq " + Process.GetCurrentProcess().Id + "\" | find \"" + Process.GetCurrentProcess().Id + "\" >nul && (timeout /t 1 /nobreak >nul & goto wait)",
                 "robocopy \"" + dir + "\" \"" + target + "\" /e /r:3 /w:1 >nul",
-                "start \"\" \"" + App.Exe + "\"",
+                "start \"\" \"" + App.Exe + "\" " + App.Args,
             }), Encoding.ASCII);
             Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + script + "\"") { CreateNoWindow = true, UseShellExecute = false });
             BeginInvoke((Action)Close);
