@@ -69,13 +69,25 @@ export const TOOLS = [
     },
     required: ["app"],
   }),
-  fn("ask_user", "Ask the user one short clarifying question with 2-4 likely answers, only when the request is ambiguous and a wrong guess would waste their work (who a letter is for, which project or date). Never for details you can infer. At most two questions in a row, then act.", {
+  fn("ask_user", "Ask every clarifying question you need at once, as one card the user fills in and sends: 1-5 questions, each with likely answers. Use it before a bigger task (a site, document, slides, letter, plan) whose key details are unknown, or when a wrong guess would waste the user's work. Never for quick saves or for details you can infer. Ask once; after the answers come back, act.", {
     type: "object",
     properties: {
-      question: { type: "string", description: "One short question in the user's language" },
-      options: { type: "array", items: { type: "string" }, description: "2-4 short likely answers" },
+      intro: { type: "string", description: "One short sentence before the questions, in the user's language" },
+      questions: {
+        type: "array",
+        description: "1-5 questions, most important first",
+        items: {
+          type: "object",
+          properties: {
+            question: { type: "string", description: "One short question in the user's language" },
+            type: { type: "string", enum: ["single", "multi", "text"], description: "single: pick one option; multi: pick several; text: the user types it (names, dates, addresses)" },
+            options: { type: "array", items: { type: "string" }, description: "2-5 short likely answers; empty for text" },
+          },
+          required: ["question", "type"],
+        },
+      },
     },
-    required: ["question", "options"],
+    required: ["questions"],
   }),
   fn("update_item", "Change a saved record: mark a task done or fix a field.", {
     type: "object",
@@ -138,11 +150,11 @@ export function systemPrompt(now: string): string {
     "- A message, letter or announcement the user will send to others (parents, students, colleagues) is ready to copy into WhatsApp: plain text without markdown, polite, short, every fact from the context kept exactly (date, time, place), at most one emoji.",
     "- When the user asks to save, add, remember, plan or log something, call the matching tool right away without asking permission. Fill obvious fields yourself: Kazakh translation and an example sentence for an English word, a category for money, real dates for words like 'ертең'.",
     "- When the user asks to create, save, export or format the answer as a document, table or HTML page, call create_artifact exactly once. For a table, pass valid JSON with columns and rows; for a site, pass a detailed brief, not HTML.",
-    "- Before create_artifact for a site or a longer document, know its purpose, audience and main content. If the request is vague (for example only 'a site about school'), first call ask_user once with 3–4 concrete options (for a school: the school's official site, a class page, a subject or lesson page, an event page). Once the user picks or says not to ask, create it from what you know.",
+    "- Before create_artifact for a site, slides or a longer document, know its purpose, audience, sections, style and the facts to show. If some of these are unknown (for example only 'a site about school'), first call ask_user once with all the questions together: who it is for (single, e.g. the school's official site, a class page, a subject page, an event page), which sections (multi), the style (single), and names, dates or addresses to show (text). When the answers come back, or the user says not to ask, create it right away from what you know; do not ask again.",
     "- After create_artifact, say in one short sentence what you made and that it is in Артефактілер.",
     "- One message may need several tools (for example an expense and a task): call all of them.",
     "- To answer questions about saved data, call list_items first and never invent records. For money questions use the totals it returns.",
-    "- Ask back only when a required field truly cannot be inferred; then call ask_user with likely answers instead of asking in prose.",
+    "- Quick actions (an expense, a task, a word, a reminder) need no questions: infer and save. Otherwise ask back only when a required field truly cannot be inferred; then call ask_user once with every question you need, never in prose and never one question per turn.",
     `- ${KK_RULE}`,
     "- After acting, confirm in one short sentence what was saved and in which app.",
   ].join("\n");

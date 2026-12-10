@@ -209,6 +209,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .clarify .opt.picked { border-color: var(--acc); } .clarify .opt.picked b { background: var(--acc); color: var(--acc-ink); }
 .clarify .opt:disabled { cursor: default; }
 .clarify .acts { display: flex; justify-content: flex-end; gap: .4rem; }
+.clarify .ask-q { border: 0; margin: 0; padding: .35rem 0 0; display: grid; gap: .35rem; min-width: 0; }
+.clarify .ask-q legend { font-weight: 650; display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; padding: 0; margin-bottom: .3rem; }
+.clarify .ask-q legend .n { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; background: var(--acc); color: var(--acc-ink); }
+.clarify .ask-q legend small { font-weight: 400; color: var(--mute); }
+.clarify .ask-own { padding: .5rem .7rem; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; min-width: 0; }
+.clarify .acts { align-items: center; flex-wrap: wrap; } .clarify .ask-left { margin-right: auto; color: var(--mute); font-size: .82rem; }
 .arts { max-width: 900px; margin: 0 auto; display: grid; gap: .9rem; }
 .art-filter { display: flex; gap: .4rem; flex-wrap: wrap; }
 .art-filter button { padding: .35rem .8rem; border-radius: 99px; border: 1px solid var(--line); background: var(--glass-2); color: var(--ink); font-size: .88rem; }
@@ -830,7 +836,7 @@ const I18N = {
   "Сөйлеу жылдамдығы": ["Скорость речи", "Speech speed"], "Эмоцияны түсіну": ["Понимание эмоций", "Emotion awareness"], "Жылдам жауап": ["Быстрый ответ", "Quick reply"], "Фондық тапсырмалар": ["Фоновые задачи", "Background tasks"],
   "Дауыс ассистентінің жауабының мәнері мен ұзындығы өзгереді.": ["Меняются манера и длина ответов голосового ассистента.", "Changes the voice assistant's manner and answer length."],
   "Барлығы": ["Все", "All"], "Вектор": ["Вектор", "Vector"], "Слайд": ["Слайды", "Slides"], "Ашу": ["Открыть", "Open"],
-  "Нақтылау": ["Уточнение", "Clarifying"], "Сұрамай жаза бер": ["Пиши без вопросов", "Just write it"], "Басқа: өзім жазамын": ["Другое: напишу сам", "Other: I'll type it"],
+  "Нақтылау": ["Уточнение", "Clarifying"], "Сұрамай жаза бер": ["Пиши без вопросов", "Just write it"], "Басқа: өзім жазамын": ["Другое: напишу сам", "Other: I'll type it"], "Жауабыңды жаз": ["Напиши ответ", "Type your answer"], "бірнешеуін таңдауға болады": ["можно выбрать несколько", "pick any"], "Жауапсыз сұрақ": ["Без ответа", "Unanswered"],
   "Жоба құру": ["Создать проект", "Create project"], "Жаңа жоба": ["Новый проект", "New project"], "Жаңа кесте": ["Новая таблица", "New table"], "Жаңа жазба": ["Новая запись", "New note"], "Жоба қосу": ["Добавить проект", "Add project"],
 };
 const t = (kk) => (uiLang !== "kk" && I18N[kk]?.[uiLang === "ru" ? 0 : 1]) || kk;
@@ -1047,7 +1053,8 @@ function bubble(m) {
     const c = rowById(m.route), p = c && rowById(c.data.project);
     b.insertAdjacentHTML("beforeend", c && p ? `<button class="route" type="button" data-chat="${c.id}">${pIcon(p, 20)}${esc(p.data.name)} › ${esc(c.data.name)} ${ic("arrow", 14)}</button><span class="muted" style="font-size:.88rem">Жұмысты сол чатта жалғастырдым.</span>` : `<span class="muted">Чат өшірілген.</span>`);
   }
-  if (m.content) { const t = el("div", "text"); t.innerHTML = esc(m.content).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); b.append(t); }
+  const qa = m.role !== "user" && askOf(m); // the card shows the questions; their text is for the history and voice
+  if (m.content && !(qa && m.content === askText(qa))) { const t = el("div", "text"); t.innerHTML = esc(m.content).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); b.append(t); }
   const shown = (m.actions || []).filter((a) => a.tool !== "ask_user");
   if (shown.length) { const row = el("div", "acts"); row.append(...shown.map(chip)); b.append(row); }
   return b;
@@ -1056,7 +1063,7 @@ function bubble(m) {
 function turn(m, i, row) {
   if (m.role === "user") return bubble(m);
   const w = el("div", "turn"), last = i === row.data.msgs.length - 1;
-  w.append(bubble(m));
+  const bb = bubble(m); if (bb.childNodes.length) w.append(bb); // a reply that is only a question card has no bubble
   if (m.pending?.length || m.decided) w.append(pendingBox(m, i));
   if (askOf(m)) w.append(clarifyBox(m, i, last));
   const btn = (act, icon, label, on) => `<button type="button" data-mact="${act}" data-mi="${i}" aria-label="${label}" title="${label}"${on !== undefined ? ` aria-pressed="${!!on}"` : ""}${on ? ' class="on"' : ""}>${ic(icon, 18, 1.9)}</button>`;
@@ -1093,7 +1100,7 @@ async function ask(row, context, over) {
   const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), ...over, toolsOff: store.get("hub.toolsOff", []), now: localNow(), ...(context && { context }) } });
   const ms = Math.round(performance.now() - t0);
   if (error) return { role: "assistant", error: true, content: await errorText(error), at: Date.now() };
-  const q = data.actions?.find((a) => a.tool === "ask_user")?.args?.question; // the question stays in the history for the next turn
+  const qa = askOf({ actions: data.actions }), q = qa && askText(qa); // the questions stay in the history for the next turn
   const art = data.actions?.find((a) => a.tool === "create_artifact" && a.ok && a.id);
   if (art) await syncArtifacts();
   return { role: "assistant", content: data.reply || q || (art ? `«${art.args?.name || "Артефакт"}» дайын, Артефактілерде тұр.` : data.actions?.length ? "Сақталды." : "…"), actions: data.actions, model: data.model, ms, at: Date.now() };
@@ -1499,24 +1506,71 @@ $("tts-rate").addEventListener("input", (e) => { store.set("hub.ttsRate", +e.tar
 $("tts-rate").addEventListener("change", () => { unlockSpeech(); speak("Сәлем! Мен Life Hub ассистентімін."); });
 
 /* ---------- нақтылау сұрағы: ЖИ-дің ask_user құралы ---------- */
-const askOf = (m) => (m.actions || []).find((a) => a.tool === "ask_user" && a.args?.question && Array.isArray(a.args.options));
+// One card of 1–5 questions (single: one option, multi: several, text: typed); nothing is sent until every
+// question has an answer. Older replies asked one {question, options}: they show as a one-question card.
+function askOf(m) {
+  const a = (m.actions || []).find((x) => x.tool === "ask_user")?.args;
+  if (!a || typeof a !== "object") return null;
+  const raw = Array.isArray(a.questions) ? a.questions : a.question ? [{ question: a.question, type: "single", options: a.options }] : [];
+  const questions = raw.filter((q) => q && q.question).slice(0, 5).map((q) => {
+    const options = (Array.isArray(q.options) ? q.options : []).map(String).filter(Boolean).slice(0, 6);
+    return { question: String(q.question), type: options.length ? (q.type === "multi" ? "multi" : "single") : "text", options };
+  });
+  return questions.length ? { intro: typeof a.intro === "string" ? a.intro.trim() : "", questions } : null;
+}
+// The questions as text: kept in the history for the next turn and read aloud by the voice assistant.
+const askText = (a) => [a.intro, ...a.questions.map((q, k) => `${k + 1}. ${q.question}${q.options.length ? ` (${q.options.join(" / ")})` : ""}`)].filter(Boolean).join("\n");
+// m.answers {k: option | [options]} and m.other {k: own text} hold the picks; own text wins in a single question.
+function askValue(m, k, q) {
+  const pick = m.answers?.[k], other = String(m.other?.[k] ?? "").trim();
+  if (q.type !== "multi") return other || (typeof pick === "string" ? pick : "");
+  return [...(Array.isArray(pick) ? pick : []), ...(other ? [other] : [])].join(", ");
+}
 function clarifyBox(m, i, last) {
-  const a = askOf(m).args, box = el("div", "clarify");
-  box.setAttribute("role", "group"); box.setAttribute("aria-label", a.question);
-  const opts = a.options.slice(0, 4).map(String);
-  box.innerHTML = `<div class="q">${ic("help", 17)}<span>${String(m.content || "").trim() === String(a.question).trim() ? esc(t("Нақтылау")) : esc(a.question)}</span></div>`
-    + opts.map((o, k) => `<button class="opt${m.picked === o ? " picked" : ""}" type="button" data-ask-opt="${k}" data-mi="${i}" ${last ? "" : "disabled"}><b>${"ABCD"[k]}</b>${esc(o)}</button>`).join("")
-    + (last ? `<button class="opt" type="button" data-ask-other><b>…</b>${esc(t("Басқа: өзім жазамын"))}</button><div class="acts"><button class="btn ghost sm" type="button" data-ask-skip>${esc(t("Сұрамай жаза бер"))}</button></div>` : "");
+  const a = askOf(m), box = el("div", "clarify"), open = last && !m.asked;
+  if (!m.answers && m.picked) m.answers = { 0: m.picked }; // older one-question cards
+  box.setAttribute("role", "group"); box.setAttribute("aria-label", t("Нақтылау"));
+  box.innerHTML = `<div class="q">${ic("help", 17)}<span>${esc(a.intro || t("Нақтылау"))}</span></div>` + a.questions.map((q, k) => {
+    const pick = m.answers?.[k], has = (o) => Array.isArray(pick) ? pick.includes(o) : pick === o;
+    const opts = q.options.map((o, j) => `<button class="opt${has(o) ? " picked" : ""}" type="button" data-ask-q="${k}" data-ask-o="${j}" data-mi="${i}" aria-pressed="${has(o)}" ${open ? "" : "disabled"}><b>${q.type === "multi" ? (has(o) ? "✓" : "") : "ABCDEF"[j]}</b>${esc(o)}</button>`).join("");
+    const own = open || m.other?.[k] ? `<input class="ask-own" type="text" data-ask-own="${k}" data-mi="${i}" value="${esc(m.other?.[k] || "")}" placeholder="${esc(t(q.options.length ? "Басқа: өзім жазамын" : "Жауабыңды жаз"))}" aria-label="${esc(q.question)}" ${open ? "" : "disabled"}>` : "";
+    return `<fieldset class="ask-q"><legend><span class="n">${k + 1}</span>${esc(q.question)}${q.type === "multi" ? `<small>${esc(t("бірнешеуін таңдауға болады"))}</small>` : ""}</legend>${opts}${own}</fieldset>`;
+  }).join("")
+    + (open ? `<div class="acts"><small class="ask-left" aria-live="polite"></small><button class="btn ghost sm" type="button" data-ask-skip>${esc(t("Сұрамай жаза бер"))}</button><button class="btn primary sm" type="button" data-ask-send data-mi="${i}">${ic("send", 15)}${esc(t("Жіберу"))}</button></div>` : "");
+  if (open) askReady(box, m, a);
   return box;
 }
+function askReady(box, m, a) {
+  const left = a.questions.filter((q, k) => !askValue(m, k, q)).length;
+  box.querySelector("[data-ask-send]").disabled = left > 0;
+  box.querySelector(".ask-left").textContent = left ? `${t("Жауапсыз сұрақ")}: ${left}` : "";
+}
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-ask-opt], [data-ask-other], [data-ask-skip]"); if (!b || busy) return;
-  if (b.dataset.askOther !== undefined) { $("input").focus(); return; }
+  const b = e.target.closest("[data-ask-o], [data-ask-send], [data-ask-skip]"); if (!b || busy) return;
   const row = shownRow; if (!row) return;
   if (b.dataset.askSkip !== undefined) return send("Сұрамай-ақ жаза бер: қалғанын өзің ең ықтимал нұсқамен таңда.");
-  const m = row.data.msgs[+b.dataset.mi], o = askOf(m)?.args.options[+b.dataset.askOpt];
-  if (!o) return;
-  m.picked = String(o); send(String(o));
+  const i = +b.dataset.mi, m = row.data.msgs[i], a = m && askOf(m); if (!a) return;
+  if (b.dataset.askSend !== undefined) {
+    if (a.questions.some((q, k) => !askValue(m, k, q))) return;
+    m.asked = true;
+    return send(`Жауаптарым:\n${a.questions.map((q, k) => `${k + 1}. ${q.question} — ${askValue(m, k, q)}`).join("\n")}`);
+  }
+  const k = +b.dataset.askQ, q = a.questions[k], o = q?.options[+b.dataset.askO]; if (!o) return;
+  m.answers ??= {};
+  if (q.type === "multi") { const s = new Set(m.answers[k] || []); s.has(o) ? s.delete(o) : s.add(o); m.answers[k] = [...s]; }
+  else { m.answers[k] = o; if (m.other) delete m.other[k]; }
+  const box = clarifyBox(m, i, true); b.closest(".clarify").replaceWith(box); // in place: typed answers and focus stay
+  box.querySelector(`[data-ask-q="${k}"][data-ask-o="${b.dataset.askO}"]`)?.focus();
+});
+document.addEventListener("input", (e) => {
+  const f = e.target.closest?.("[data-ask-own]"); if (!f) return;
+  const m = shownRow?.data.msgs[+f.dataset.mi], a = m && askOf(m); if (!a) return;
+  const k = +f.dataset.askOwn; (m.other ??= {})[k] = f.value;
+  if (a.questions[k].type !== "multi" && f.value.trim() && m.answers?.[k] !== undefined) {
+    delete m.answers[k];
+    f.closest(".ask-q").querySelectorAll(".opt.picked").forEach((x) => { x.classList.remove("picked"); x.setAttribute("aria-pressed", "false"); });
+  }
+  askReady(f.closest(".clarify"), m, a);
 });
 
 /* ---------- «+» мәзірі ---------- */
