@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import {
   APPS, PROVIDERS, buildChain, callCompat, callOpenRouter, cleanHistory, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, decryptKey, encryptKey, freeToolModels, listModels,
-  extractHtml, siteMessages, parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
+  extractHtml, siteMessages, nextQuestionMessages, parseNext, MAX_QUESTIONS, type TraceStep, parseRoute, parseTranslation, pickModel, providerOrder, routeMessages, runLoop, runTool, systemPrompt, templateMessages, toolsFor,
   transcribe, translateMessages, type RouteTarget,
 } from "./core.ts";
 
@@ -129,17 +129,19 @@ Deno.serve(async (req) => {
   }
   // A site artifact: its brief becomes a full page in a second model call, before it is saved or proposed.
   // When that fails, a brief that is not HTML is kept as a document rather than shown as a broken page.
-  async function buildSite(args: any, history: any[]) {
+  async function buildSite(args: any, history: any[], trace: TraceStep[] = []) {
     if (!["site", "design"].includes(args?.kind) || typeof args.content !== "string") return;
+    const t0 = Date.now();
     try {
       const r = await callAny(siteMessages(args.content, String(args.name ?? ""), history, args.kind), []);
       const html = extractHtml(r.message?.content);
+      trace.push({ k: "build", kind: args.kind, model: r.model, ok: html.length > 0, size: html.length, ms: Date.now() - t0 });
       if (html.length > (args.kind === "design" ? 2000 : 800)) { args.content = html; return; }
     } catch { /* falls through */ }
     if (!extractHtml(args.content)) args.kind = "doc";
   }
-  const withSites = (history: any[], exec: (name: string, args: any) => Promise<any>) =>
-    async (name: string, args: any) => { if (name === "create_artifact") await buildSite(args, history); return exec(name, args); };
+  const withSites = (history: any[], exec: (name: string, args: any) => Promise<any>, trace: TraceStep[] = []) =>
+    async (name: string, args: any) => { if (name === "create_artifact") await buildSite(args, history, trace); return exec(name, args); };
   // The page itself stays in the Artifacts library; the chat keeps only its name and id.
   const slimActions = (actions: any[]) => actions.map((a) => a.tool === "create_artifact" && a.ok && a.id ? { ...a, args: { kind: a.args?.kind, name: a.args?.name } } : a);
 
@@ -304,6 +306,15 @@ Deno.serve(async (req) => {
   }
 
   // An agent's proposed saves, approved by the user: run as the model's tool calls would have run.
+  // The next clarifying question, rebuilt from the answers so far; {done: true} when enough is known.
+  if (body.action === "ask_next") {
+    if ((Array.isArray(body.answers) ? body.answers.length : 0) >= MAX_QUESTIONS) return json({ done: true });
+    try {
+      const r = await callAny(nextQuestionMessages(String(body.request ?? ""), body.plan, body.answers), []);
+      const next = parseNext(r.message?.content);
+      return next ? json({ ...next, model: r.model }) : json({ error: "Модель келесі сұрақты дұрыс құрмады." }, 502);
+    } catch (e) { return json({ error: `Модельдер жауап бермеді: ${(e as Error).message}` }, 502); }
+  }
   if (body.action === "apply") {
     const calls = approvedCalls(body.actions), today = String(body.now ?? "").slice(0, 10);
     if (!calls.length) return json({ error: "Сақтайтын жазба жоқ." }, 400);
@@ -316,6 +327,7 @@ Deno.serve(async (req) => {
   }
 
   const history = cleanHistory(body.messages);
+  const trace: TraceStep[] = [];
   if (history.at(-1)?.role !== "user") return json({ error: "Хабарлама бос." }, 400);
 
   const now = String(body.now ?? "").slice(0, 80), tools = toolsFor(body.toolsOff).filter((t) => body.clarify !== false || t.function.name !== "ask_user");
@@ -327,9 +339,11 @@ Deno.serve(async (req) => {
     const out = await runLoop(
       [{ role: "system", content: systemPrompt(now) + langPrompt(body.lang, body.replyLang) + stylePrompt(body.style) + skillPrompt(body.skill) + contextPrompt(body.context) }, ...history],
       (messages) => callAny(messages, tools),
-      withSites(history, exec),
+      withSites(history, exec, trace),
+      6,
+      trace,
     );
-    return json({ ...out, actions: slimActions(out.actions) });
+    return json({ ...out, actions: slimActions(out.actions), trace });
   } catch (e) {
     return json({ error: `Модельдер жауап бермеді: ${(e as Error).message}` }, 502);
   }

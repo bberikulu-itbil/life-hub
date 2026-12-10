@@ -386,17 +386,52 @@ export function extractHtml(text: unknown): string {
   return (end > start ? s.slice(start, end + 7) : s.slice(start)).trim();
 }
 
+export type TraceStep = { k: "model" | "tool" | "build"; model?: string; tool?: string; kind?: string; ok?: boolean; size?: number; ms: number };
+
+// Clarifying one question at a time: the first question comes from the ask_user plan; each next one is rebuilt from
+// the answers so far (a detailed answer can make later questions unnecessary, a skip is not asked again).
+export const MAX_QUESTIONS = 5;
+export function nextQuestionMessages(request: string, plan: unknown, answers: unknown) {
+  const qs = (Array.isArray(plan) ? plan : []).slice(0, MAX_QUESTIONS).map((q: any) => String(q?.question ?? "")).filter(Boolean);
+  const done = (Array.isArray(answers) ? answers : []).slice(0, MAX_QUESTIONS).map((a: any, i: number) =>
+    `${i + 1}. ${String(a?.question ?? "").slice(0, 200)} — ${a?.skipped ? "(skipped: decide it yourself later, do not ask again)" : String(a?.answer ?? "").slice(0, 400)}`);
+  return [
+    { role: "system", content: [
+      "You run a step-by-step clarification before doing the user's task. Decide the single next question, or that enough is known.",
+      `Rules: at most ${MAX_QUESTIONS} questions in total; ask only what is still unknown and changes the result; drop planned questions the answers already cover (a detailed answer can cover several); adapt wording and options to the earlier answers; never repeat or re-ask a skipped question; options are 2-5 short likely answers (none for type text).`,
+      "Write in the user's language (Kazakh by default: correct literary Kazakh).",
+      'Return only JSON, no prose: {"done":false,"question":{"question":"...","type":"single|multi|text","options":["..."]},"note":"one short sentence on how this question follows from the earlier answers, or empty","left":<questions still to ask including this one>} or {"done":true}.',
+    ].join("\n") },
+    { role: "user", content: `Task: ${String(request).slice(0, 2000)}\n\nDraft plan:\n${qs.map((q, i) => `${i + 1}. ${q}`).join("\n") || "(none)"}\n\nAnswers so far:\n${done.join("\n") || "(none)"}` },
+  ];
+}
+// The model's next-question JSON, checked; null when it is not usable.
+export function parseNext(text: unknown): { done: true } | { done: false; question: { question: string; type: string; options: string[] }; note: string; left: number } | null {
+  try {
+    const s = String(text ?? ""), o = JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1));
+    if (o?.done === true) return { done: true };
+    const q = o?.question, question = String(q?.question ?? "").trim().slice(0, 300);
+    if (!question) return null;
+    const options = (Array.isArray(q.options) ? q.options : []).map((x: unknown) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, 5);
+    const type = options.length ? (q.type === "multi" ? "multi" : "single") : "text";
+    return { done: false, question: { question, type, options }, note: String(o.note ?? "").trim().slice(0, 200), left: Math.min(Math.max(Number(o.left) || 1, 1), MAX_QUESTIONS) };
+  } catch { return null; }
+}
+
 export async function runLoop(
   messages: any[],
   callModel: (messages: any[]) => Promise<{ message: any; model: string }>,
   exec: (name: string, args: any) => Promise<any>,
   maxSteps = 6,
+  trace: TraceStep[] = [], // what happened inside, for the «Орындалды» panel under the answer
 ) {
   const actions: { tool: string; args: any; ok: boolean; error?: string; id?: string }[] = [];
   let model = "";
   for (let step = 0; step < maxSteps; step++) {
+    const t0 = Date.now();
     const res = await callModel(messages);
     model = res.model;
+    trace.push({ k: "model", model, ms: Date.now() - t0 });
     const calls = res.message.tool_calls ?? [];
     messages.push({ role: "assistant", content: res.message.content ?? "", ...(calls.length ? { tool_calls: calls } : {}) });
     if (!calls.length) return { reply: String(res.message.content ?? "").trim(), actions, model };
@@ -404,8 +439,10 @@ export async function runLoop(
     for (const c of calls) {
       let args: any = null;
       try { args = JSON.parse(c.function?.arguments || "{}"); } catch { /* reported to the model below */ }
+      const t1 = Date.now();
       const result = c.function?.name === "ask_user" && args && typeof args === "object" ? { asked: true }
         : args && typeof args === "object" ? await exec(c.function.name, args) : { error: "arguments are not valid JSON" };
+      trace.push({ k: "tool", tool: String(c.function?.name ?? ""), ok: !result.error, ms: Date.now() - t1 });
       actions.push({ tool: c.function.name, args, ok: !result.error, ...(result.error ? { error: String(result.error) } : {}), ...(result.id && result.id !== "dry" ? { id: String(result.id) } : {}) });
       messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(result) });
       if (!result.saved) allSaved = false;

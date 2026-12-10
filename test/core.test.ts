@@ -1,7 +1,7 @@
 // Run: node --test test/core.test.ts   (Node 22.18+ strips the TypeScript types itself)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, routeMessages, parseRoute, providerOrder, pickModel, PROVIDERS, encryptKey, decryptKey, toolsFor, extractHtml, siteMessages } from "../supabase/functions/assistant/core.ts";
+import { APPS, TOOLS, buildChain, callOpenRouter, cleanHistory, cleanRecord, runLoop, runTool, totals, templateMessages, parseTranslation, translateMessages, rankFree, callGroq, transcribe, contextPrompt, skillPrompt, approvedCalls, langPrompt, stylePrompt, routeMessages, parseRoute, providerOrder, pickModel, PROVIDERS, encryptKey, decryptKey, toolsFor, extractHtml, siteMessages, parseNext } from "../supabase/functions/assistant/core.ts";
 
 test("cleanRecord coerces numbers, checks enums and required fields", () => {
   assert.deepEqual(cleanRecord(APPS.money, { amount: "1 500,5", kind: "expense", category: "тамақ", junk: 1 }),
@@ -260,4 +260,13 @@ test("siteMessages carries the brief and what the user said", () => {
   assert.equal(m[0].role, "system");
   assert.match(m[1].content, /5А сынып/);
   assert.match(m[1].content, /сынып сайты/);
+});
+
+test("parseNext reads the next question or done, and rejects junk", () => {
+  assert.deepEqual(parseNext('{"done":true}'), { done: true });
+  const n = parseNext('Міне: {"done":false,"question":{"question":"Стилі?","type":"multi","options":["Сабырлы","Жарқын"]},"note":"","left":9}') as any;
+  assert.equal(n.question.type, "multi");
+  assert.equal(n.left, 5);
+  assert.equal((parseNext('{"done":false,"question":{"question":"Атауы?","type":"single","options":[]}}') as any).question.type, "text");
+  assert.equal(parseNext("жоқ"), null);
 });
