@@ -30,6 +30,7 @@ function app() {
     FormData:class{constructor(form){this.entries=walk(form).filter(e=>e.attrs.name).map(e=>[e.attrs.name,e.value]);}[Symbol.iterator](){return this.entries[Symbol.iterator]();}}
   });
   vm.runInContext(fs.readFileSync(new URL("../jospar/core.js",import.meta.url),"utf8"),ctx);
+  vm.runInContext(fs.readFileSync(new URL("../jospar/challenge-min.js",import.meta.url),"utf8"),ctx);
   vm.runInContext(fs.readFileSync(new URL("../jospar/app.js",import.meta.url),"utf8"),ctx);
   const run=code=>vm.runInContext(code,ctx);
   return {run,storage,advance:ms=>{now+=ms;},ids,walk,body};
@@ -162,6 +163,54 @@ test("profile: stats strip, signed-out explanation and Life Hub link",()=>{
   const t=tx(a.ids.view);
   assert.match(t,/күн қатарынан/);assert.match(t,/белсенді мақсат/);
   assert.match(t,/Кіргенше деректер осы құрылғыда/);
-  assert.match(t,/Life Hub-қа өту/);
+  assert.match(t,/K2Life-қа өту/);
   assert.equal(a.walk(a.ids.view).find(e=>e.tag==='a'||e.tagName==='A')?.attrs.href,'../');
+});
+
+const chSeed=`S.habits=[{id:'book',name:'Кітап оқу',kind:'good',steps:[],created:JO.addDays(today(),-3),w:1},{id:'squat',name:'Приседание',kind:'good',tracking:'counter',target:20,unit:'рет',increment:5,steps:[],created:JO.addDays(today(),-3),w:1},{id:'push',name:'Отжимание',kind:'good',steps:[],created:JO.addDays(today(),-3),w:1}];checkpoint=JSON.stringify(Object.fromEntries(LISTS.map(k=>[k,S[k]])));`;
+const textOf=node=>typeof node==='string' ? node : (node.children || []).map(textOf).join(' ');
+const press=(a,label,inForm=false)=>{const root=inForm ? a.walk(a.body).filter(e=>e.tag==='form').at(-1) : a.ids.view;const b=a.walk(root).find(e=>e.tag==='button' && textOf(e).includes(label));assert.ok(b,`батырма жоқ: ${label}`);b.click();};
+const submit=(a,values)=>{const form=a.walk(a.body).filter(e=>e.tag==='form').at(-1),fields=a.walk(form);for(const [k,v] of Object.entries(values))fields.find(e=>e.attrs.name===k).value=v;form.events.submit({preventDefault(){}});};
+
+test("challenge: form keeps tap order, one habit sits in two challenges and counts once in both",()=>{
+  const a=app();a.run(chSeed);a.run(`challengeForm()`);
+  press(a,'Приседание',true);press(a,'Кітап оқу',true);submit(a,{name:'Таңғы челлендж'});
+  assert.deepEqual(JSON.parse(a.run(`JSON.stringify(S.challenges[0].habits)`)),['squat','book']);
+  assert.equal(a.run(`selectedChallenge`),a.run(`S.challenges[0].id`));
+  a.run(`challengeForm()`);press(a,'Отжимание',true);press(a,'Кітап оқу',true);submit(a,{name:'Жаттығу'});
+  a.run(`toggleStep(S.habits[0],0)`); // кітап — бөлек орындалды
+  assert.equal(a.run(`S.challenges.map(c=>JO.challengeDay(S,c,today()).done).join()`),'1,1');
+  a.run(`go('home')`);const t=textOf(a.ids.view);
+  assert.match(t,/Челлендждер · 2/);assert.match(t,/Бүгін 1\/2/);
+  a.run(`openHabit(S.habits[0])`);assert.match(textOf(a.ids.view),/Таңғы челлендж.*Жаттығу/);
+});
+
+test("challenge: together mode walks habits in order; check-only habits finish in one tap",()=>{
+  const a=app();a.run(chSeed+`S.challenges=[{id:'c',name:'Таңғы',habits:['book','squat','push'],created:today(),time:''}];openChallenge(S.challenges[0]);`);
+  assert.match(textOf(a.ids.view),/Белгілейтіндерін бітіру · 2/);
+  press(a,'Белгілейтіндерін бітіру');
+  assert.equal(a.run(`JO.challengeDay(S,S.challenges[0],today()).done`),2);
+  press(a,'Бірге орындау');assert.equal(a.run(`challengeRun`),1); // алғашқы бітпеген — приседание
+  assert.match(textOf(a.ids.view),/Таңғы · 2\/3/);
+  a.run(`writeMeasure(S.habits[1],habitMeasure(S.habits[1]),today(),20)`);
+  assert.equal(a.run(`JO.challengeDay(S,S.challenges[0],today()).complete`),true);
+  press(a,'Келесі');assert.equal(a.run(`challengeRun`),2);press(a,'Аяқтау');assert.equal(a.run(`challengeRun`),-1);
+  assert.match(textOf(a.ids.view),/толық орындалды/);
+});
+
+test("challenge: habit form edits membership; deleting a habit or challenge keeps the rest; minimum per challenge",()=>{
+  const a=app();a.run(chSeed+`S.challenges=[{id:'c1',name:'Таңғы',habits:['book'],created:today(),time:''},{id:'c2',name:'Кеш',habits:['push'],created:today(),time:''}];`);
+  a.run(`habitForm(S.habits[0])`);press(a,'Кеш',true);submit(a,{});
+  assert.equal(a.run(`S.challenges.map(c=>c.habits.join('+')).join()`),'book,push+book');
+  a.run(`openChallenge(S.challenges[1]);minForm(S.challenges[1],S.habits[0])`);submit(a,{per:'week',times:'4'});
+  assert.equal(a.run(`JSON.stringify(S.challenges[1].mins)`),'{"book":{"times":4,"per":"week"}}');
+  assert.match(textOf(a.ids.view),/Аптасына кемінде 4 рет · 0\/4/);
+  a.run(`minForm(S.challenges[1],S.habits[0])`);submit(a,{per:'week',times:'9'});
+  assert.equal(a.run(`S.challenges[1].mins.book.times`),4); // аптада 7-ден көп болмайды
+  a.run(`habitForm(S.habits[0])`);const form=a.walk(a.body).filter(e=>e.tag==='form').at(-1);a.walk(form).find(e=>e.tag==='button' && textOf(e)==='Өшіру').click();
+  assert.equal(a.run(`S.challenges.map(c=>c.habits.join('+')).join()`),',push');
+  assert.equal(a.run(`JSON.stringify(S.challenges[1].mins || {})`),'{}');
+  a.run(`challengeForm(S.challenges[1])`);const f2=a.walk(a.body).filter(e=>e.tag==='form').at(-1);a.walk(f2).find(e=>e.tag==='button' && textOf(e)==='Өшіру').click();
+  assert.equal(a.run(`S.challenges.length`),1);assert.equal(a.run(`S.habits.length`),2);
+  a.run(`undoLast()`);assert.equal(a.run(`S.challenges.length`),2);
 });

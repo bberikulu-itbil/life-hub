@@ -137,3 +137,7 @@ button,.line{cursor:pointer}
 .goal-actions{display:flex;gap:8px;margin-top:14px}.goal-actions button{flex:1}
 .profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}.profile-tile{display:grid;gap:2px;padding:14px 12px;border-radius:18px;background:var(--glass-2);border:1px solid var(--gb)}.profile-tile b{font-size:24px;line-height:1.1}.profile-tile small{font-size:12px}
 a.setting-row{text-decoration:none;color:inherit}
+/* Челлендж */
+.checks{border:0;padding:0;margin:18px 0;color:var(--mute);font-size:var(--secondary)}.checks legend{margin-bottom:8px}.checks>div{display:flex;flex-wrap:wrap;gap:8px}.checks button{min-height:44px;padding:8px 14px;font-size:16px}.checks button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:-12px 0 18px}.chips .chip{display:inline-flex;align-items:center;gap:6px;border:0;min-height:36px}
+.challenge-row.complete .main b{color:var(--acc)}

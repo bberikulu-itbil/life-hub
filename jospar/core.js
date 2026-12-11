@@ -3,7 +3,9 @@
    Әдет: { id, name, kind: good|bad|neutral, steps: [ішкі пункттер], time: "HH:MM"|"", dur: минут, created }
    Күн жазбасы (әдет + күн үшін біреу): { id, habit, date, done: [орындалған пункт нөмірлері], slip, resist, count }
    Тапсырма: { id, title, goal: мақсат id|"", due: күн|"", time, dur, done (items.done бағаны), doneAt: күн|"" }
-   Мақсат (SMART): { id, title, why, deadline } — өлшемі: оған байланған тапсырмалардың орындалуы */
+   Мақсат (SMART): { id, title, why, deadline } — өлшемі: оған байланған тапсырмалардың орындалуы
+   Челлендж: { id, name, habits: [әдет id, орындалу ретімен], mins: { әдет id: { times, per } }, icon, color, time, created, end } — әдеттер тобы;
+     бір әдет бірнеше челленджде тұра алады, минимумы әр челленджде өзінше (challenge-min.js) */
 const MS = 864e5;
 const dnum = (s) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / MS; };
 const dstr = (n) => new Date(n * MS).toISOString().slice(0, 10);
@@ -108,6 +110,40 @@ function habitStats(S, h, today, days) {
     const value = amount(l?.count); sum += value; series.push({ date: d, value });
   }
   return { wd, series, avg: series.length ? sum / series.length : 0 };
+}
+
+// Челлендж — әдеттер тобы. Орындалу әдеттің өз күн жазбасынан алынады: әдетті бір рет орындасаң
+// (бөлек те, челлендж ішінде де), ол өзі тұрған барлық челленджде есептеледі.
+const challengeHabits = (S, c) => c.habits.map((id) => S.habits.find((h) => h.id === id)).filter((h) => h && h.state !== "archived");
+// Күндегі күйі: сол күні жоспарда бар әдеттер (бейтарап бақылау әдеті санға кірмейді)
+function challengeDay(S, c, date, weekStart = 1) {
+  const items = challengeHabits(S, c).filter((h) => h.kind !== "neutral" && dueOn(S, h, date, weekStart)).map((h) => ({ habit: h, status: dayStatus(h, logOf(S, h.id, date)) }));
+  const done = items.filter((x) => x.status === "done").length;
+  return { items, done, total: items.length, complete: items.length > 0 && done === items.length };
+}
+// Челлендж толық орындалған күндер қатары. Әдеті жоспарланбаған күн қатарды үзбейді; бүгін әлі бітпесе де үзілмейді
+function challengeRuns(S, c, today, weekStart = 1) {
+  let run = 0, best = 0;
+  for (let d = c.created; d <= today; d = addDays(d, 1)) {
+    const day = challengeDay(S, c, d, weekStart);
+    if (!day.total) continue;
+    if (day.complete) run++; else if (d !== today) run = 0;
+    best = Math.max(best, run);
+  }
+  return { cur: run, best };
+}
+// Әдет қай челлендждерде тұр
+const habitChallenges = (S, id) => (S.challenges || []).filter((c) => c.habits.includes(id));
+// Әдеттің челлендждерін өзгерту: таңдалғанына соңынан қосылады, таңдалмағанынан алынады. Өзгерген челлендждер қайтады
+function setHabitChallenges(S, id, ids) {
+  const want = new Set(ids), changed = [];
+  for (const c of S.challenges || []) {
+    const has = c.habits.includes(id);
+    if (has === want.has(c.id)) continue;
+    const mins = has && c.mins ? Object.fromEntries(Object.entries(c.mins).filter(([k]) => k !== id)) : c.mins; // шыққан әдеттің минимумы да кетеді
+    changed.push({ ...c, habits: has ? c.habits.filter((x) => x !== id) : [...c.habits, id], ...(mins ? { mins } : {}) });
+  }
+  return changed;
 }
 
 // Қосалқы тапсырмалар негізгі тапсырмамен бірге сақталады.
@@ -224,6 +260,7 @@ function restoreEntries(data) {
   if (!data || data.version !== 1) throw new Error("Сақтық көшірме нұсқасы танылмады.");
   const result = {}, allIds = new Set(), logKeys = new Set();
   for(const k of Object.keys(APP_OF)) {
+    if(k === "challenges" && data[k] === undefined) { result[k] = []; continue; } // челленджге дейінгі көшірме
     if(!Array.isArray(data[k])) throw new Error("Сақтық көшірме толық емес.");
     result[k] = data[k].map(e => {
       if(!e || typeof e.id !== "string" || !e.id || allIds.has(e.id)) throw new Error("Жазба нөмірі жарамсыз немесе қайталанған.");
@@ -235,17 +272,20 @@ function restoreEntries(data) {
     });
   }
   const habits = new Set(result.habits.map(h => h.id)), goals = new Set(result.goals.map(g => g.id));
+  result.challenges = result.challenges.map(c => { const habitsOf = c.habits.filter(id => habits.has(id)), mins = c.mins && Object.fromEntries(Object.entries(c.mins).filter(([id]) => habitsOf.includes(id))); const { mins: _, ...rest } = c; return { ...rest, habits: habitsOf, ...(mins && Object.keys(mins).length ? { mins } : {}) }; });
   if(result.logs.some(l => !habits.has(l.habit)) || [...result.habits,...result.tasks].some(e => e.goal && !goals.has(e.goal))) throw new Error("Жазбалар арасындағы байланыс толық емес.");
   return result;
 }
 // ---- Supabase `items` ↔ жергілікті күй ----
-const APP_OF = { habits: "jo_habit", logs: "jo_log", tasks: "jo_task", goals: "jo_goal" };
+const APP_OF = { habits: "jo_habit", logs: "jo_log", tasks: "jo_task", goals: "jo_goal", challenges: "jo_challenge" };
 const KEY_OF = Object.fromEntries(Object.entries(APP_OF).map(([k, a]) => [a, k]));
 const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^\d{2}:\d{2}$/;
 const wt = (v) => (Number.isInteger(v) && v >= 0 && v <= 5 ? v : 1); // салмақ 0–5; 0 — міндетті емес, ұпай бермейді; жоқ болса 1
 const text = (v) => typeof v === "string" && v.trim() !== "";
 const nn = (v) => Number.isInteger(v) && v >= 0;
 
+// Челлендж минимумдары: әдет id → { times, per }. Мағынасын challenge-min.js (CM.minOf) тексереді, мұнда тек пішіні
+const minsOf = (v) => { if (!v || typeof v !== "object" || Array.isArray(v)) return null; const e = Object.entries(v).filter(([k, m]) => k && !["__proto__", "constructor", "prototype"].includes(k) && m && Number.isInteger(m.times) && typeof m.per === "string").map(([k, m]) => [k, { times: m.times, per: m.per }]); return e.length ? Object.fromEntries(e) : null; };
 // Жарамсыз жол — null (интерфейсті бұзбау үшін)
 function fromRow(r) {
   const k = KEY_OF[r.app], d = r.data || {};
@@ -264,6 +304,9 @@ function fromRow(r) {
     ? { id: r.id, title: d.title, goal: typeof d.goal === "string" ? d.goal : "", due: DATE.test(d.due) ? d.due : "", time: TIME.test(d.time) ? d.time : "", dur: nn(d.dur) ? d.dur : 0, w: wt(d.w), ...(Array.isArray(d.subtasks) ? {subtasks:d.subtasks.filter(s=>s && typeof s.id === "string" && s.id && text(s.title)).filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i).map(s=>({id:s.id,title:s.title.trim(),done:s.done === true}))} : {}),
       ...(d.milestone === true ? {milestone:true} : {}), done: r.done === true, doneAt: r.done === true && DATE.test(d.doneAt) ? d.doneAt : "" } : null;
   if (k === "goals") return text(d.title) && DATE.test(d.deadline) ? { id: r.id, title: d.title, why: typeof d.why === "string" ? d.why : "", deadline: d.deadline, ...(DATE.test(d.start) ? { start: d.start } : {}), ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(Array.isArray(d.history) ? {history:d.history.filter(e => e && DATE.test(e.date) && Number.isFinite(e.current)).map(e => ({date:e.date,current:amount(e.current)}))} : {}), ...(d.target !== undefined || d.current !== undefined ? goalMetric(d) : {}), ...(typeof d.unit === "string" ? { unit: d.unit } : {}) } : null;
+  if (k === "challenges") return text(d.name) && DATE.test(d.created)
+    ? { id: r.id, name: d.name.trim().slice(0, 40), habits: Array.isArray(d.habits) ? [...new Set(d.habits.filter((x) => typeof x === "string" && x))] : [], created: d.created,
+      time: TIME.test(d.time) ? d.time : "", ...(DATE.test(d.end) && d.end >= d.created ? { end: d.end } : {}), ...(minsOf(d.mins) ? { mins: minsOf(d.mins) } : {}), ...(GOAL_ICONS.includes(d.icon) ? { icon: d.icon } : {}), ...(HABIT_COLORS.includes(d.color) ? { color: d.color } : {}) } : null;
   if (k === "logs") return typeof d.habit === "string" && DATE.test(d.date)
     ? { id: r.id, habit: d.habit, date: d.date, done: Array.isArray(d.done) ? d.done.filter(nn) : [], slip: d.slip === true, resist: nn(d.resist) ? d.resist : 0, count: amount(d.count),
       ...(d.values && typeof d.values === "object" && !Array.isArray(d.values) ? {values:Object.fromEntries(Object.entries(d.values).filter(([k,v]) => !["__proto__","constructor","prototype"].includes(k) && Number.isFinite(v) && v >= 0))} : {}),
@@ -292,8 +335,9 @@ function mergePull(S, rows) {
     if (i >= 0) next[p.k][i] = local; else next[p.k].push(local);
   }
   next.habits.sort((a, b) => a.created.localeCompare(b.created) || a.name.localeCompare(b.name)); // жолдар жаңадан ескіге келеді
+  next.challenges.sort((a, b) => a.created.localeCompare(b.created) || a.name.localeCompare(b.name));
   return next;
 }
 
-const JO = { periodOf, periodProgress, periodHits, dueOn, habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, goalPace, goalWeekGain, goalPercent, goalDone, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
+const JO = { challengeHabits, challengeDay, challengeRuns, habitChallenges, setHabitChallenges, periodOf, periodProgress, periodHits, dueOn, habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, goalPace, goalWeekGain, goalPercent, goalDone, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = JO;

@@ -1,8 +1,8 @@
 "use strict";
 /* Jospar интерфейсі: Басты бет, Тапсырмалар (+ әдеттер), Мақсат (+ аналитика), Профиль. Деректер осы құрылғыда (localStorage), K2Life-қа кірсең бұлтпен синхрондалады; логика — core.js (JO). */
 const KEY = "jospar.v1";
-const DEF = { habits: [], logs: [], tasks: [], goals: [], pending: [], synced: false };
-const LISTS = ["habits", "logs", "tasks", "goals"];
+const DEF = { habits: [], logs: [], tasks: [], goals: [], challenges: [], pending: [], synced: false };
+const LISTS = ["habits", "logs", "tasks", "goals", "challenges"];
 const WD = ["жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"];
 const MO = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"];
 let seg = "tasks", openId = null; // Тапсырмалар бетінің бөлімі және ашық әдет
@@ -37,7 +37,7 @@ const ICONS = {
   heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
 };
 
-let S = structuredClone(DEF), selectedGoal = "", tab = "home", habitDate = "", basketTab = "tasks", selectedHabit = "", habitOrigin = "home", selectedTask = "", taskOrigin = "home", goalTab = "goals";
+let S = structuredClone(DEF), selectedChallenge = "", challengeRun = -1, selectedGoal = "", tab = "home", habitDate = "", basketTab = "tasks", selectedHabit = "", habitOrigin = "home", selectedTask = "", taskOrigin = "home", goalTab = "goals";
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* бұзылған жазба — бос күйден бастаймыз */ }
 if (!S.synced) S.pending = []; // алғашқы синхронда барлығы қайта кезекке қойылады
 
@@ -97,6 +97,15 @@ function ask(title, fields, ok, onDel) {
         hidden.value = next.join(","); e.currentTarget.setAttribute("aria-pressed", String(next.includes(d)));
       } }, ["Жс", "Дс", "Сс", "Ср", "Бс", "Жм", "Сб"][d]));
       form.append(h("fieldset", { class: "weekdays" }, h("legend", {}, f.label), hidden, h("div", {}, buttons)));
+      continue;
+    }
+    if (f.type === "checks") { // бірнеше таңдау: басылған ретімен сақталады (челлендждегі әдеттердің реті)
+      const hidden = h("input", { type: "hidden", name: f.name, value: (f.value || []).join(",") });
+      const buttons = f.options.map(([v, t]) => h("button", { type: "button", "aria-pressed": (f.value || []).includes(v), onclick: (e) => {
+        const values = hidden.value.split(",").filter(Boolean), on = values.includes(v), next = on ? values.filter((x) => x !== v) : [...values, v];
+        hidden.value = next.join(","); e.currentTarget.setAttribute("aria-pressed", String(!on));
+      } }, t));
+      form.append(h("fieldset", { class: "checks" }, h("legend", {}, f.label), hidden, f.options.length ? h("div", {}, buttons) : h("p", { class: "muted" }, f.empty || "Таңдайтын ештеңе жоқ.")));
       continue;
     }
     if (f.type === "icons" || f.type === "colors") { // белгіше/түс торы: радио-батырмалар (бос мән — «таңдалмаған»)
@@ -324,6 +333,7 @@ function home() {
   return [h("h1",{},"Жоспаргер"),h("p",{class:"muted sub"},`${d.getDate()} ${MO[d.getMonth()]}, ${WD[d.getDay()]}`),
     total>0 && h("section",{class:"sec today-summary"},h("div",{class:"summary-heading"},h("span",{class:"eyebrow"},"Бүгін орындалды"),h("strong",{class:"summary-number num"},`${done}`,h("span",{class:"muted"},` / ${total}`))),bar(Math.round(done/total*100)),h("p",{class:"muted"},done === total ? "Бүгінгі жоспар орындалды ✓" : `${total-done} іс қалды. Бір қадамнан бастаңыз.`)),
     h("button",{class:"add-plan",onclick:planPicker},ic("plus"),"Жоспарға қосу"),
+    challengesToday(t),
     todayList(tasks,habits,t),
     looseList(loose),
     !habits.length && !tasks.length && !loose.length && empty("Бүгінгі жоспарыңыз бос. Төмендегі «+» арқылы алғашқы ісіңізді қосыңыз.")];
@@ -347,6 +357,7 @@ function habitForm(hb) {
     { name: "per", label: "Қайталану", kinds: ["good"], options: [["", "Күн сайын не таңдалған күндер"], ["week", "Аптасына бірнеше рет"], ["month", "Айына бірнеше рет"], ["days", "Бірнеше күн сайын"]], value: hb?.per || "" },
     { name: "times", label: "Саны · аптасына/айына — рет, «күн сайын» — күн", type: "number", min: 1, step: 1, kinds: ["good"], perOnly: true, value: hb?.times || 1 },
     { name: "days", label: "Қай күндері қайталанады?", type: "weekdays", value: hb?.days },
+    ...(S.challenges.length ? [{ name: "challenges", label: "Челлендждер · бірнешеуін таңдауға болады", type: "checks", options: S.challenges.map((c) => [c.id, c.name]), value: hb?.id ? JO.habitChallenges(S, hb.id).map((c) => c.id) : [] }] : []),
     { name: "group", label: "Топ: Таңертең, Спорт…", optional: true, value: hb?.group, more: true, quick: [...new Set(S.habits.map((x) => x.group).filter(Boolean))].map((g) => [g, g]) },
     { name: "icon", label: "Белгіше", type: "icons", options: [["", "Белгісіз"], ...JO.GOAL_ICONS.map((k) => [k, GOAL_ICON_NAMES[k]])], value: hb?.icon ?? "", more: true },
     { name: "color", label: "Түс", type: "colors", options: Object.entries(HABIT_COLOR_NAMES), value: hb?.color ?? "", more: true },
@@ -358,6 +369,7 @@ function habitForm(hb) {
     const id = hb?.id ?? crypto.randomUUID();
     put("habits", { ...hb, id, tracking:v.tracking, pass:["0","0.8"].includes(v.pass) ? Number(v.pass) : 1, per: v.kind === "good" && v.per ? v.per : "", times: v.kind === "good" && v.per ? Math.min({ week: 7, month: 31, days: 365 }[v.per], Math.max(1, Math.round(Number(v.times)) || 1)) : 0, increment:Math.max(0.001,Number(v.increment) || 1), target: Math.max(0, Number(v.target) || 0), unit:v.tracking === "timer" ? "сек" : v.unit.trim(), name:v.name.trim(), kind:v.kind, steps: v.kind === "good" ? v.steps.split("\n").map((s) => s.trim()).filter(Boolean) : [],
       days: [...new Set(v.days.split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))], goal: v.goal || "", group: v.group.trim().slice(0, 30), icon: v.icon || "", color: v.color || "", time: v.time || "", dur: Math.round(Number(v.dur)) || 0, w: Number(v.w), created: hb?.created ?? today() });
+    if (v.challenges !== undefined) JO.setHabitChallenges(S, id, v.challenges.split(",").filter(Boolean)).forEach((c) => put("challenges", c));
     const log = JO.logOf(S, id, today()) || { id: crypto.randomUUID(), habit: id, date: today(), done: [], slip: false, resist: 0, count: 0 };
     if (["timer","counter"].includes(v.tracking) && Number(v.current) !== log.count) { log.count = Math.max(0, Number(v.current) || 0); put("logs", log); }
     save();
@@ -365,6 +377,7 @@ function habitForm(hb) {
     if (!confirm(`«${hb.name}» және оның тарихы өшіріледі. Жалғастыру ма?`)) return;
     if(runningTimer?.habit === hb.id) stopTimer();
     S.logs.filter((l) => l.habit === hb.id).forEach((l) => rm("logs", l.id));
+    JO.setHabitChallenges(S, hb.id, []).forEach((c) => put("challenges", c)); // челлендждерден де алынады
     rm("habits", hb.id); save();
   }));
 }
@@ -513,6 +526,7 @@ function tasksPage() {
     const hb = S.habits.find(x => x.id === selectedHabit);
     if (hb) return [h("button", { class: "ghost", onclick: closeHabit }, "← Артқа"),
       h("div", { class: "page-heading" }, h("h1", {}, hb.name), streakBadge(hb,true), h("button", { onclick: () => habitForm(hb) }, ic("edit"), "Өңдеу")),
+      JO.habitChallenges(S, hb.id).length > 0 && h("div", { class: "chips", "aria-label": "Челлендждер" }, ...JO.habitChallenges(S, hb.id).map((c) => h("button", { class: "chip", onclick: () => openChallenge(c) }, ic(c.icon || "award"), c.name))),
       sec("Күндік нәтиже", h("div", { class: "date-toolbar" }, h("button", { "aria-label": "Алдыңғы күн", disabled: (habitDate || today()) <= hb.created, onclick: () => { habitDate = JO.addDays(habitDate || today(), -1); render(); } }, "←"), h("input", { type: "date", value: habitDate || today(), min: hb.created, max: today(), "aria-label": "Жазба күні", onchange: e => { if (e.target.value >= hb.created && e.target.value <= today()) { habitDate = e.target.value; render(); } } }), h("button", { "aria-label": "Келесі күн", disabled: (habitDate || today()) >= today(), onclick: () => { habitDate = JO.addDays(habitDate || today(), 1); render(); } }, "→")), hb.per && h("p", { class: "period-note" }, periodText(hb, selectedDay()), hb.per === "days" ? " · мерзімі келгенде орындалады" : " · кезең ішінде кез келген күні орындауға болады"), dayRow(hb, true)),
       habitAnalysis(hb),
       hb.kind === "good" && JO.trackingOf(hb) === "steps" && sec("Қадамдар", h("p", {class:"muted"}, "Әр қадамға таймер немесе санақ таңдаңыз. Межеден артық нәтиже де сақталады."), h("button", {class:"primary",onclick:() => measureForm(hb)}, ic("plus"), "Қадам қосу")),
@@ -533,7 +547,7 @@ function tasksPage() {
     ...(basketTab === "tasks" ? [sec(loose.length ? `Күні жоқ · ${loose.length}` : "Күні жоқ",...loose.map(taskLine),quickTask("")),overdue.length>0 && sec(`Мерзімі өткен · ${overdue.length}`,...overdue.map(taskLine)),upcoming.length>0 && sec(`Алдағы істер · ${upcoming.length}`,...upcoming.map(taskLine)),
       done.length>0 && h("details",{class:"sec completed-tasks"},h("summary",{},`Орындалғандар · ${done.length}`),...done.map(taskLine)),
       !open.length && !done.length && empty("Тапсырма табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")]
-      : [habits.length>0 ? sec(`Әдеттер · ${habits.length}`,...byGroup(habits,habitRow)) : empty("Әдет табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")])];
+      : [challengeList(),habits.length>0 ? sec(`Әдеттер · ${habits.length}`,...byGroup(habits,habitRow)) : empty("Әдет табылмады. Іздеу не сүзгіні өзгертіңіз немесе «+» арқылы қосыңыз.")])];
 }
 
 /* ---------- Мақсат (SMART) және аналитика ---------- */
@@ -638,7 +652,7 @@ function goalsPage() {
 /* ---------- Профиль ---------- */
 const CLOUD = { local: "Бұлтқа қосылмаған: деректер тек осы құрылғыда", ok: "Бұлтпен синхрондалды", wait: "Бұлтқа жіберуге күтіп тұр", err: "Бұлт қатесі" };
 function exportBackup() {
-  const blob = new Blob([JSON.stringify({ version: 1, preferences, exportedAt: new Date().toISOString(), habits: S.habits, logs: S.logs, tasks: S.tasks, goals: S.goals }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ version: 1, preferences, exportedAt: new Date().toISOString(), habits: S.habits, logs: S.logs, tasks: S.tasks, goals: S.goals, challenges: S.challenges }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob), a = h("a", { href: url, download: `jospar-${today()}.json` });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -686,21 +700,21 @@ function plusMenu() {
   const title=h("h3",{tabindex:"-1"},"Жаңа жазба");
   const dlg=h("dialog",{class:"add-sheet"},h("div",{class:"sheet-heading"},title,h("button",{class:"ghost sm","aria-label":"Жабу",onclick:()=>dlg.close()},ic("x"))),
     h("p",{class:"muted"},"Не жоспарлағыңыз келеді?"),
-    ...[["Тапсырма","Бір реттік іс және қосалқы қадамдар","tasks",taskForm],["Әдет","Қайталау, таймер немесе санақ","repeat",habitForm],["Мақсат","Әдеттер мен істерді бір мақсатқа біріктіру","target",goalForm]].map(([label,sub,icon,fn])=>
+    ...[["Тапсырма","Бір реттік іс және қосалқы қадамдар","tasks",taskForm],["Әдет","Қайталау, таймер немесе санақ","repeat",habitForm],["Челлендж","Бірнеше әдетті бір топқа жинау: таңғы челлендж, жаттығу","award",()=>challengeForm()],["Мақсат","Әдеттер мен істерді бір мақсатқа біріктіру","target",goalForm]].map(([label,sub,icon,fn])=>
       h("button",{class:"menu",onclick:()=>{dlg.close();fn();}},h("span",{class:"menu-icon"},ic(icon)),main(label,sub),ic("chevron"))));
   dlg.addEventListener("close",()=>dlg.remove());document.body.append(dlg);dlg.showModal();title.focus();
 }
 
 const PAGES = { habits: habitsPage, home, tasks: tasksPage, goals: goalsPage, profile: profilePage };
 const NAV = [["home", "Жоспаргер", "home"], ["tasks", "Қоржын", "tasks"], ["+"], ["goals", "Мақсат", "target"], ["profile", "Профиль", "user"]];
-const go = (t) => { selectedGoal = ""; selectedTask = ""; selectedHabit = ""; habitDate = ""; tab = t; render(); document.getElementById("view").scrollTop = 0; };
+const go = (t) => { selectedChallenge = ""; challengeRun = -1; selectedGoal = ""; selectedTask = ""; selectedHabit = ""; habitDate = ""; tab = t; render(); document.getElementById("view").scrollTop = 0; };
 
 function render() {
   document.documentElement?.setAttribute("data-text-size",preferences.textSize);
   if (Sync.busy === false && !S.pending.length) checkpoint = JSON.stringify(Object.fromEntries(LISTS.map(k => [k,S[k]])));
   const view = document.getElementById("view");
-  view.setAttribute("data-page", selectedTask || selectedHabit ? "detail" : tab);
-  view.replaceChildren(...(selectedTask ? taskDetail() : selectedHabit ? tasksPage() : PAGES[tab]()).filter(Boolean));
+  view.setAttribute("data-page", selectedTask || selectedHabit || selectedChallenge ? "detail" : tab);
+  view.replaceChildren(...(selectedTask ? taskDetail() : selectedHabit ? tasksPage() : selectedChallenge ? challengePage() : PAGES[tab]()).filter(Boolean));
   if (quickFocus !== null) { view.querySelector?.(`.quick-input[data-due="${quickFocus}"]`)?.focus(); quickFocus = null; }
   renderTimerDock();
   document.getElementById("nav").replaceChildren(...NAV.map(([id, label, icon]) => id === "+"
@@ -840,8 +854,118 @@ function basketMatches(e) {
   return true;
 }
 
+/* ---------- Челлендж: әдеттер тобы ----------
+   Әдет бөлек те (тізімнен), челлендж ішінде де орындалады — жазба біреу, сондықтан барлық челленджде бірден есептеледі.
+   «Бірге орындау» — әдеттерді ретімен бір-бірлеп ашатын режим. */
+function challengeForm(c) {
+  const usable = S.habits.filter((hb) => hb.state !== "archived" || c?.habits.includes(hb.id));
+  ask(c?.id ? "Челленджді өзгерту" : "Жаңа челлендж", [
+    { name: "name", label: "Атауы: Таңғы челлендж, Жаттығу…", value: c?.name },
+    { name: "habits", label: "Әдеттер · басқан ретіңізбен орындалады", type: "checks", options: usable.map((hb) => [hb.id, hb.name]), value: c?.habits || [], empty: "Алдымен әдет қосыңыз: «+» → Әдет." },
+    { name: "end", label: "Аяқталу күні · бос болса, мерзімсіз", type: "date", optional: true, value: c?.end, more: true },
+    { name: "time", label: "Басталу уақыты", type: "time", optional: true, value: c?.time, more: true },
+    { name: "icon", label: "Белгіше", type: "icons", options: [["", "Белгісіз"], ...JO.GOAL_ICONS.map((k) => [k, GOAL_ICON_NAMES[k]])], value: c?.icon ?? "", more: true },
+    { name: "color", label: "Түс", type: "colors", options: Object.entries(HABIT_COLOR_NAMES), value: c?.color ?? "", more: true },
+  ], (v) => {
+    const ids = v.habits.split(",").filter((id) => S.habits.some((hb) => hb.id === id));
+    if (!ids.length) { alert("Челленджге кемінде бір әдет таңдаңыз."); return false; }
+    const created = c?.created ?? today();
+    if (v.end && v.end < created) { alert("Аяқталу күні басталу күнінен ерте болмауы керек."); return false; }
+    const mins = c?.mins ? Object.fromEntries(Object.entries(c.mins).filter(([id]) => ids.includes(id))) : null;
+    const { mins: _m, end: _e, ...base } = c || {};
+    const next = { ...base, id: c?.id ?? crypto.randomUUID(), name: v.name.trim().slice(0, 40), habits: ids, time: v.time || "", icon: v.icon || "", color: v.color || "", created, ...(v.end ? { end: v.end } : {}), ...(mins && Object.keys(mins).length ? { mins } : {}) };
+    put("challenges", next); save();
+    if (!c?.id) openChallenge(next);
+  }, c?.id && (() => {
+    if (!confirm(`«${c.name}» челленджі өшіріледі. Әдеттер мен олардың тарихы сақталады. Жалғастыру ма?`)) return;
+    rm("challenges", c.id); selectedChallenge = ""; challengeRun = -1; save();
+  }));
+}
+function openChallenge(c) { selectedTask = ""; selectedHabit = ""; habitDate = ""; selectedChallenge = c.id; challengeRun = -1; render(); document.getElementById("view").scrollTop = 0; }
+const challengeMark = (c) => h("span", { class: "hmark", "data-c": c.color || "" }, ic(c.icon || "award"));
+function challengeRow(c, t = today()) {
+  const d = JO.challengeDay(S, c, t, preferences.weekStart), r = JO.challengeRuns(S, c, t, preferences.weekStart);
+  const m = challengeMinSummary(c, t);
+  const sub = [d.total ? `Бүгін ${d.done}/${d.total}` : "Бүгін жоспарда жоқ", m.total && `Минимум ${m.met}/${m.total}`, c.time, `${c.habits.length} әдет`].filter(Boolean).join(" · ");
+  return h("div", { class: "row habit-overview challenge-row" + (d.complete ? " complete" : "") }, h("button", { class: "line", onclick: () => openChallenge(c), "aria-label": `${c.name}: челлендж бетін ашу` }, challengeMark(c), main(c.name, sub),
+    h("span", { class: "streak-badge" + (r.cur > 0 ? " burning" : ""), title: `Толық орындалған күндер қатары: ${r.cur}` }, ic("flame"), h("b", { class: "num" }, r.cur)), ic("chevron")));
+}
+// Минимумдар (challenge-min.js): мүше әдеттің «аптасына кемінде N рет» сияқты шарты, әр челленджде өзінше
+const challengeRange = (c) => ({ start: c.created, end: c.end || "" });
+const challengeMinSummary = (c, t = today()) => CM.challengeMins(S, c.habits.map((id) => ({ habit: id, min: c.mins?.[id] })), challengeRange(c), t, preferences.weekStart);
+function minForm(c, hb) {
+  const cur = CM.minOf(c.mins?.[hb.id]);
+  ask(`Минимум · ${hb.name}`, [
+    { name: "per", label: "Кезең", options: [["day", "Күніне"], ["week", "Аптасына"], ["month", "Айына"], ["challenge", "Челлендж бойы"]], value: cur?.per || "week" },
+    { name: "times", label: "Кемінде неше рет", type: "number", min: 1, step: 1, value: cur?.times || 1 },
+  ], (v) => {
+    const min = CM.minOf({ times: Math.round(Number(v.times)), per: v.per });
+    if (!min) { alert("Бұл кезеңге мұндай сан келмейді: аптасына 7-ден, айына 31-ден аспайды."); return false; }
+    const fresh = S.challenges.find((x) => x.id === c.id) || c;
+    put("challenges", { ...fresh, mins: { ...(fresh.mins || {}), [hb.id]: min } }); save();
+  }, cur && (() => { const fresh = S.challenges.find((x) => x.id === c.id) || c, mins = Object.fromEntries(Object.entries(fresh.mins || {}).filter(([id]) => id !== hb.id)); const { mins: _, ...rest } = fresh; put("challenges", Object.keys(mins).length ? { ...rest, mins } : rest); save(); }));
+}
+function minSection(c, t) {
+  const sum = challengeMinSummary(c, t), byId = new Map(sum.rows.map((r) => [r.habit, r]));
+  const habits = JO.challengeHabits(S, c).filter((hb) => hb.kind !== "neutral");
+  if (!habits.length) return null;
+  return sec(sum.total ? `Минимумдар · ${sum.met}/${sum.total}` : "Минимумдар", h("p", { class: "muted helper" }, "Әдетке осы челленджде ғана шарт қойыңыз: мысалы, аптасына кемінде 4 рет. Басқа челленджде сол әдеттің шарты бөлек болады."),
+    ...habits.map((hb) => { const r = byId.get(hb.id);
+      return h("div", { class: "row" }, h("button", { class: "line", onclick: () => minForm(c, hb), "aria-label": `${hb.name}: минимумды өзгерту` }, dot(r?.now.met ? "on" : "", r?.now.met), main(hb.name, r ? [CM.minLabel(r.min, r.now), r.history.pct !== null && `кезеңдердің ${r.history.pct}%-ында орындалды`].filter(Boolean).join(" · ") : "Минимум қойылмаған"), ic(r ? "edit" : "plus"))); }));
+}
+// Жоспаргер: бүгін жоспарда бар челлендждер
+function challengesToday(t) {
+  const list = S.challenges.filter((c) => JO.challengeDay(S, c, t, preferences.weekStart).total > 0).sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+  return list.length > 0 && sec(`Челлендждер · ${list.length}`, ...list.map((c) => challengeRow(c, t)));
+}
+// Қоржын → Әдеттер: барлық челлендж
+function challengeList() {
+  return h("section", { class: "sec" }, h("header", { class: "row" }, h("h2", {}, S.challenges.length ? `Челлендждер · ${S.challenges.length}` : "Челлендждер"), h("button", { class: "ghost sm", onclick: () => challengeForm() }, ic("plus"), "Қосу")),
+    ...S.challenges.map((c) => challengeRow(c)), !S.challenges.length && h("p", { class: "muted helper" }, "Бірнеше әдетті бір топқа жинаңыз. Бір әдет бірнеше челленджде тұра алады, ал бір рет орындағаныңыз барлығында есептеледі."));
+}
+// Қарапайым белгі қойылатын әдет (таймер, санақ, қадамсыз) — «Бәрін белгілеу» тек соларды белгілейді
+const simpleHabit = (hb) => hb.kind === "good" && JO.trackingOf(hb) === "check" && !hb.steps.length && !hb.measures?.length;
+function markSimple(c, t) {
+  for (const { habit, status } of JO.challengeDay(S, c, t, preferences.weekStart).items) {
+    if (status === "done" || !simpleHabit(habit)) continue;
+    const l = JO.logOf(S, habit.id, t) || { id: crypto.randomUUID(), habit: habit.id, date: t, done: [], slip: false, resist: 0, count: 0 };
+    l.done = [...new Set([...l.done, 0])]; put("logs", l);
+  }
+  save(); if (JO.challengeDay(S, c, t, preferences.weekStart).complete) toast(`«${c.name}» бүгін толық орындалды!`, "award");
+}
+function challengePage() {
+  const c = S.challenges.find((x) => x.id === selectedChallenge);
+  if (!c) { selectedChallenge = ""; challengeRun = -1; return PAGES[tab](); }
+  const t = today(), d = JO.challengeDay(S, c, t, preferences.weekStart), r = JO.challengeRuns(S, c, t, preferences.weekStart);
+  const back = h("button", { class: "ghost", onclick: () => { selectedChallenge = ""; challengeRun = -1; render(); } }, "← Артқа");
+  if (challengeRun >= 0 && d.items.length) { // «Бірге орындау»: әдеттер ретімен, бір-бірлеп
+    const i = Math.min(challengeRun, d.items.length - 1), hb = d.items[i].habit, last = i === d.items.length - 1;
+    const finish = () => { challengeRun = -1; render(); if (JO.challengeDay(S, c, t, preferences.weekStart).complete) toast(`«${c.name}» бүгін толық орындалды!`, "award"); };
+    return [h("button", { class: "ghost", onclick: () => { challengeRun = -1; render(); } }, "← Тізімге қайту"),
+      h("p", { class: "eyebrow" }, `${c.name} · ${i + 1}/${d.items.length}`), bar(Math.round(d.done / d.items.length * 100)),
+      sec(hb.name, dayRow(hb, true), JO.habitChallenges(S, hb.id).length > 1 && h("p", { class: "muted helper" }, `Бұл әдет ${JO.habitChallenges(S, hb.id).map((x) => `«${x.name}»`).join(", ")} челлендждерінде бар: бір орындағаныңыз барлығында есептеледі.`)),
+      h("div", { class: "quantity-actions" }, h("button", { disabled: i === 0, onclick: () => { challengeRun = i - 1; render(); } }, "← Алдыңғы"),
+        h("button", { class: "primary", onclick: () => { if (last) finish(); else { challengeRun = i + 1; render(); } } }, last ? "Аяқтау" : "Келесі →"))];
+  }
+  const ids = new Set(d.items.map((x) => x.habit.id)), rest = JO.challengeHabits(S, c).filter((hb) => !ids.has(hb.id));
+  const simpleLeft = d.items.filter((x) => x.status !== "done" && simpleHabit(x.habit)).length, firstOpen = d.items.findIndex((x) => x.status !== "done");
+  return [back,
+    h("div", { class: "page-heading" }, h("h1", {}, c.name), h("button", { onclick: () => challengeForm(c) }, ic("edit"), "Өңдеу")),
+    h("p", { class: "muted sub" }, [c.time && `Басталуы: ${c.time}`, c.end && `${dshort(c.end)} дейін`, `Толық орындалған күндер қатары: ${r.cur}`, `ең ұзақ: ${r.best}`].filter(Boolean).join(" · ")),
+    d.total > 0 ? h("section", { class: "sec today-summary" }, h("div", { class: "summary-heading" }, h("span", { class: "eyebrow" }, "Бүгін"), h("strong", { class: "summary-number num" }, `${d.done}`, h("span", { class: "muted" }, ` / ${d.total}`))), bar(Math.round(d.done / d.total * 100)),
+      h("div", { class: "quantity-actions" }, !d.complete && h("button", { class: "primary", onclick: () => { challengeRun = firstOpen < 0 ? 0 : firstOpen; render(); } }, ic("play"), "Бірге орындау"),
+        simpleLeft > 0 && h("button", { onclick: () => markSimple(c, t) }, ic("check"), `Белгілейтіндерін бітіру · ${simpleLeft}`)),
+      d.complete && h("p", { class: "muted" }, "Бүгінгі челлендж толық орындалды ✓"))
+      : empty("Бүгін бұл челленджде жоспарланған әдет жоқ."),
+    d.items.length > 0 && sec("Әдеттер · бөлек орындауға да болады", ...d.items.map((x) => dayRow(x.habit))),
+    rest.length > 0 && sec("Бүгін жоспарда жоқ", ...rest.map(habitRow)),
+    minSection(c, t),
+    !c.habits.length && empty("Челленджде әдет жоқ. «Өңдеу» арқылы қосыңыз.")];
+}
+
 addEventListener("online", render);
 addEventListener("offline", render);
 render();
 Sync.start();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
