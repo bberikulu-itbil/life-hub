@@ -285,7 +285,7 @@ const text = (v) => typeof v === "string" && v.trim() !== "";
 const nn = (v) => Number.isInteger(v) && v >= 0;
 
 // Челлендж минимумдары: әдет id → { times, per }. Мағынасын challenge-min.js (CM.minOf) тексереді, мұнда тек пішіні
-const minsOf = (v) => { if (!v || typeof v !== "object" || Array.isArray(v)) return null; const e = Object.entries(v).filter(([k, m]) => k && !["__proto__", "constructor", "prototype"].includes(k) && m && Number.isInteger(m.times) && typeof m.per === "string").map(([k, m]) => [k, { times: m.times, per: m.per }]); return e.length ? Object.fromEntries(e) : null; };
+const minsOf = (v) => { if (!v || typeof v !== "object" || Array.isArray(v)) return null; const e = Object.entries(v).filter(([k, m]) => k && !["__proto__", "constructor", "prototype"].includes(k) && m && Number.isInteger(m.times) && typeof m.per === "string").map(([k, m]) => [k, { times: m.times, per: m.per, ...(m.sum === true ? { sum: true } : {}) }]); return e.length ? Object.fromEntries(e) : null; };
 // Жарамсыз жол — null (интерфейсті бұзбау үшін)
 function fromRow(r) {
   const k = KEY_OF[r.app], d = r.data || {};

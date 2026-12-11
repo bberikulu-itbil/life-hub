@@ -897,10 +897,11 @@ function minForm(c, hb) {
   const cur = CM.minOf(c.mins?.[hb.id]);
   ask(`Минимум · ${hb.name}`, [
     { name: "per", label: "Кезең", options: [["day", "Күніне"], ["week", "Аптасына"], ["month", "Айына"], ["challenge", "Челлендж бойы"]], value: cur?.per || "week" },
-    { name: "times", label: "Кемінде неше рет", type: "number", min: 1, step: 1, value: cur?.times || 1 },
+    ...(CM.canSum(hb) ? [{ name: "sum", label: "Нені санау", options: [["", "Орындалған күндер"], ["sum", `Жалпы мөлшер · ${CM.minUnit({ sum: true }, hb)}`]], value: cur?.sum ? "sum" : "" }] : []),
+    { name: "times", label: CM.canSum(hb) ? "Кемінде қанша · күн не жалпы мөлшер" : "Кемінде неше рет", type: "number", min: 1, step: 1, value: cur?.times || 1 },
   ], (v) => {
-    const min = CM.minOf({ times: Math.round(Number(v.times)), per: v.per });
-    if (!min) { alert("Бұл кезеңге мұндай сан келмейді: аптасына 7-ден, айына 31-ден аспайды."); return false; }
+    const min = CM.minOf({ times: Math.round(Number(v.times)), per: v.per, sum: v.sum === "sum" });
+    if (!min) { alert(v.sum === "sum" ? "Жалпы мөлшер 1-ден кем болмауы керек." : "Бұл кезеңге мұндай сан келмейді: аптасына 7-ден, айына 31-ден аспайды."); return false; }
     const fresh = S.challenges.find((x) => x.id === c.id) || c;
     put("challenges", { ...fresh, mins: { ...(fresh.mins || {}), [hb.id]: min } }); save();
   }, cur && (() => { const fresh = S.challenges.find((x) => x.id === c.id) || c, mins = Object.fromEntries(Object.entries(fresh.mins || {}).filter(([id]) => id !== hb.id)); const { mins: _, ...rest } = fresh; put("challenges", Object.keys(mins).length ? { ...rest, mins } : rest); save(); }));
@@ -911,7 +912,7 @@ function minSection(c, t) {
   if (!habits.length) return null;
   return sec(sum.total ? `Минимумдар · ${sum.met}/${sum.total}` : "Минимумдар", h("p", { class: "muted helper" }, "Әдетке осы челленджде ғана шарт қойыңыз: мысалы, аптасына кемінде 4 рет. Басқа челленджде сол әдеттің шарты бөлек болады."),
     ...habits.map((hb) => { const r = byId.get(hb.id);
-      return h("div", { class: "row" }, h("button", { class: "line", onclick: () => minForm(c, hb), "aria-label": `${hb.name}: минимумды өзгерту` }, dot(r?.now.met ? "on" : "", r?.now.met), main(hb.name, r ? [CM.minLabel(r.min, r.now), r.history.pct !== null && `кезеңдердің ${r.history.pct}%-ында орындалды`].filter(Boolean).join(" · ") : "Минимум қойылмаған"), ic(r ? "edit" : "plus"))); }));
+      return h("div", { class: "row" }, h("button", { class: "line", onclick: () => minForm(c, hb), "aria-label": `${hb.name}: минимумды өзгерту` }, dot(r?.now.met ? "on" : "", r?.now.met), main(hb.name, r ? [CM.minLabel(r.min, r.now, hb), r.history.pct !== null && `кезеңдердің ${r.history.pct}%-ында орындалды`].filter(Boolean).join(" · ") : "Минимум қойылмаған"), ic(r ? "edit" : "plus"))); }));
 }
 // Жоспаргер: бүгін жоспарда бар челлендждер
 function challengesToday(t) {

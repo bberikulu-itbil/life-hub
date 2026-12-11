@@ -61,3 +61,26 @@ test("challenge жиынтығы: минимумсыз және бейтарап
   assert.equal(r.total, 2);
   assert.equal(r.met, 1);
 });
+
+test("жалпы мөлшер (sum): айына кемінде 100 бет — беттер қосылады", () => {
+  const book = { id: "k", name: "Кітап", kind: "good", steps: [], tracking: "counter", target: 1, unit: "бет", time: "", dur: 0, w: 1, created: "2026-11-01" };
+  const min = CM.minOf({ times: 100, per: "challenge", sum: true });
+  assert.deepEqual(min, { times: 100, per: "challenge", sum: true });
+  const S = { logs: [log("k", "2026-12-02", { count: 40 }), log("k", "2026-12-05", { count: 35 }), log("k", "2026-12-11", { count: 30 })] };
+  const p = CM.minProgress(S, book, min, { start: "2026-12-01", end: "2026-12-31" }, "2026-12-11");
+  assert.deepEqual([p.done, p.met, p.left], [105, true, 0]);
+  assert.equal(CM.minLabel(min, p, book), "Challenge бойы кемінде 100 бет · 105/100");
+  // sum-сыз сол минимум 100 күнге тең — 31-ден асатын айлық сан тек sum-да рұқсат
+  assert.equal(CM.minOf({ times: 100, per: "month" }), null);
+  assert.deepEqual(CM.minOf({ times: 100, per: "month", sum: true }), { times: 100, per: "month", sum: true });
+  assert.deepEqual(CM.minOf({ times: 3, per: "day", sum: true }), { times: 3, per: "day" });
+});
+
+test("жалпы мөлшер: таймер минутпен, белгі әдеті күнмен саналады", () => {
+  const cd = { id: "t", name: "Таймер", kind: "good", steps: [], tracking: "timer", target: 480, unit: "сек", time: "", dur: 0, w: 1, created: "2026-11-01" };
+  const S = { logs: [log("t", "2026-12-10", { count: 600 }), log("t", "2026-12-11", { count: 90 })] };
+  const p = CM.minProgress(S, cd, { times: 240, per: "challenge", sum: true }, range, "2026-12-11");
+  assert.equal(p.done, 11.5);
+  assert.equal(CM.minLabel({ times: 240, per: "challenge", sum: true }, p, cd), "Challenge бойы кемінде 240 мин · 11/240");
+  assert.equal(CM.canSum(sport), false);
+});

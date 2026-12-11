@@ -67,3 +67,10 @@ test("синхрон: сервердегі челлендж оқылады, же
   assert.deepEqual(JO.mergePull({ ...state(), pending: [] }, rows).challenges.map((c) => c.id), ["s", "m"]); // бір күні ашылғандар — атауы бойынша
   assert.deepEqual(JO.mergePull({ ...state(), pending: [{ k: "challenges", id: "s", op: "del" }] }, rows).challenges.map((c) => c.id), ["m"]);
 });
+
+test("челлендж минимумындағы sum белгісі серверден қайтқанда сақталады", () => {
+  const row = { id: "c1", app: "jo_challenge", data: { name: "Ч", habits: ["a", "b"], created: "2026-12-11", mins: { a: { times: 100, per: "challenge", sum: true }, b: { times: 4, per: "challenge" } } } };
+  const c = JO.fromRow(row);
+  assert.deepEqual(c.mins, { a: { times: 100, per: "challenge", sum: true }, b: { times: 4, per: "challenge" } });
+  assert.deepEqual(JO.fromRow(JO.toRow("challenges", c)).mins, c.mins);
+});

@@ -6,15 +6,26 @@
      range = { start: "YYYY-MM-DD", end: "YYYY-MM-DD"|"" }
    Санау ережесі:
      per "day"  — сол күнгі рет саны: санауыш әдетте log.count, басқа әдетте орындалса 1.
-     per басқа  — кезеңдегі орындалған күн саны (core.js-тегі periodProgress-пен бірдей). */
+     per басқа  — кезеңдегі орындалған күн саны (core.js-тегі periodProgress-пен бірдей).
+     sum: true  — күн емес, жалпы мөлшер саналады: санауышта log.count қосындысы (бет, рет, минут),
+                  таймерде минут (секунд / 60). Мысалы { times: 100, per: "month", sum: true } — айына кемінде 100 бет. */
 const CM_JO = typeof JO !== "undefined" ? JO : require("./core.js");
 const MIN_PERS = ["day", "week", "month", "challenge"];
-const MIN_LIMIT = { day: 1000, week: 7, month: 31, challenge: 3650 };
+const MIN_LIMIT = { day: 1000, week: 7, month: 31, challenge: 3650 }, SUM_LIMIT = 100000;
 
 // Сервердегі жарамсыз мән — null (минимумсыз мүше)
 function minOf(v) {
-  if (!v || typeof v !== "object" || !MIN_PERS.includes(v.per) || !Number.isInteger(v.times) || v.times < 1 || v.times > MIN_LIMIT[v.per]) return null;
-  return { times: v.times, per: v.per };
+  const sum = v?.sum === true && v.per !== "day"; // күніне — бұрыннан мөлшер саналады
+  if (!v || typeof v !== "object" || !MIN_PERS.includes(v.per) || !Number.isInteger(v.times) || v.times < 1 || v.times > (sum ? SUM_LIMIT : MIN_LIMIT[v.per])) return null;
+  return sum ? { times: v.times, per: v.per, sum: true } : { times: v.times, per: v.per };
+}
+// Жалпы мөлшерді санауға болатын әдет: санауыш не таймер
+const canSum = (h) => h?.kind === "good" && ["counter", "timer"].includes(CM_JO.trackingOf(h));
+// Бір күндегі мөлшер (sum режимі): санауышта log.count, таймерде минут; басқа әдетте орындалса 1
+function amountOn(h, log) {
+  if (!canSum(h)) return dayHit(h, log) ? 1 : 0;
+  const v = cmAmount(log?.count);
+  return CM_JO.trackingOf(h) === "timer" ? v / 60 : v;
 }
 
 const cmAmount = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
@@ -51,7 +62,11 @@ function minProgress(S, h, min, range, date, weekStart = 1, today = date) {
   else {
     const m = new Map(S.logs.filter((l) => l.habit === h.id).map((l) => [l.date, l]));
     // Жаман әдетте күн жабылмай есептелмейді (core.js-тегі rate сияқты)
-    for (let d = from < h.created ? h.created : from; d <= last; d = CM_JO.addDays(d, 1)) if (!(h.kind === "bad" && d === today) && CM_JO.scheduled(h, d) && dayHit(h, m.get(d))) done++;
+    for (let d = from < h.created ? h.created : from; d <= last; d = CM_JO.addDays(d, 1)) {
+      if ((h.kind === "bad" && d === today) || !CM_JO.scheduled(h, d)) continue;
+      if (min.sum) done += amountOn(h, m.get(d)); else if (dayHit(h, m.get(d))) done++;
+    }
+    done = Math.round(done * 100) / 100;
   }
   return { from, to, times: min.times, done, met: done >= min.times, left: Math.max(min.times - done, 0) };
 }
@@ -81,8 +96,10 @@ function challengeMins(S, items, range, today, weekStart = 1) {
 }
 
 // Интерфейс мәтіні: «Аптасына кемінде 4 рет · 2/4»
+// sum режимінде өлшем бірлігі әдеттен алынады: «Айына кемінде 100 бет · 37/100»
 const MIN_WORD = { day: "Күніне", week: "Аптасына", month: "Айына", challenge: "Challenge бойы" };
-const minLabel = (min, p) => `${MIN_WORD[min.per]} кемінде ${min.times} рет` + (p ? ` · ${Math.min(p.done, 9999)}/${p.times}` : "");
+const minUnit = (min, h) => min.sum && canSum(h) ? (CM_JO.trackingOf(h) === "timer" ? "мин" : h.unit || "рет") : min.sum ? "күн" : "рет";
+const minLabel = (min, p, h) => `${MIN_WORD[min.per]} кемінде ${min.times} ${minUnit(min, h)}` + (p ? ` · ${Math.min(Math.floor(p.done), 99999)}/${p.times}` : "");
 
-const CM = { MIN_PERS, minOf, unitsOn, dayHit, minPeriod, minProgress, minHistory, challengeMins, minLabel };
+const CM = { MIN_PERS, SUM_LIMIT, minOf, canSum, amountOn, minUnit, unitsOn, dayHit, minPeriod, minProgress, minHistory, challengeMins, minLabel };
 if (typeof module !== "undefined") module.exports = CM;
