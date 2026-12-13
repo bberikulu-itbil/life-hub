@@ -8,7 +8,8 @@ const pageText = items => fixTr(items.map(i => (i.str || '') + (i.hasEOL ? '\n' 
 // Ескі түрік қаріптері бар PDF (мысалы Yeni Asya «Sözler»): ı, İ, ş, Ş, ğ орнына ›, ‹, ﬂ, ﬁ, ¤ шығады.
 // shortcut: тек осы кестені біледі; басқа кодтаудағы кітап шықса, кестені толықтыру керек.
 const TR_FIX = { '›': 'ı', '‹': 'İ', 'ﬂ': 'ş', 'ﬁ': 'Ş', '¤': 'ğ', '€': 'ğ' };
-const fixTr = t => (t.match(/›/g) || []).length >= 3 || /\S›\S/.test(t) ? t.replace(/[›‹ﬂﬁ¤€]/g, c => TR_FIX[c]) : t;
+// pdf.js мәтінін normalization-сыз алу керек: әйтпесе ﬂ/ﬁ «fl»/«fi» болып кетеді; ескі кодтау болмаса, NFKC — pdf.js-тің әдепкісі сияқты
+const fixTr = t => (t.match(/›/g) || []).length >= 3 || /\S›\S/.test(t) ? t.replace(/[›‹ﬂﬁ¤€]/g, c => TR_FIX[c]) : t.normalize('NFKC');
 
 if (typeof module !== 'undefined') module.exports = { pageText, fixTr };
 
@@ -26,7 +27,7 @@ if (typeof module !== 'undefined') module.exports = { pageText, fixTr };
     const id = `${ver.id}:${n}`;
     if (!TRQ.has(id)) TRQ.set(id, (async () => {
       const hit = await get('trans', id); if (hit) return hit;
-      const text = pageText((await (await pdf.getPage(n)).getTextContent()).items);
+      const text = pageText((await (await pdf.getPage(n)).getTextContent({ disableNormalization: true })).items);
       const t = text.length < 3 ? { kk: '', words: [] } : await translateText(text);
       const rec = { id, bookId: ver.bookId, page: n, kk: t.kk, words: t.words || [], at: Date.now() };
       await put('trans', rec);

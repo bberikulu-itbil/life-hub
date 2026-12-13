@@ -197,5 +197,5 @@ test("pageText keeps PDF line ends and squeezes spaces", () => {
 });
 test("fixTr repairs the legacy Turkish PDF font, leaves other text alone", () => {
   assert.equal(KT.fixTr("Do¤u ‹llerimizin baﬂlamas› y›l›nda ﬁubat"), "Doğu İllerimizin başlaması yılında Şubat");
-  assert.equal(KT.fixTr("ﬂower › next"), "ﬂower › next");
+  assert.equal(KT.fixTr("ﬂower › next"), "flower › next");
 });
