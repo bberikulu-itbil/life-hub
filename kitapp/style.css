@@ -469,3 +469,13 @@ details.sec>summary{display:flex;flex-direction:column;gap:.2rem;list-style:none
 
 /* iOS Safari 16px-тен кіші өріске басқанда бетті өзі үлкейтеді. Енді экранды үлкейтуге рұқсат бар, сондықтан тек iOS-та өрістер кемінде 16px болады. */
 @supports (-webkit-touch-callout:none){input,textarea,select{font-size:max(16px,1em)!important}}
+/* Кітап беті: төменгі бөлімдер жинақы тізім */
+.bk-fold{margin-top:1rem}
+.bk-fold details+details{border-top:1px solid var(--line)}
+.bk-fold summary{list-style:none;display:flex;align-items:center;gap:.6rem;padding:.95rem 1.1rem;cursor:pointer;font-size:1.04rem}
+.bk-fold summary::-webkit-details-marker{display:none}
+.bk-fold summary span{flex:1;min-width:0}.bk-fold summary em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+.bk-fold summary .ic{color:var(--mute);transition:transform .2s}.bk-fold details[open] summary .ic{transform:rotate(180deg)}
+.bk-fold summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:var(--r-list,22px)}
+.bk-fold .fold{padding:0 1.1rem 1rem}.bk-fold .fold h4{margin:1rem 0 .5rem;font-size:.95rem}.bk-fold .fold h4:first-child{margin-top:0}
+.ps-seg{margin:0;width:auto}.ps-seg button{padding:.4rem .8rem;font-size:.88rem}

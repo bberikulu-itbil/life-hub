@@ -169,6 +169,7 @@ setInterval(() => {
 
 /* ---------- Интерфейс ---------- */
 function pRender() {
+  $('#psTxt').querySelectorAll('[data-t]').forEach(x => { const on = (x.dataset.t === '1') === !!P.textMode; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
   if (!P.b) return;
   const [t, d] = pTimes(), playIc = ic(P.playing ? 'pause' : 'play', 30, true);
   // мини-плеер
@@ -217,7 +218,7 @@ function sheetList(title, rows, onPick) {
 $('#psDown').onclick = hideSheet;
 document.addEventListener('kjobs', () => P.b && pRender()); // фондағы дайындау барысы плеерде де көрінсін
 P.textMode = localStorage.kPText === '1';
-$('#psTxt').onclick = () => { P.textMode = !P.textMode; localStorage.kPText = P.textMode ? '1' : '0'; P.textFor = -1; P.hl = -1; pRender(); };
+$('#psTxt').onclick = e => { const t = e.target.closest('[data-t]'); if (!t || (t.dataset.t === '1') === !!P.textMode) return; P.textMode = t.dataset.t === '1'; localStorage.kPText = P.textMode ? '1' : '0'; P.textFor = -1; P.hl = -1; pRender(); };
 $('#psText').onclick = e => { const s = e.target.closest('[data-k]'); if (s) seekPart(+s.dataset.k); };
 $('#psMark').onclick = () => audioMark();
 $('#psPlay').onclick = pToggle;

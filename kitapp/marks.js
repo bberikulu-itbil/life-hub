@@ -76,7 +76,7 @@ function goalHTML(b, plan, pct) {
   if (!b.goal) return `<div class="glass sec goal"><h3>${ic('target', 18)} Мақсат</h3>
     <p class="muted">Кітапты қашан аяқтағың келеді? Күнделікті қанша оқу керегін есептеп, жоспардан қалсаң ескертеміз.</p>
     <div class="fwrap">${[[7, '1 апта'], [14, '2 апта'], [30, '1 ай'], [60, '2 ай']].map(([n, t]) => `<button class="fchip" data-gd="${n}">${t}</button>`).join('')}</div>
-    <div class="row" style="margin-top:.6rem;flex-wrap:nowrap"><input type="date" id="gDate" min="${plusDays(1)}"><button class="primary" id="gSet">${ic('target', 16)} Қою</button></div></div>`;
+    <div class="row" style="margin-top:.6rem;flex-wrap:nowrap"><input type="date" id="gDate" min="${plusDays(1)}" aria-label="Мерзім" style="flex:1;min-width:0"><button class="primary" id="gSet" style="flex:none;white-space:nowrap">${ic('target', 16)} Қою</button></div></div>`;
   const [st, cls] = GOAL_ST[plan.status], per = [plan.pagesPerDay && `≈${Math.ceil(plan.pagesPerDay)} бет`, plan.minsPerDay && `≈${Math.ceil(plan.minsPerDay)} мин`].filter(Boolean).join(' · ');
   return `<div class="glass sec goal"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${ic('target', 18)} Мақсат</h3><span class="gchip ${cls}">${st}</span></div>
     <p><b>${fmtDay(b.goal.by)}</b> дейін аяқтау${plan.daysLeft > 0 ? ` · ${plan.daysLeft} күн қалды` : ''}</p>

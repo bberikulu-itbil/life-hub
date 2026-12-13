@@ -144,7 +144,7 @@ async function errText(error) {
   return error.message || 'Белгісіз қате';
 }
 
-async function showChat(bookId) {
+async function showChat(bookId, ask = '') {
   setNav(bookId ? 'lib' : 'chat');
   const b = bookId ? await get('books', bookId) : null;
   const key = bookId || ALL;
@@ -225,4 +225,5 @@ async function showChat(bookId) {
   };
   $('#cSend').onclick = send;
   $('#cIn').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); };
+  if (ask) { $('#cIn').value = ask; $('#cIn').focus(); } // оқу бетінде белгіленген үзіндіден келген сұрақ
 }

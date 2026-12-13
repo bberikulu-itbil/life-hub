@@ -3,7 +3,7 @@
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/lib/pdf.worker.min.js';
 
-const APP_VERSION = '0.8.1';
+const APP_VERSION = '0.9.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID();
@@ -92,40 +92,40 @@ async function showBook(id) {
 
     ${b.status !== 'done' || b.goal ? goalHTML(b, plan, pct) : ''}
 
-    <div class="glass sec"><h3>Бетбелгілер${marks.length ? ` · ${marks.length}` : ''}</h3>${marks.length ? `<div id="bMarks">${marks.map(markRow).join('')}</div>` : `<p class="muted">Оқығышта немесе плеерде ${ic('bookmark', 14)} батырмасымен қоясың: атауы, түсі, жазбасы бар.</p>`}</div>
+${!clean && src ? `<div class="glass sec tip">${ic('layers', 22)}<div><b>Таза нұсқа жасау</b><small>Тыңдау мен жылдам оқу үшін бет нөмірлерісіз, колонтитулсыз, тараулары бөлінген EPUB кітап.</small></div><button class="primary" id="convBtn">Жасау</button></div>` : ''}
 
-    <div class="glass sec"><h3>Сипаттама</h3>${b.summary ? `<p class="clamp" id="sum">${esc(b.summary)}</p><button class="link" id="sumMore">Толығырақ</button>`
-      : `<p class="muted">Сипаттама жоқ. Жоғарғы ${ic('more', 14)} мәзірінен «Өңдеу» арқылы қос.</p>`}</div>
-
-    ${!clean && src ? `<div class="glass sec tip">${ic('layers', 22)}<div><b>Таза нұсқа жасау</b><small>Тыңдау мен жылдам оқу үшін бет нөмірлерісіз, колонтитулсыз, тараулары бөлінген EPUB кітап.</small></div><button class="primary" id="convBtn">Жасау</button></div>` : ''}
-
-    <div class="glass sec"><h3>Бөлімдер${chs.length ? ` · ${chs.length}` : ''}</h3>${chs.length ? `
+    <!-- Төменгі бөлімдер жинақы тізім: басса ашылады (макет бойынша) -->
+    <div class="glass list bk-fold">
+      <details data-k="marks"><summary><span>Бетбелгілер</span><em>${marks.length || ''}</em>${ic('chevron-down', 18)}</summary><div class="fold">${marks.length ? `<div id="bMarks">${marks.map(markRow).join('')}</div>` : `<p class="muted">Оқығышта немесе плеерде ${ic('bookmark', 14)} батырмасымен қоясың: атауы, түсі, жазбасы бар.</p>`}</div></details>
+      <details data-k="chs"><summary><span>Бөлімдер</span><em>${chs.length || ''}</em>${ic('chevron-down', 18)}</summary><div class="fold">${chs.length ? `
       <div class="chlist" id="chs">${chs.map((c, i) => `<button class="lrow ${i >= 4 ? 'more' : ''}" data-i="${i}"><em class="num">${i + 1}</em><span>${esc(c.title)}</span><em>${fmtT(dur(c, i))}</em></button>`).join('')}</div>
       ${chs.length > 4 ? '<button class="link center" id="chAll">Барлығын көру</button>' : ''}`
       : vs.length ? `<p class="muted">Бөлімдерді көру және тыңдау үшін кітап мәтінін бір рет дайындау керек.</p><button id="prepBtn">${ic('layers', 16)} Мәтінді дайындау</button>`
-      : '<p class="muted">Кітапқа әлі файл қосылмаған.</p>'}</div>
-
-    ${ser.length > 1 ? `<div class="sec bare"><h3>«${esc(b.series)}» сериясы · ${ser.length}</h3><div class="hscroll">${ser.map(x => `<button class="mini-card ${x.id === id ? 'cur' : ''}" data-b="${x.id}">${coverHTML(x)}<em class="bc-l">${esc(seriesLabel(x))}</em><span>${esc(x.title)}</span></button>`).join('')}</div></div>` : ''}
-
-    ${others.length ? `<div class="sec bare"><h3>Автордың басқа кітаптары</h3><div class="hscroll">${others.map(x => `<button class="mini-card" data-b="${x.id}">${coverHTML(x)}<span>${esc(x.title)}</span></button>`).join('')}</div></div>` : ''}
-
-    ${info.length ? `<div class="glass sec"><h3>Ақпарат</h3><dl class="info">${info.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>` : ''}
-
-    <div class="glass sec"><h3>Нұсқалар</h3><div id="vers">${vs.length ? vs.map(v => `
+      : '<p class="muted">Кітапқа әлі файл қосылмаған.</p>'}</div></details>
+      <details data-k="more"><summary><span>Нұсқалар · конспект · ескертпелер</span><em>${vs.length}</em>${ic('chevron-down', 18)}</summary><div class="fold">
+        <h4>Нұсқалар</h4><div id="vers">${vs.length ? vs.map(v => `
       <div class="ver" data-id="${v.id}">
         <div><b>${esc(v.name)}</b> <span class="badge">${v.type.toUpperCase()}</span>${v.kind ? ` <span class="badge">${KIND[v.kind]}</span>` : ''}<br><small class="muted">${mb(v.blob.size)}${v.pages ? ` · ${v.pages} шартты бет` : ''} · ${v.pct || 0}% оқылды${isReady(v) ? ' · мәтін дайын' : ''}</small></div>
         <div class="row"><button class="primary" data-a="open">${ic('book-open', 16)} Оқу</button><button class="icon-btn" data-a="vmenu" aria-label="Нұсқа мәзірі">${ic('more', 20)}</button></div>
       </div>`).join('') : `<div class="empty">Нұсқа жоқ. Жоғарғы ${ic('more', 16)} мәзірінен «Нұсқа қосу» таңда.</div>`}</div>
-    </div>
-
-    <div class="glass sec"><h3>Конспект</h3>
-      <textarea id="ks" rows="8" placeholder="Кітап бойынша өз конспектің…">${esc(ks?.text || '')}</textarea>
+        <h4>Конспект</h4><textarea id="ks" rows="8" placeholder="Кітап бойынша өз конспектің…">${esc(ks?.text || '')}</textarea>
       <div class="row end" style="margin-top:.5rem"><span id="ksSt" class="muted" style="font-size:.85rem"></span><button id="ksExp">${ic('download', 16)} .md жүктеу</button></div>
+        <h4>Ескертпелер</h4>${notes.length ? notes.map(n => `
+      <div class="note" data-id="${n.id}"><small>${esc(n.ref)} · ${esc(n.vname || '')}</small><div>${esc(n.text).replace(/\n/g, '<br>')}</div><button class="ghost danger" data-a="dn">${ic('trash', 14)} жою</button></div>`).join('') : '<div class="empty">Оқығанда оқығыштағы «Ескертпелер» батырмасы арқылы қосасың</div>'}
+      </div></details>
+      <details data-k="about"><summary><span>Сипаттама · ақпарат${ser.length > 1 ? ' · серия' : ''}</span><em></em>${ic('chevron-down', 18)}</summary><div class="fold">
+        <h4>Сипаттама</h4>${b.summary ? `<p class="clamp" id="sum">${esc(b.summary)}</p><button class="link" id="sumMore">Толығырақ</button>`
+      : `<p class="muted">Сипаттама жоқ. Жоғарғы ${ic('more', 14)} мәзірінен «Өңдеу» арқылы қос.</p>`}
+        ${info.length ? `<h4>Ақпарат</h4><dl class="info">${info.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+        ${ser.length > 1 ? `<h4>«${esc(b.series)}» сериясы · ${ser.length}</h4><div class="hscroll">${ser.map(x => `<button class="mini-card ${x.id === id ? 'cur' : ''}" data-b="${x.id}">${coverHTML(x)}<em class="bc-l">${esc(seriesLabel(x))}</em><span>${esc(x.title)}</span></button>`).join('')}</div>` : ''}
+        ${others.length ? `<h4>Автордың басқа кітаптары</h4><div class="hscroll">${others.map(x => `<button class="mini-card" data-b="${x.id}">${coverHTML(x)}<span>${esc(x.title)}</span></button>`).join('')}</div>` : ''}
+      </div></details>
     </div>
-    <div class="glass sec"><h3>Ескертпелер</h3>${notes.length ? notes.map(n => `
-      <div class="note" data-id="${n.id}"><small>${esc(n.ref)} · ${esc(n.vname || '')}</small><div>${esc(n.text).replace(/\n/g, '<br>')}</div><button class="ghost danger" data-a="dn">${ic('trash', 14)} жою</button></div>`).join('') : '<div class="empty">Оқығанда оқығыштағы «Ескертпелер» батырмасы арқылы қосасың</div>'}</div>
 `;
 
+  // ашық тұрған бөлімдер қайта салғанда (мысалы ескертпе өшірілгенде) жабылып қалмасын
+  if (showBook.openId !== id) { showBook.openId = id; showBook.open = new Set(); }
+  view.querySelectorAll('.bk-fold details').forEach(d => { d.open = showBook.open.has(d.dataset.k); d.ontoggle = () => d.open ? showBook.open.add(d.dataset.k) : showBook.open.delete(d.dataset.k); });
   $('#back').onclick = () => (showBook.back || showLibrary)();
   $('#bMenu').onclick = e => bookMenu(id, e.currentTarget);
   bindGoal(b, pct, () => showBook(id));
@@ -483,18 +483,18 @@ function showReaderTools() {
     };
   });
 }
-async function showReaderNotes() {
+async function showReaderNotes(quote) {
   const ms = (await byBook('marks', R.book.id)).filter(m => m.kind === 'read' && m.versionId === R.ver.id).sort((a, b) => (a.pct || 0) - (b.pct || 0));
   const ns = (await byBook('notes', R.book.id)).sort((a, b) => b.created - a.created);
   rSheet(`<div class="psl-hd"><b>Белгілер мен ескертпелер</b><button class="icon-btn" data-mark aria-label="Бетбелгі қою">${ic('bookmark', 20)}</button></div>
     <h4>Бетбелгілер</h4><div id="rsMarks">${ms.length ? ms.map(markRow).join('') : '<small class="muted">Әзірге жоқ</small>'}</div>
-    <h4>Ескертпе</h4><textarea id="rsNoteText" placeholder="Осы жерге ескертпе жаз…"></textarea><button class="primary" data-save>Ескертпені сақтау</button>
+    <h4>Ескертпе</h4><textarea id="rsNoteText" placeholder="Осы жерге ескертпе жаз…">${quote ? esc(`«${quote}»\n`) : ''}</textarea><button class="primary" data-save>Ескертпені сақтау</button>
     <div class="rs-list">${ns.length ? ns.map(n => `<div class="note"><small>${esc(n.ref)}</small><div>${esc(n.text).replace(/\n/g, '<br>')}</div></div>`).join('') : '<small class="muted">Әзірге ескертпе жоқ</small>'}</div>`, D => {
-    bindMarks(D.querySelector('#rsMarks'), ms, showReaderNotes);
+    bindMarks(D.querySelector('#rsMarks'), ms, () => showReaderNotes());
     D.querySelector('[data-mark]').onclick = () => {
       const pdf = R.kind === 'pdf', pct = R.cur?.pct || 0;
       D.close();
-      openMarkDlg({ bookId: R.book.id, versionId: R.ver.id, kind: 'read', pos: pdf ? { page: R.page } : { cfi: R.cur?.pos?.cfi }, pct, label: pdf ? `бет ${R.page}` : `${pct}%` }, showReaderNotes);
+      openMarkDlg({ bookId: R.book.id, versionId: R.ver.id, kind: 'read', pos: pdf ? { page: R.page } : { cfi: R.cur?.pos?.cfi }, pct, label: pdf ? `бет ${R.page}` : `${pct}%` }, () => showReaderNotes());
     };
     D.querySelector('[data-save]').onclick = async () => {
       const t = D.querySelector('#rsNoteText').value.trim(); if (!t) return;

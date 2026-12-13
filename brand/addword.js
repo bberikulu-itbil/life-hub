@@ -2,6 +2,7 @@
 /* K2Life.ai: белгіленген ағылшын сөзін «Тіл» сөздігіне қосу (items кестесі, app = 'lang').
    Қолдану: <script src="../brand/addword.js"> сосын AddWord.init({ sb: () => sb, toast, source: 'kitapp' }).
    Бетте ағылшынша 1–4 сөзді белгілесең, «Сөздікке қосу» батырмасы шығады. iframe ішіндегі мәтін (EPUB) үшін AddWord.watch(iframeDocument).
+   Қосымша өз әрекеттерін қоса алады: init({ …, actions: [{ label, when?: () => bool, run: text => {} }] }) — олар кез келген белгіленген мәтінге (≤2000 таңба) шығады.
    ЖИ аудармасы тек ұсыныс: пайдаланушы тексеріп сақтайды (тегін модельдер қазақшаны жиі қателейді). */
 (g => {
   // Тіл қосымшасындағы pickWord-пен бірдей ереже: тек 1–4 ағылшын сөзі, айналасындағы тыныс белгісі алынады.
@@ -21,25 +22,35 @@
     const s = doc.getSelection?.();
     if (!s || s.isCollapsed || !s.rangeCount) return null;
     if (s.anchorNode?.parentElement?.closest('input, textarea, select, [contenteditable=true], dialog#aw-dlg')) return null;
-    const word = pickWord(s.toString()); if (!word) return null;
+    const text = s.toString().replace(/\s+/g, ' ').trim(), word = pickWord(text);
+    const acts = (cfg.actions || []).filter(a => !a.when || a.when());
+    if (!word && (!acts.length || !text || text.length > 2000)) return null;
     const r = s.getRangeAt(0).getBoundingClientRect(), f = doc.defaultView?.frameElement?.getBoundingClientRect();
-    return { word, doc, rect: { left: r.left + (f?.left || 0), bottom: r.bottom + (f?.top || 0) } };
+    return { word, text, acts, doc, rect: { left: r.left + (f?.left || 0), bottom: r.bottom + (f?.top || 0) } };
   }
   function update(doc) {
     const sel = read(doc);
     if (!sel) { if (cur?.doc === doc) hide(); return; }
     cur = sel; btn ||= makeBtn();
-    btn.hidden = false;
+    btn.replaceChildren(...[...(sel.word ? [{ label: 'Сөздікке қосу', run: open, word: true }] : []), ...sel.acts].map(a => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = a.label;
+      if (a.word) b.id = 'aw-btn';
+      b.style.cssText = 'min-height:40px;padding:0 .9rem;border:0;border-radius:99px;font:600 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;cursor:pointer;background:none;color:inherit';
+      b.onmousedown = e => e.preventDefault(); // басқанда белгілеу жоғалмасын
+      b.onclick = () => { const v = a.word ? cur?.word : cur?.text; cur?.doc.getSelection()?.removeAllRanges(); hide(); if (v) a.run(v); };
+      return b;
+    }));
+    btn.style.display = 'flex';
     btn.style.top = Math.max(8, Math.min(sel.rect.bottom + 10, innerHeight - 140)) + 'px'; // селекция астында: телефонның өз мәзірі жоғарыда шығады
     btn.style.left = Math.max(8, Math.min(sel.rect.left, innerWidth - btn.offsetWidth - 8)) + 'px';
   }
-  function hide() { cur = null; if (btn) btn.hidden = true; }
+  function hide() { cur = null; if (btn) btn.style.display = 'none'; }
   function makeBtn() {
-    const b = document.createElement('button');
-    b.type = 'button'; b.id = 'aw-btn'; b.textContent = 'Сөздікке қосу'; b.hidden = true;
-    b.style.cssText = 'position:fixed;z-index:2147483000;min-height:40px;padding:0 1rem;border:0;border-radius:99px;font:600 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;cursor:pointer;background:var(--acc,#0a7586);color:var(--acc-ink,#fff);box-shadow:0 8px 24px rgba(0,0,0,.25)';
-    b.onmousedown = e => e.preventDefault(); // басқанда белгілеу жоғалмасын
-    b.onclick = () => { const w = cur?.word; cur?.doc.getSelection()?.removeAllRanges(); hide(); if (w) open(w); };
+    // белгіленген мәтіннің астындағы әрекеттер жолағы
+    const b = document.createElement('div');
+    b.id = 'aw-bar'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Белгіленген мәтін');
+    b.style.cssText = 'position:fixed;z-index:2147483000;display:none;gap:2px;padding:3px;border-radius:99px;background:var(--acc,#0a7586);color:var(--acc-ink,#fff);box-shadow:0 8px 24px rgba(0,0,0,.25)';
     document.body.append(b);
     return b;
   }
