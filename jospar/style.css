@@ -141,3 +141,19 @@ a.setting-row{text-decoration:none;color:inherit}
 .checks{border:0;padding:0;margin:18px 0;color:var(--mute);font-size:var(--secondary)}.checks legend{margin-bottom:8px}.checks>div{display:flex;flex-wrap:wrap;gap:8px}.checks button{min-height:44px;padding:8px 14px;font-size:16px}.checks button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:-12px 0 18px}.chips .chip{display:inline-flex;align-items:center;gap:6px;border:0;min-height:36px}
 .challenge-row.complete .main b{color:var(--acc)}
+
+/* Күнтізбе */
+.cal-title{flex:1;text-align:center;font-size:18px;white-space:nowrap}.cal .date-toolbar{gap:6px}.cal .date-toolbar>.ghost{min-width:0;padding:12px 8px}.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cal-head{margin-top:14px}.cal-head span{text-align:center;font-size:14px;color:var(--mute);padding:4px 0}
+.cal .cal-cell{padding:6px 2px;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:54px;padding:6px 2px;border-radius:12px;background:transparent;border-color:transparent;overflow:hidden}
+.cal-cell.out{opacity:.45}.cal-cell.today .cal-num{color:var(--acc);font-weight:800}.cal-cell.selected{background:color-mix(in srgb,var(--acc) 14%,transparent);border-color:var(--acc)}
+.cal-num{font-size:17px}.cal-dots{display:flex;gap:3px;min-height:6px}.cal-dots i{width:6px;height:6px;border-radius:50%;background:var(--acc)}.cal-dots i.h{background:var(--mute)}.cal-dots i.g{background:var(--ink)}
+.cal-chips{display:none}.cal-side{margin-top:18px}.cal-side>.ghost{width:100%}
+@media(min-width:1000px){
+  main[data-page=calendar]{max-width:1280px}
+  .cal-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}.cal-side{margin-top:0;position:sticky;top:0}
+  .cal .cal-cell{align-items:stretch;min-height:112px;padding:8px 6px;gap:6px;border:1px solid var(--line);border-radius:12px;text-align:left}.cal-grid{gap:6px}
+  .cal-num{font-size:16px}.cal-dots{display:none}.cal-chips{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .cal-chip{display:block;padding:2px 7px;border-radius:7px;font-size:13px;line-height:1.35;background:color-mix(in srgb,var(--acc) 16%,transparent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cal-chip.done{opacity:.55;text-decoration:line-through}
+  .cal-more,.cal-habits{font-size:12px;color:var(--mute);padding:0 4px;white-space:nowrap}
+}
+.view-switch{max-width:360px}main[data-page=home]>.view-switch{grid-column:1/-1}

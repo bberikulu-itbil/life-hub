@@ -37,6 +37,7 @@ const ICONS = {
   heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
 };
 
+let calMonth = "", calDate = "";
 let S = structuredClone(DEF), selectedChallenge = "", challengeRun = -1, selectedGoal = "", tab = "home", habitDate = "", basketTab = "tasks", selectedHabit = "", habitOrigin = "home", selectedTask = "", taskOrigin = "home", goalTab = "goals";
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* бұзылған жазба — бос күйден бастаймыз */ }
 if (!S.synced) S.pending = []; // алғашқы синхронда барлығы қайта кезекке қойылады
@@ -330,7 +331,7 @@ function home() {
   const tasks=S.tasks.filter(x=>JO.todayTask(x,t)).sort((a,b)=>Number(a.done)-Number(b.done)||(a.time || "99").localeCompare(b.time || "99"));
   const loose=S.tasks.filter(x=>!x.due && !x.done); // күнсіз істер бүгінгі санға кірмейді, бірақ көзден таса қалмайды
   const goods=habits.filter(hb=>hb.kind === "good"), done=goods.filter(hb=>JO.dayStatus(hb,JO.logOf(S,hb.id,t)) === "done").length+tasks.filter(x=>x.done).length,total=goods.length+tasks.length;
-  return [h("h1",{},"Жоспаргер"),h("p",{class:"muted sub"},`${d.getDate()} ${MO[d.getMonth()]}, ${WD[d.getDay()]}`),
+  return [h("h1",{},"Жоспаргер"),h("p",{class:"muted sub"},`${d.getDate()} ${MO[d.getMonth()]}, ${WD[d.getDay()]}`),viewSwitch("home"),
     total>0 && h("section",{class:"sec today-summary"},h("div",{class:"summary-heading"},h("span",{class:"eyebrow"},"Бүгін орындалды"),h("strong",{class:"summary-number num"},`${done}`,h("span",{class:"muted"},` / ${total}`))),bar(Math.round(done/total*100)),h("p",{class:"muted"},done === total ? "Бүгінгі жоспар орындалды ✓" : `${total-done} іс қалды. Бір қадамнан бастаңыз.`)),
     h("button",{class:"add-plan",onclick:planPicker},ic("plus"),"Жоспарға қосу"),
     challengesToday(t),
@@ -705,7 +706,39 @@ function plusMenu() {
   dlg.addEventListener("close",()=>dlg.remove());document.body.append(dlg);dlg.showModal();title.focus();
 }
 
-const PAGES = { habits: habitsPage, home, tasks: tasksPage, goals: goalsPage, profile: profilePage };
+/* ---------- Күнтізбе ---------- */
+const viewSwitch = (cur) => h("div", { class: "segmented view-switch", role: "group", "aria-label": "Көрініс" }, ...[["home", "Күн"], ["calendar", "Күнтізбе"]].map(([id, l]) => h("button", { "aria-pressed": id === cur, onclick: () => { if (id !== cur) { calMonth = ""; calDate = ""; go(id); } } }, l)));
+function exportIcs() {
+  const a = h("a", { href: URL.createObjectURL(new Blob([JO.icsOf(S)], { type: "text/calendar" })), download: "jospar.ics" });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function calendarPage() {
+  const t = today(), ws = preferences.weekStart, month = (calMonth || t.slice(0, 7)) + "-01", date = calDate || (month.slice(0, 7) === t.slice(0, 7) ? t : month);
+  const shift = (n) => { const d = new Date(month + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); calMonth = d.toISOString().slice(0, 7); calDate = ""; render(); };
+  const grid = JO.monthGrid(month, ws), names = Array.from({ length: 7 }, (_, i) => ["Жк", "Дс", "Сс", "Ср", "Бс", "Жм", "Сб"][(ws + i) % 7]);
+  const cell = (d) => {
+    const a = JO.dayAgenda(S, d, ws), out = d.slice(0, 7) !== month.slice(0, 7), tasks = a.tasks.slice().sort((x, y) => Number(x.done) - Number(y.done) || (x.time || "99").localeCompare(y.time || "99"));
+    return h("button", { class: "cal-cell" + (out ? " out" : "") + (d === t ? " today" : "") + (d === date ? " selected" : ""), "aria-pressed": d === date, "aria-label": `${+d.slice(8)} ${MO[+d.slice(5, 7) - 1]}: ${a.total ? `${a.done}/${a.total} орындалды` : "жоспар жоқ"}`, onclick: () => { calDate = d; if (out) calMonth = d.slice(0, 7); render(); } },
+      h("span", { class: "cal-num num" }, String(+d.slice(8))),
+      h("span", { class: "cal-dots", "aria-hidden": "true" }, a.tasks.length ? h("i", { class: "t" }) : null, a.habits.length ? h("i", { class: "h" }) : null, a.goals.length ? h("i", { class: "g" }) : null),
+      h("span", { class: "cal-chips", "aria-hidden": "true" }, ...tasks.slice(0, 3).map((x) => h("span", { class: "cal-chip" + (x.done ? " done" : "") }, x.title)), tasks.length > 3 ? h("span", { class: "cal-more" }, `+${tasks.length - 3}`) : null, a.habits.length ? h("span", { class: "cal-habits" }, `Әдет ${a.habitDone}/${a.habitTotal}`) : null));
+  };
+  const ag = JO.dayAgenda(S, date, ws), dd = new Date(date + "T12:00:00");
+  const habitRow = (hb) => { const st = JO.dayStatus(hb, JO.logOf(S, hb.id, date)); return h("div", { class: "row" }, h("button", { class: "line", "aria-label": `${hb.name}: ашу`, onclick: () => { openHabit(hb); habitDate = date; render(); } }, main(hb.name, st === "done" ? "Орындалды" : hb.time || "Әдет"), ic("chevron"))); };
+  const panel = sec(`${dd.getDate()} ${MO[dd.getMonth()]}, ${WD[dd.getDay()]}`,
+    ag.total ? h("p", { class: "muted" }, `${ag.done} / ${ag.total} орындалды`) : h("p", { class: "muted" }, "Бұл күнге жоспар жоқ."),
+    ...ag.tasks.map(taskLine), ...ag.habits.map(habitRow), ...ag.goals.map((g) => h("div", { class: "row" }, main("Мақсат мерзімі", g.title))),
+    h("button", { class: "add-plan", onclick: () => taskForm({ due: date }) }, ic("plus"), "Тапсырма қосу"));
+  return [h("h1", {}, "Жоспаргер"), viewSwitch("calendar"),
+    h("div", { class: "cal-layout" },
+      h("section", { class: "sec cal" },
+        h("div", { class: "date-toolbar" }, h("button", { "aria-label": "Алдыңғы ай", onclick: () => shift(-1) }, "←"), h("strong", { class: "cal-title" }, `${MO[+month.slice(5, 7) - 1]} ${month.slice(0, 4)}`), h("button", { "aria-label": "Келесі ай", onclick: () => shift(1) }, "→"), h("button", { class: "ghost", onclick: () => { calMonth = ""; calDate = ""; render(); } }, "Бүгін")),
+        h("div", { class: "cal-grid cal-head", "aria-hidden": "true" }, ...names.map((n) => h("span", {}, n))),
+        h("div", { class: "cal-grid" }, ...grid.map(cell))),
+      h("div", { class: "cal-side" }, panel, h("button", { class: "ghost", onclick: exportIcs }, "Google / Apple күнтізбесіне экспорт (.ics)"))) ];
+}
+
+const PAGES = { calendar: calendarPage, habits: habitsPage, home, tasks: tasksPage, goals: goalsPage, profile: profilePage };
 const NAV = [["home", "Жоспаргер", "home"], ["tasks", "Қоржын", "tasks"], ["+"], ["goals", "Мақсат", "target"], ["profile", "Профиль", "user"]];
 const go = (t) => { selectedChallenge = ""; challengeRun = -1; selectedGoal = ""; selectedTask = ""; selectedHabit = ""; habitDate = ""; tab = t; render(); document.getElementById("view").scrollTop = 0; };
 
@@ -719,7 +752,7 @@ function render() {
   renderTimerDock();
   document.getElementById("nav").replaceChildren(...NAV.map(([id, label, icon]) => id === "+"
     ? h("button", { class: "plus", "aria-label": "Қосу", onclick: plusMenu }, ic("plus"), h("span", { class: "plus-label" }, "Жаңа жазба"))
-    : h("button", { "aria-current": id === tab ? "page" : null, onclick: () => go(id) }, ic(icon), label)));
+    : h("button", { "aria-current": id === tab || (id === "home" && tab === "calendar") ? "page" : null, onclick: () => go(id) }, ic(icon), label)));
 }
 /* Өлшенетін қадамдар, құрылғы параметрлері және деректерді басқару. */
 let runningTimer = null, basketQuery = "", basketFilter = "all";

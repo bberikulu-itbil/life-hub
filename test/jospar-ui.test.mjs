@@ -214,3 +214,19 @@ test("challenge: habit form edits membership; deleting a habit or challenge keep
   assert.equal(a.run(`S.challenges.length`),1);assert.equal(a.run(`S.habits.length`),2);
   a.run(`undoLast()`);assert.equal(a.run(`S.challenges.length`),2);
 });
+
+test("calendar: switch from Жоспаргер, select a day, add task for it, month navigation, nav stays on Жоспаргер",()=>{
+  const a=app();a.run(`S.tasks=[{id:'t1',title:'Ертеңгі іс',goal:'',due:JO.addDays(today(),1),time:'',dur:0,w:1,done:false,doneAt:''}];render()`);
+  press(a,'Күнтізбе');assert.equal(a.run(`tab`),'calendar');
+  assert.equal(a.run(`document.getElementById('view').attrs['data-page']`),'calendar');
+  assert.match(textOf(a.ids.view),/Ертеңгі іс/); // ұяшық ішіндегі чип
+  const cells=a.walk(a.ids.view).filter(e=>(e.className||'').startsWith('cal-cell'));assert.equal(cells.length,42);
+  a.run(`calDate=JO.addDays(today(),1);render()`);assert.match(textOf(a.walk(a.ids.view).find(e=>(e.className||'')==='cal-side')),/Ертеңгі іс/);
+  a.run(`taskForm({due:calDate})`);submit(a,{title:'Жаңасы',due:a.run(`calDate`),time:'',dur:'',goal:'',w:'1'});
+  assert.equal(a.run(`S.tasks.filter(x=>x.due===calDate).length`),2);
+  a.walk(a.ids.view).find(e=>e.attrs['aria-label']==='Келесі ай').click();assert.equal(a.run(`calMonth`),'2026-12');
+  press(a,'Бүгін');assert.equal(a.run(`calMonth`),'');
+  assert.equal(a.walk(a.ids.nav).find(e=>e.attrs['aria-current']==='page').children.length>0,true);
+  assert.match(textOf(a.walk(a.ids.nav).find(e=>e.attrs['aria-current']==='page')),/Жоспаргер/);
+  press(a,'Күн');assert.equal(a.run(`tab`),'home');
+});

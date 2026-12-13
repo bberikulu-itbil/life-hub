@@ -381,3 +381,15 @@ test("fromRow: мақсаттың start өрісі сақталады", () => {
   const g = { id: "x", title: "А", why: "", deadline: "2026-12-20", start: "2026-10-01" };
   assert.deepEqual(JO.fromRow(JO.toRow("goals", g)), g);
 });
+
+test("calendar: monthGrid starts on week start; dayAgenda counts; icsOf escapes and skips done", () => {
+  const g = JO.monthGrid("2026-12", 1), s = JO.monthGrid("2026-12", 0);
+  assert.equal(g.length, 42); assert.equal(g[0], "2026-11-30"); assert.equal(s[0], "2026-11-29");
+  const S = { habits: [{ id: "h", name: "Оқу", kind: "good", created: "2026-12-01", w: 1, steps: [], measures: [] }], logs: [], goals: [{ id: "g", title: "Кітап", deadline: "2026-12-14" }],
+    tasks: [{ id: "a", title: "Сабақ, 9", due: "2026-12-14", time: "23:45", dur: 30 }, { id: "b", title: "Х", due: "2026-12-14", done: true }, { id: "c", title: "Күнсіз", due: "" }] };
+  const a = JO.dayAgenda(S, "2026-12-14", 1);
+  assert.equal(a.tasks.length, 2); assert.equal(a.goals.length, 1); assert.equal(a.habits.length, 1); assert.equal(a.total, 3); assert.equal(a.done, 1);
+  const ics = JO.icsOf(S, new Date("2026-12-13T10:00:00Z"));
+  assert.match(ics, /SUMMARY:Сабақ\\, 9/); assert.match(ics, /DTEND:20261215T001500/); assert.match(ics, /SUMMARY:Мақсат мерзімі: Кітап/);
+  assert.equal(ics.split("BEGIN:VEVENT").length - 1, 2);
+});

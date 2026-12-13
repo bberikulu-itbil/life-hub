@@ -188,6 +188,28 @@ function goalOverview(S, g, today) {
   return { done, total, pct: total ? Math.round(done / total * 100) : 0 };
 }
 
+// .ics экспорт (Google/Apple күнтізбесіне бір реттік импорт): орындалмаған тапсырмалар мен мақсат мерзімдері
+function icsOf(S, now = new Date()) {
+  const ymd = (d) => d.replace(/-/g, ""), esc = (t) => String(t).replace(/[\\;,]/g, "\\$&").replace(/\s+/g, " ").trim(), stamp = now.toISOString().replace(/[-:]|\.\d+/g, "");
+  const ev = (uid, title, date, time, dur) => {
+    const L = ["BEGIN:VEVENT", `UID:${uid}@jospar`, `DTSTAMP:${stamp}`, `SUMMARY:${esc(title)}`];
+    if (time) { const e = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8), +time.slice(0, 2), +time.slice(3, 5) + (dur || 30))).toISOString().replace(/[-:]|\.\d+/g, "").slice(0, 15); L.push(`DTSTART:${ymd(date)}T${time.replace(":", "")}00`, `DTEND:${e}`); }
+    else L.push(`DTSTART;VALUE=DATE:${ymd(date)}`, `DTEND;VALUE=DATE:${ymd(addDays(date, 1))}`);
+    return L.concat("END:VEVENT");
+  };
+  const out = S.tasks.filter((t) => t.due && !t.done).flatMap((t) => ev(t.id, t.title, t.due, t.time, t.dur)).concat(S.goals.filter((g) => g.deadline).flatMap((g) => ev("goal-" + g.id, "Мақсат мерзімі: " + g.title, g.deadline)));
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Jospar//KK", ...out, "END:VCALENDAR"].join("\r\n");
+}
+
+// Күнтізбе: айдың 6 аптасы (42 күн), апта басынан басталады
+const monthGrid = (month, weekStart = 1) => { const first = month.slice(0, 7) + "-01", from = addDays(first, -((new Date(first + "T12:00:00Z").getUTCDay() - weekStart + 7) % 7)); return Array.from({ length: 42 }, (_, i) => addDays(from, i)); };
+// Күннің мазмұны: сол күнгі әдеттер, тапсырмалар, мерзімі келген мақсаттар және орындалу саны
+function dayAgenda(S, date, weekStart = 1) {
+  const habits = S.habits.filter((h) => dueOn(S, h, date, weekStart)), tasks = S.tasks.filter((x) => x.due === date), goals = S.goals.filter((g) => g.deadline === date);
+  const goods = habits.filter((h) => h.kind === "good"), habitDone = goods.filter((h) => dayStatus(h, logOf(S, h.id, date)) === "done").length, taskDone = tasks.filter((x) => x.done).length;
+  return { habits, tasks, goals, habitDone, habitTotal: goods.length, done: habitDone + taskDone, total: goods.length + tasks.length };
+}
+
 // Мақсаттың %: сандық меже болса — нәтиже/меже, әйтпесе қадамдар мен әдеттердің орындалуы
 const goalPercent = (S, g, today) => { const { current, target } = goalMetric(g); return target > 0 ? Math.min(100, Math.round(current / target * 100)) : goalOverview(S, g, today).pct; };
 const goalDone = (S, g, today) => { const { current, target } = goalMetric(g); if (target > 0) return current >= target; const o = goalOverview(S, g, today); return o.total > 0 && o.done === o.total; };
@@ -339,5 +361,5 @@ function mergePull(S, rows) {
   return next;
 }
 
-const JO = { challengeHabits, challengeDay, challengeRuns, habitChallenges, setHabitChallenges, periodOf, periodProgress, periodHits, dueOn, habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, goalPace, goalWeekGain, goalPercent, goalDone, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
+const JO = { icsOf, monthGrid, dayAgenda, challengeHabits, challengeDay, challengeRuns, habitChallenges, setHabitChallenges, periodOf, periodProgress, periodHits, dueOn, habitStats, GOAL_ICONS, HABIT_COLORS, taskStepProgress, taskWithSubtasks, toggleTaskState, trackingOf, measuresOf, periodComparison, restoreEntries, weekday, dayPoints, profileStats, goalOverview, monthGrid, dayAgenda, goalPace, goalWeekGain, goalPercent, goalDone, scheduled, goalMetric, addDays, daysBetween, stepCount, logOf, dayStatus, runs, rate, goalProgress, todayTask, monthStats, fightDays, RESIST, SLIP, pickMsg, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = JO;
