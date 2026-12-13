@@ -189,3 +189,13 @@ test("tidy turns all-caps headings into sentence case", () => {
   assert.equal(KC.tidy("АЛҒЫ СӨЗ"), "Алғы сөз");
   assert.equal(KC.tidy("Абай жолы"), "Абай жолы");
 });
+
+const KT = createRequire(import.meta.url)("../kitapp/translate.js");
+test("pageText keeps PDF line ends and squeezes spaces", () => {
+  assert.equal(KT.pageText([{ str: "Bir  ", hasEOL: false }, { str: "söz", hasEOL: true }, { str: "iki" }]), "Bir söz\niki");
+  assert.equal(KT.pageText([]), "");
+});
+test("fixTr repairs the legacy Turkish PDF font, leaves other text alone", () => {
+  assert.equal(KT.fixTr("Do¤u ‹llerimizin baﬂlamas› y›l›nda ﬁubat"), "Doğu İllerimizin başlaması yılında Şubat");
+  assert.equal(KT.fixTr("ﬂower › next"), "ﬂower › next");
+});

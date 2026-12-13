@@ -3,7 +3,7 @@
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/lib/pdf.worker.min.js';
 
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.10.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID();
@@ -12,13 +12,13 @@ const STATUS = { plan: 'Жоспарда', reading: 'Оқып жатырмын',
 /* ---------- IndexedDB ---------- */
 let db;
 const openDB = () => new Promise((res, rej) => {
-  const r = indexedDB.open('kitapp', 6);
+  const r = indexedDB.open('kitapp', 7);
   r.onupgradeneeded = () => {
     const d = r.result;
     // Әр қойма жоқ болса ғана құрылады, сондықтан кез келген ескі нұсқадан көтерілуге болады.
     const mk = (n, key, idx) => { if (!d.objectStoreNames.contains(n)) { const o = d.createObjectStore(n, { keyPath: key }); if (idx) o.createIndex(idx, idx); } };
     mk('books', 'id'); mk('versions', 'id', 'bookId'); mk('notes', 'id', 'bookId'); mk('konspekt', 'bookId');
-    mk('chunks', 'id', 'bookId'); mk('chats', 'bookId'); mk('audio', 'id', 'bookId'); mk('sessions', 'id', 'bookId'); mk('drills', 'id', 'bookId'); mk('marks', 'id', 'bookId');
+    mk('chunks', 'id', 'bookId'); mk('chats', 'bookId'); mk('audio', 'id', 'bookId'); mk('sessions', 'id', 'bookId'); mk('drills', 'id', 'bookId'); mk('marks', 'id', 'bookId'); mk('words', 'id', 'bookId'); mk('trans', 'id', 'bookId');
   };
   r.onsuccess = () => { db = r.result; res(); };
   r.onerror = () => rej(r.error);
@@ -51,6 +51,7 @@ async function showBook(id) {
   const b = await get('books', id);
   if (!b) return showLibrary();
   const [vs, notes, ks, recs, books, marks] = await Promise.all([byBook('versions', id), byBook('notes', id), get('konspekt', id), byBook('audio', id), all('books'), byBook('marks', id)]);
+  const words = (await byBook('words', id)).sort((a, b) => a.word.localeCompare(b.word, 'tr'));
   marks.sort((a, c) => (a.pct || 0) - (c.pct || 0) || a.created - c.created);
   notes.sort((a, c) => c.created - a.created);
   vs.sort((a, c) => verOrder(a) - verOrder(c));
@@ -113,6 +114,8 @@ ${!clean && src ? `<div class="glass sec tip">${ic('layers', 22)}<div><b>Таз�
         <h4>Ескертпелер</h4>${notes.length ? notes.map(n => `
       <div class="note" data-id="${n.id}"><small>${esc(n.ref)} · ${esc(n.vname || '')}</small><div>${esc(n.text).replace(/\n/g, '<br>')}</div><button class="ghost danger" data-a="dn">${ic('trash', 14)} жою</button></div>`).join('') : '<div class="empty">Оқығанда оқығыштағы «Ескертпелер» батырмасы арқылы қосасың</div>'}
       </div></details>
+      ${words.length ? `<details data-k="words"><summary><span>Кітап сөздігі</span><em>${words.length}</em>${ic('chevron-down', 18)}</summary><div class="fold tr-words" id="bWords">${words.map(w => `
+        <div class="tr-w" data-id="${w.id}"><div><b lang="tr">${esc(w.word)}</b>${w.osm ? ' <span class="badge">осман</span>' : ''} <small class="muted">${esc(w.ref)}</small><br><span>${esc(w.tr)}</span></div><button class="icon-btn" data-a="dw" aria-label="${esc(w.word)}: жою">${ic('trash', 16)}</button></div>`).join('')}</div></details>` : ''}
       <details data-k="about"><summary><span>Сипаттама · ақпарат${ser.length > 1 ? ' · серия' : ''}</span><em></em>${ic('chevron-down', 18)}</summary><div class="fold">
         <h4>Сипаттама</h4>${b.summary ? `<p class="clamp" id="sum">${esc(b.summary)}</p><button class="link" id="sumMore">Толығырақ</button>`
       : `<p class="muted">Сипаттама жоқ. Жоғарғы ${ic('more', 14)} мәзірінен «Өңдеу» арқылы қос.</p>`}
@@ -130,6 +133,7 @@ ${!clean && src ? `<div class="glass sec tip">${ic('layers', 22)}<div><b>Таз�
   $('#bMenu').onclick = e => bookMenu(id, e.currentTarget);
   bindGoal(b, pct, () => showBook(id));
   $('#bMarks') && bindMarks($('#bMarks'), marks, () => showBook(id));
+  $('#bWords') && ($('#bWords').onclick = async e => { const r = e.target.closest('[data-a=dw]')?.closest('[data-id]'); if (r) { await del('words', r.dataset.id); showBook(id); } });
   $('#bRead').onclick = () => continueReading(b);
   $('#bListen').onclick = () => Player.open(b);
   $('#chatBtn').onclick = () => showChat(id);
@@ -236,6 +240,7 @@ async function renderPdf(n) {
   else { chapterInfo('', -1); $('#rLeft').textContent = R.total > R.page ? `кітапта ${R.total - R.page} бет қалды` : 'соңғы бет'; }
   progress({ page: R.page }, Math.round(R.page / R.total * 100), `${R.page} / ${R.total}`);
   $('#rSlider').value = R.page;
+  showPageTr();
 }
 
 /* --- EPUB --- */
@@ -464,6 +469,7 @@ function showReaderTools() {
       <button data-a="notes"><span>Белгілер мен ескертпелер</span>${ic('note', 24)}</button>
       <button data-a="search"><span>Кітаптан іздеу</span>${ic('search', 24)}</button>
       <button data-a="aa"><span>Мәтін баптаулары</span><b>Aa</b></button>
+      ${R.kind === 'pdf' ? `<button data-a="tr"><span>Қазақша аударма${R.book.trOn ? ': қосулы' : ''}</span><b>Қз</b></button>` : ''}
     </div>
     <div class="reader-tool-icons">
       ${navigator.share ? `<button data-a="share" aria-label="Бөлісу">${ic('share', 24)}</button>` : ''}
@@ -476,6 +482,7 @@ function showReaderTools() {
       if (a === 'toc') showToc();
       if (a === 'search') showSearch();
       if (a === 'aa') showAa();
+      if (a === 'tr') toggleTr();
       if (a === 'notes') showReaderNotes();
       if (a === 'mark') readerMark();
       if (a === 'shelf') openShelfDlg(R.book.id);

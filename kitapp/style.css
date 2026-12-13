@@ -479,3 +479,10 @@ details.sec>summary{display:flex;flex-direction:column;gap:.2rem;list-style:none
 .bk-fold summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:var(--r-list,22px)}
 .bk-fold .fold{padding:0 1.1rem 1rem}.bk-fold .fold h4{margin:1rem 0 .5rem;font-size:.95rem}.bk-fold .fold h4:first-child{margin-top:0}
 .ps-seg{margin:0;width:auto}.ps-seg button{padding:.4rem .8rem;font-size:.88rem}
+/* Қазақша аударма: PDF бетінің астында және белгіленген үзіндіге */
+.tr-page{max-width:46rem;margin:1rem auto 2rem;padding:1rem 1.1rem;border-top:1px solid color-mix(in srgb,var(--rink,currentColor) 18%,transparent);color:var(--rink,inherit)}
+.tr-page h3{margin:0 0 .6rem;font-size:1rem}
+.tr-kk p{margin:0 0 .8em;line-height:1.6}
+.tr-words{display:grid;gap:.4rem}
+.tr-w{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.45rem 0;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.tr-w button{flex:none}

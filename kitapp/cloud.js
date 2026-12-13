@@ -5,7 +5,7 @@
    Ереже: соңғы өзгеріс жеңеді; құрылғыда әлі жіберілмеген өзгеріс болса, сол жіберіледі. */
 
 const CB = 'kitapp';
-const SYNC_STORES = ['books', 'versions', 'notes', 'konspekt', 'marks', 'sessions'];
+const SYNC_STORES = ['books', 'versions', 'notes', 'konspekt', 'marks', 'sessions', 'words'];
 const PREP = ['indexed', 'chapters', 'words', 'prepV']; // әр құрылғы мәтінді өзі дайындайды
 const Cl = { busy: false, timer: 0, quiet: false, err: '' };
 const clState = () => { try { return { at: {}, files: [], cov: {}, dirty: [], ...JSON.parse(localStorage.kCloud || '{}') }; } catch { return { at: {}, files: [], cov: {}, dirty: [] }; } };
@@ -27,8 +27,8 @@ async function snapshot(id) {
   const b = await get('books', id); if (!b) return null;
   const { cover, ...book } = b;
   const strip = ({ blob, ...m }) => { for (const k of PREP) delete m[k]; return m; };
-  const [vs, notes, marks, sessions] = await Promise.all(['versions', 'notes', 'marks', 'sessions'].map(n => byBook(n, id)));
-  return { v: 1, at: Date.now(), book, versions: vs.map(strip), notes, marks, sessions, konspekt: (await get('konspekt', id)) || null };
+  const [vs, notes, marks, sessions, words] = await Promise.all(['versions', 'notes', 'marks', 'sessions', 'words'].map(n => byBook(n, id)));
+  return { v: 1, at: Date.now(), book, versions: vs.map(strip), notes, marks, sessions, words, konspekt: (await get('konspekt', id)) || null };
 }
 
 async function pushBook(u, id, s) {
@@ -79,10 +79,11 @@ async function applyBook(u, id, snap) {
       await put('versions', lv ? { ...lv, ...m, blob: lv.blob } : { ...m, blob: files[m.id] });
       if (!s.files.includes(m.id)) s.files.push(m.id);
     }
-    for (const n of ['notes', 'marks', 'sessions']) {
-      const ids = new Set(snap[n].map(r => r.id));
+    for (const n of ['notes', 'marks', 'sessions', 'words']) {
+      if (!snap[n]) continue; // ескі нұсқаның book.json-ында words жоқ: жергілікті сөздер қалады
+      const rows = snap[n], ids = new Set(rows.map(r => r.id));
       for (const r of await byBook(n, id)) if (!ids.has(r.id)) await del(n, r.id);
-      for (const r of snap[n]) await put(n, r);
+      for (const r of rows) await put(n, r);
     }
     if (snap.konspekt) await put('konspekt', snap.konspekt); else await del('konspekt', id);
   } finally { Cl.quiet = false; }
@@ -120,7 +121,7 @@ async function cloudSync({ manual } = {}) {
 const cloudErr = m => /bucket not found/i.test(m) ? 'бұлттық сақтау әлі бапталмаған (kitapp бакеті жоқ)' : /exceeded the maximum allowed size|too large/i.test(m) ? 'файл тым үлкен (бір файлға 50 МБ шегі)' : /row-level security|unauthorized|403/i.test(m) ? 'рұқсат жоқ: K2Life иесінің аккаунтымен кіру керек' : m;
 
 async function wipeLocal(id) {
-  for (const n of ['versions', 'notes', 'sessions', 'drills', 'marks']) for (const r of await byBook(n, id)) await del(n, r.id);
+  for (const n of ['versions', 'notes', 'sessions', 'drills', 'marks', 'words', 'trans']) for (const r of await byBook(n, id)) await del(n, r.id);
   if (P.b?.id === id) pStop();
   await dropChunks(id); await del('chats', id); await del('konspekt', id); await del('books', id);
 }

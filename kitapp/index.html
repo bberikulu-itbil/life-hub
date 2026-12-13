@@ -187,6 +187,7 @@
 <script src="edit.js"></script>
 <script src="shelves.js"></script>
 <script src="marks.js"></script>
+<script src="translate.js"></script>
 <script src="brand.js"></script>
 <script src="profile.js"></script>
 <script src="cloud.js"></script>
@@ -194,6 +195,7 @@
 <script>
 // белгіленген ағылшын сөзі → Тіл сөздігі; оқу кезінде кез келген үзінді → ескертпе не ЖИ сұрағы
 AddWord.init({ sb: () => sb, toast, source: 'kitapp', actions: [
+  { label: 'Аудару', when: () => !rEl.hidden, run: t => trSelection(t) },
   { label: 'Ескертпе', when: () => !rEl.hidden, run: t => showReaderNotes(t) },
   { label: 'ЖИ-ден сұрау', when: () => !rEl.hidden, run: t => { const id = R.book.id; closeReader(() => showChat(id, `«${t.slice(0, 600)}» — осы үзіндіні түсіндіріп берші`)); } },
 ] });
