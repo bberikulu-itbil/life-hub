@@ -67,8 +67,12 @@ async function applyBook(u, id, snap) {
   const dir = `${u.id}/${id}`, s = clState(), lb = await get('books', id);
   const book = { ...snap.book, cover: lb?.cover };
   if (snap.book.coverAt && snap.book.coverAt !== lb?.coverAt) { try { book.cover = ok(await store().download(`${dir}/cover.jpg`)); s.cov[id] = snap.book.coverAt; } catch { /* мұқабасыз */ } }
-  const files = {};
-  for (const m of snap.versions) if (!(await get('versions', m.id))) files[m.id] = ok(await store().download(`${dir}/${m.id}.${m.type}`)); // алдымен бәрін жүктеп аламыз: үзілсе, жартылай кітап қалмайды
+  const files = {}, gone = new Set();
+  for (const m of snap.versions) if (!(await get('versions', m.id))) { // алдымен бәрін жүктеп аламыз: үзілсе, жартылай кітап қалмайды
+    try { files[m.id] = ok(await store().download(`${dir}/${m.id}.${m.type}`)); }
+    catch (e) { if (!/not found/i.test(e.message)) throw e; gone.add(m.id); } // бұлтқа жүктелмей қалған файл: сол нұсқасыз аламыз
+  }
+  if (gone.size) { snap = { ...snap, versions: snap.versions.filter(m => !gone.has(m.id)) }; if (!snap.versions.length) return false; } // бір де файлы жоқ кітап құрылғыға түспейді
   Cl.quiet = true;
   try {
     await put('books', book);
@@ -97,11 +101,12 @@ async function cloudSync({ manual } = {}) {
   try {
     const list = ok(await store().list(u.id, { limit: 1000 })) || [];
     const remote = new Set(list.filter(f => !f.id).map(f => f.name));
-    const s = clState();
+    const s = clState(), bad = [];
     for (const id of remote) {
       if (s.dirty.includes(id)) continue; // құрылғыдағы өзгеріс жеңеді
       let snap; try { snap = JSON.parse(await ok(await store().download(`${u.id}/${id}/book.json`)).text()); } catch { continue; }
-      if (snap.at > (s.at[id] || 0)) { await applyBook(u, id, snap); changed = true; }
+      // бір кітаптың қатесі қалғандарын тоқтатпайды
+      if (snap.at > (s.at[id] || 0)) { try { if (await applyBook(u, id, snap) !== false) changed = true; } catch (e) { bad.push(e.message); console.warn('cloud pull', id, e); } }
     }
     // бұлтта болған, бірақ енді жоқ кітап басқа құрылғыда өшірілген
     for (const b of await all('books')) {
@@ -110,7 +115,7 @@ async function cloudSync({ manual } = {}) {
       if (st.at[b.id] && !st.dirty.includes(b.id)) { Cl.quiet = true; try { await wipeLocal(b.id); } finally { Cl.quiet = false; } delete st.at[b.id]; clSave(st); changed = true; }
       else if (!st.dirty.includes(b.id)) { st.dirty.push(b.id); clSave(st); } // әлі бұлтқа жүктелмеген кітап
     }
-    Cl.err = '';
+    Cl.err = bad[0] || '';
   } catch (e) { Cl.err = e.message; console.warn('cloud pull', e); if (manual) toast('Бұлт: ' + cloudErr(e.message)); }
   finally { Cl.busy = false; }
   await cloudFlush();
