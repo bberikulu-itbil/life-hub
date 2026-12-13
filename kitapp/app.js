@@ -251,10 +251,11 @@ async function openEpub(buf) {
   R.rend = book.renderTo(stage.firstChild, { width: '100%', height: '100%', flow: rs().flow === 'scrolled' ? 'scrolled-doc' : 'paginated', spread: 'none' });
   applyEpubTheme();
   R.rend.on('relocated', loc => {
-    const pct = book.locations.length() ? Math.round(book.locations.percentageFromCfi(loc.start.cfi) * 100) : (R.ver.pct || 0);
+    // бет нөмірі дөңгелектенбеген үлестен: әйтпесе ұзын кітапта бірнеше бет бойы бір нөмір тұрып қалады
+    const frac = book.locations.length() ? book.locations.percentageFromCfi(loc.start.cfi) : (R.ver.pct || 0) / 100, pct = Math.round(frac * 100);
     const file = loc.start.href.split('/').pop(), t = R.toc.filter(x => x.file === file);
     chapterInfo(t[0]?.title || R.toc.filter(x => x.spine <= loc.start.index).pop()?.title || '', (loc.start.displayed?.total || 0) - (loc.start.displayed?.page || 0));
-    const pn = R.ver.pages ? Math.max(1, Math.ceil(pct / 100 * R.ver.pages)) : 0;
+    const pn = R.ver.pages ? Math.max(1, Math.ceil(frac * R.ver.pages)) : 0;
     progress({ cfi: loc.start.cfi }, pct, pn ? `${pn} / ${R.ver.pages}` : pct + '%');
     $('#rSlider').value = pct;
   });
@@ -270,7 +271,7 @@ async function openEpub(buf) {
   await R.rend.display(R.ver.pos?.cfi || useful?.href || undefined);
   book.locations.generate(1200).then(() => {
     const st = R.rend?.currentLocation()?.start;
-    if (st) { const pct = Math.round(book.locations.percentageFromCfi(st.cfi) * 100), pn = R.ver.pages ? Math.max(1, Math.ceil(pct / 100 * R.ver.pages)) : 0; progress({ cfi: st.cfi }, pct, pn ? `${pn} / ${R.ver.pages}` : pct + '%'); $('#rSlider').value = pct; }
+    if (st) { const frac = book.locations.percentageFromCfi(st.cfi), pct = Math.round(frac * 100), pn = R.ver.pages ? Math.max(1, Math.ceil(frac * R.ver.pages)) : 0; progress({ cfi: st.cfi }, pct, pn ? `${pn} / ${R.ver.pages}` : pct + '%'); $('#rSlider').value = pct; }
   }).catch(() => {});
 }
 function applyEpubTheme() {
