@@ -157,3 +157,4 @@ a.setting-row{text-decoration:none;color:inherit}
   .cal-more,.cal-habits{font-size:12px;color:var(--mute);padding:0 4px;white-space:nowrap}
 }
 .view-switch{max-width:360px}main[data-page=home]>.view-switch{grid-column:1/-1}
+.form-head{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--mute);font-weight:700}

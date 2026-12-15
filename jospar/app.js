@@ -88,6 +88,7 @@ function ask(title, fields, ok, onDel) {
   const dlg = h("dialog", {}, form);
   const visibility = []; let more = null; // f.more: сирек қажет өрістер «Қосымша» ішінде жиналады
   for (const f of fields) {
+    if (f.head) { const el = h("h4", { class: "form-head" }, f.head); form.append(el); visibility.push({ f, label: el, input: h("input", {}) }); continue; }
     if (f.type === "weekdays") {
       const selected = f.value?.length ? f.value : [0, 1, 2, 3, 4, 5, 6];
       const hidden = h("input", { type: "hidden", name: f.name, value: selected.join(",") });
@@ -348,23 +349,25 @@ function habitForm(hb) {
   ask(hb?.id ? "Әдетті өзгерту" : "Жаңа әдет", [
     { name: "name", label: "Атауы", value: hb?.name },
     { name: "kind", label: "Түрі", options: [["good", "Жақсы · қалыптастыру"], ["bad", "Жаман · арылу"], ["neutral", "Бейтарап · бақылау"]], value: hb?.kind ?? "good" },
+    { head: "Қашан?" },
+    { name: "per", label: "Қайталану", kinds: ["good"], options: [["", "Күн сайын не таңдалған күндер"], ["week", "Аптасына бірнеше рет"], ["month", "Айына бірнеше рет"], ["days", "Бірнеше күн сайын"]], value: hb?.per || "" },
+    { name: "times", label: "Саны · аптасына/айына — рет, «күн сайын» — күн", type: "number", min: 1, step: 1, kinds: ["good"], perOnly: true, value: hb?.times || 1 },
+    { name: "days", label: "Қай күндері қайталанады?", type: "weekdays", value: hb?.days },
+    { name: "time", label: "Басталу уақыты", type: "time", optional: true, value: hb?.time },
+    { name: "dur", label: "Ұзақтығы, минут", type: "number", optional: true, min: 0, step: 1, value: hb?.dur || "" },
+    { head: "Қалай өлшенеді?", kinds: ["good"] },
     { name:"tracking", label:"Өлшеу тәсілі", kinds:["good"], options:[["check","Белгілеу"],["timer","Таймер"],["counter","Санақ"],["steps","Қадамдар"]], value:JO.trackingOf(hb || {}) },
     { name: "target", label: "Күндік меже · таймерге секундпен (1 мин = 60)", type: "number", min: 0.001, modes:["timer","counter"], kinds:["good"], value: hb?.target || 1 },
-    { name: "current", label: "Бүгінгі нәтиже · таймерге секундпен", type: "number", optional: true, modes:["timer","counter"], kinds:["good"], min: 0, value: hb?.id ? JO.logOf(S, hb.id, today())?.count || "" : "" },
     { name: "unit", label: "Өлшем бірлігі: бет, км, л, рет…", optional: true, modes:["counter"], kinds:["good"], value: hb?.unit },
     { name:"increment",label:"Бір басқанда қосылатын мөлшер",type:"number",min:0.001,modes:["counter"],kinds:["good"],value:hb?.increment || 1 },
     { name: "pass", label: "Орындалды деп саналады", options: [["1", "Мақсатқа жетсе"], ["0.8", "80% жетсе"], ["0", "Кемі бір жазба болса"]], modes: ["timer", "counter"], kinds: ["good"], value: String(hb?.pass ?? 1), more: true },
     { name: "steps", label: "Қарапайым қадамдар: әр жолға біреу. Таймер мен санақты әдет ішіндегі «Қадам қосу» арқылы қосыңыз", type: "textarea", optional:true, modes:["steps"], kinds:["good"], value: hb?.steps?.join("\n") },
-    { name: "per", label: "Қайталану", kinds: ["good"], options: [["", "Күн сайын не таңдалған күндер"], ["week", "Аптасына бірнеше рет"], ["month", "Айына бірнеше рет"], ["days", "Бірнеше күн сайын"]], value: hb?.per || "" },
-    { name: "times", label: "Саны · аптасына/айына — рет, «күн сайын» — күн", type: "number", min: 1, step: 1, kinds: ["good"], perOnly: true, value: hb?.times || 1 },
-    { name: "days", label: "Қай күндері қайталанады?", type: "weekdays", value: hb?.days },
+    { name: "current", label: "Бүгінгі нәтиже · таймерге секундпен", type: "number", optional: true, modes:["timer","counter"], kinds:["good"], min: 0, value: hb?.id ? JO.logOf(S, hb.id, today())?.count || "" : "" },
     ...(S.challenges.length ? [{ name: "challenges", label: "Челлендждер · бірнешеуін таңдауға болады", type: "checks", options: S.challenges.map((c) => [c.id, c.name]), value: hb?.id ? JO.habitChallenges(S, hb.id).map((c) => c.id) : [] }] : []),
     { name: "group", label: "Топ: Таңертең, Спорт…", optional: true, value: hb?.group, more: true, quick: [...new Set(S.habits.map((x) => x.group).filter(Boolean))].map((g) => [g, g]) },
     { name: "icon", label: "Белгіше", type: "icons", options: [["", "Белгісіз"], ...JO.GOAL_ICONS.map((k) => [k, GOAL_ICON_NAMES[k]])], value: hb?.icon ?? "", more: true },
     { name: "color", label: "Түс", type: "colors", options: Object.entries(HABIT_COLOR_NAMES), value: hb?.color ?? "", more: true },
     { name: "goal", label: "Қай мақсатқа көмектеседі?", options: [["", "Мақсатсыз"], ...S.goals.map((g) => [g.id, g.title])], value: hb?.goal || "", more: true },
-    { name: "time", label: "Басталу уақыты", type: "time", optional: true, value: hb?.time, more: true },
-    { name: "dur", label: "Ұзақтығы, минут", type: "number", optional: true, min: 0, step: 1, value: hb?.dur || "", more: true },
     { name: "w", label: "Салмағы · профильдегі ұпайға әсері", options: WEIGHTS, value: String(hb?.w ?? 1), more: true },
   ], (v) => {
     const id = hb?.id ?? crypto.randomUUID();
