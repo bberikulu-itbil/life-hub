@@ -199,3 +199,81 @@ test("fixTr repairs the legacy Turkish PDF font, leaves other text alone", () =>
   assert.equal(KT.fixTr("Do¤u ‹llerimizin baﬂlamas› y›l›nda ﬁubat"), "Doğu İllerimizin başlaması yılında Şubat");
   assert.equal(KT.fixTr("ﬂower › next"), "flower › next");
 });
+test("oldTr/trMap: the legacy font is detected per page and mapped letter by letter", () => {
+  assert.ok(KT.oldTr("y›l›nda"));
+  assert.ok(!KT.oldTr("№ 5 … flower › next"));
+  assert.equal(KT.trMap("baﬂlamas›"), "başlaması");
+});
+
+// Бұлттық синхрондау: IndexedDB мен Supabase Storage орнына жадтағы көшірмелер
+function cloudEnv({ remote = {}, uid = "u1" } = {}) {
+  const db = Object.fromEntries(["books", "versions", "notes", "konspekt", "marks", "sessions", "words", "drills", "trans", "chats"].map((n) => [n, new Map()]));
+  const files = new Map(Object.entries(remote)), env = { db, files, uid, offline: false, onUpload: null };
+  const key = (n, v) => (["konspekt", "chats"].includes(n) ? v.bookId : v.id);
+  const run = async (f) => { try { if (env.offline) throw new Error("offline"); return { data: await f(), error: null }; } catch (e) { return { data: null, error: e }; } };
+  const bucket = {
+    list: (dir) => run(() => { const names = new Map(); for (const k of files.keys()) if (k.startsWith(dir + "/")) { const [h, ...t] = k.slice(dir.length + 1).split("/"); names.set(h, t.length ? null : k); } return [...names].map(([name, id]) => ({ name, id })); }),
+    upload: (k, v) => run(async () => { await env.onUpload?.(k); files.set(k, v); return {}; }),
+    download: (k) => run(() => { if (!files.has(k)) throw new Error("Object not found"); return files.get(k); }),
+    remove: (ks) => run(() => ks.forEach((k) => files.delete(k))),
+  };
+  const ctx = vm.createContext({
+    db: {}, console: { warn() {} }, Blob, localStorage: {}, setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, document: { addEventListener() {}, activeElement: null }, toast() {},
+    view: { dataset: { page: "home" }, contains: () => false }, rerender() { env.rerendered = (env.rerendered || 0) + 1; }, P: {}, pStop() {}, dropChunks: async () => {},
+    sb: { auth: { getSession: async () => ({ data: { session: { user: { id: env.uid } } } }) }, storage: { from: () => bucket } },
+    get: async (n, k) => db[n].get(k), all: async (n) => [...db[n].values()], byBook: async (n, id) => [...db[n].values()].filter((v) => v.bookId === id),
+  });
+  vm.runInContext(`var put, del; ${fs.readFileSync(new URL("../kitapp/cloud.js", import.meta.url), "utf8")};this.clState=clState;this.Cl=Cl;this.cloudDirty=cloudDirty;this.cloudSync=cloudSync;this.cloudFlush=cloudFlush;this.cloudRemove=cloudRemove;this.wipeLocal=wipeLocal;`, ctx);
+  ctx.put = async (n, v) => { db[n].set(key(n, v), v); if (n !== "drills") ctx.cloudDirty(n === "books" ? v.id : v.bookId); };
+  ctx.del = async (n, k) => { db[n].delete(k); };
+  ctx.deleteVersion = async (v) => { db.versions.delete(v.id); };
+  return Object.assign(env, { ctx });
+}
+const addBook = async (c, id, size = 10) => { await c.put("books", { id, title: id }); await c.put("versions", { id: "v" + id, bookId: id, type: "pdf", blob: { size } }); };
+const remoteBook = (id) => new Blob([JSON.stringify({ v: 1, at: Date.now(), book: { id, title: id }, versions: [], notes: [], marks: [], sessions: [], words: [] })]);
+
+test("cloud: a change made while the book is uploading stays in the queue", async () => {
+  const e = cloudEnv(), c = e.ctx;
+  await addBook(c, "a"); await addBook(c, "b");
+  e.onUpload = async (k) => { if (k.endsWith("a/book.json")) { e.onUpload = null; await c.put("notes", { id: "n", bookId: "a", text: "жаңа" }); await c.put("books", { id: "c", title: "c" }); } };
+  await c.cloudFlush();
+  assert.deepEqual([...c.clState().dirty].sort(), ["a", "c"]);
+  await c.cloudFlush();
+  assert.equal(c.clState().dirty.length, 0);
+  assert.equal(JSON.parse(await e.files.get("u1/a/book.json").text()).notes[0].text, "жаңа");
+});
+
+test("cloud: a book over the 50 MB limit does not block the others", async () => {
+  const e = cloudEnv(), c = e.ctx;
+  await addBook(c, "big", 60 * 1048576); await addBook(c, "ok");
+  await c.cloudFlush();
+  assert.ok(e.files.has("u1/ok/book.json"));
+  assert.deepEqual([...c.clState().dirty], ["big"]);
+  assert.match(c.Cl.err, /too large/);
+});
+
+test("cloud: a book deleted offline does not come back", async () => {
+  const e = cloudEnv(), c = e.ctx;
+  await addBook(c, "a"); await c.cloudFlush();
+  e.offline = true; await c.cloudRemove("a"); await c.wipeLocal("a");
+  e.offline = false; await c.cloudSync();
+  assert.equal(e.db.books.size, 0);
+  assert.equal(e.files.size, 0);
+});
+
+test("cloud: signing in with another account keeps the local library", async () => {
+  const e = cloudEnv(), c = e.ctx;
+  await addBook(c, "a"); await c.cloudFlush();
+  e.uid = "u2"; await c.cloudSync();
+  assert.equal(e.db.books.size, 1);
+  assert.ok(![...e.files.keys()].some((k) => k.startsWith("u2/")));
+});
+
+test("cloud: a pull refreshes book pages but never the chat; a remote delete still applies", async () => {
+  const e = cloudEnv({ remote: { "u1/x/book.json": remoteBook("x") } }), c = e.ctx;
+  c.view.dataset.page = "";
+  await c.cloudSync();
+  assert.ok(e.db.books.has("x")); assert.equal(e.rerendered, undefined);
+  e.files.clear(); c.view.dataset.page = "home"; await c.cloudSync();
+  assert.equal(e.db.books.size, 0); assert.equal(e.rerendered, 1);
+});

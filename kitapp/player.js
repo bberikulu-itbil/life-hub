@@ -100,7 +100,7 @@ function pPlay() {
 function pPause() {
   P.playing = false;
   if (P.mode === 'mp3') paud.pause(); else { const at = Sp.i; stopSpeech(); Sp.i = at; }
-  pSave(); pRender();
+  flushListen(); pSave(); pRender();
 }
 const pToggle = () => P.playing ? pPause() : pPlay();
 
@@ -164,6 +164,7 @@ setInterval(() => {
   if (!P.b) return;
   if (P.sleepAt && Date.now() >= P.sleepAt) { P.sleepAt = 0; if (P.playing) { pPause(); toast('Ұйқы таймері: тоқтатылды'); } }
   if (P.playing && Date.now() - P.saved > 5000) { P.saved = Date.now(); pSave(); }
+  if (P.playing && !(P.mode === 'tts' && Sp.wait)) trackListen();
   if (P.playing || P.sleepAt) pRender();
 }, 500);
 

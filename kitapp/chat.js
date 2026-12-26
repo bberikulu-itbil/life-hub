@@ -58,6 +58,14 @@ const epubPageCount = chars => Math.max(1, Math.ceil(chars / EPUB_PAGE_CHARS));
 const cleanText = t => t.replace(/\u00ad/g, '').replace(/^\s*\d{1,4}\s*$/gm, '')
   .replace(/(\p{L})-[ \t]*\n[ \t]*(\p{Ll})/gu, '$1$2').replace(/\s*\n\s*/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
 
+// Бет мәтіні; ескі түрік қаріпі болса (translate.js), әріптері түзетіледі: іздеу, тыңдау, чат дұрыс сөзбен жұмыс істейді
+async function pdfText(page) {
+  const tc = await page.getTextContent();
+  if (!oldTr(tc.items.map(i => i.str || '').join('\n'))) return tc;
+  const raw = await page.getTextContent({ disableNormalization: true });
+  return { ...raw, items: raw.items.map(i => i.str ? { ...i, str: trMap(i.str) } : i) };
+}
+
 // ctl = { prog(0..1, жазу), stopped }: прогресс көрсету және тоқтату үшін.
 async function extractParts(v, ctl) {
   const buf = await v.blob.arrayBuffer(), parts = []; let chapters;
@@ -65,7 +73,7 @@ async function extractParts(v, ctl) {
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     for (let p = 1; p <= pdf.numPages; p++) {
       if (ctl.stopped) { pdf.destroy(); throw STOP; }
-      const tc = await (await pdf.getPage(p)).getTextContent();
+      const tc = await pdfText(await pdf.getPage(p));
       parts.push({ ref: `бет ${p}`, text: cleanText(tc.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('')) });
       ctl.prog(p / pdf.numPages * .9, `Бет ${p} / ${pdf.numPages}`);
       if (p % 8 === 0) await tick();
@@ -136,7 +144,10 @@ async function ensureEpubPages() {
 
 async function loadChunks(bookId) {
   const cs = bookId ? await byBook('chunks', bookId) : await all('chunks');
-  return cs.sort((a, b) => a.bookId.localeCompare(b.bookId) || a.versionId.localeCompare(b.versionId) || a.n - b.n);
+  // таза нұсқасы дайын болса, оның түпнұсқасы алынбайды: әйтпесе бір үзінді ЖИ-ға екі рет барады
+  const have = new Set(cs.map(c => c.versionId)), vs = bookId ? await byBook('versions', bookId) : await all('versions');
+  const dup = new Set(vs.filter(v => v.kind === 'clean' && have.has(v.id)).map(v => v.sourceId));
+  return cs.filter(c => !dup.has(c.versionId)).sort((a, b) => a.bookId.localeCompare(b.bookId) || a.versionId.localeCompare(b.versionId) || a.n - b.n);
 }
 
 async function errText(error) {
@@ -145,7 +156,7 @@ async function errText(error) {
 }
 
 async function showChat(bookId, ask = '') {
-  setNav(bookId ? 'lib' : 'chat');
+  setNav(bookId ? 'lib' : 'chat'); rerender = () => showChat(bookId);
   const b = bookId ? await get('books', bookId) : null;
   const key = bookId || ALL;
   const vs = bookId ? await byBook('versions', bookId) : [];
@@ -189,7 +200,7 @@ async function showChat(bookId, ask = '') {
   };
   draw();
   $('#msgs').onclick = async e => {
-    const i = e.target.dataset.k; if (i == null) return;
+    const i = e.target.closest('[data-k]')?.dataset.k; if (i == null) return;
     const m = chat.messages[i], q = chat.messages[i - 1];
     const ks = (await get('konspekt', bookId)) || { bookId, text: '' };
     ks.text += `${ks.text ? '\n\n' : ''}**${q?.content || ''}**\n${m.content}`; ks.updated = Date.now();

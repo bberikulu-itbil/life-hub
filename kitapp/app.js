@@ -3,7 +3,7 @@
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/lib/pdf.worker.min.js';
 
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.11.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => crypto.randomUUID();
@@ -26,7 +26,7 @@ const openDB = () => new Promise((res, rej) => {
 const rq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const st = (n, m = 'readonly') => db.transaction(n, m).objectStore(n);
 // бұлтқа сақталатын қоймалардағы өзгеріс кітапты «жіберілуі керек» деп белгілейді (cloud.js)
-const put = (n, v) => rq(st(n, 'readwrite').put(v)).then(r => { if (SYNC_STORES.includes(n)) cloudDirty(n === 'books' ? v.id : v.bookId); return r; });
+const put = (n, v) => rq(st(n, 'readwrite').put(v)).then(r => { if (n === 'books' && R.book && R.book !== v && R.book.id === v.id) Object.assign(R.book, v); /* ашық оқығыштағы ескі көшірме кейін сөрені не мақсатты өшіріп жазбасын */ if (SYNC_STORES.includes(n)) cloudDirty(n === 'books' ? v.id : v.bookId); return r; });
 const get = (n, k) => rq(st(n).get(k));
 const all = n => rq(st(n).getAll());
 const byBook = (n, id) => rq(st(n).index('bookId').getAll(id));
@@ -223,16 +223,24 @@ async function openPdf(buf) {
 }
 async function renderPdf(n) {
   R.page = Math.max(1, Math.min(R.total, n));
+  // бет жылдам ауысса, тек соңғысы салынады: бір canvas-қа қатар екі рет салуға болмайды
+  const seq = R.seq = (R.seq || 0) + 1, stale = () => seq !== R.seq;
+  R.task?.cancel(); await R.task?.promise.catch(() => {});
+  if (stale()) return;
   const p = await R.pdf.getPage(R.page);
+  if (stale()) return;
   const w = Math.min(stage.clientWidth - 16, 1000) * R.zoom;
   const vp0 = p.getViewport({ scale: 1 }), sc = w / vp0.width, dpr = window.devicePixelRatio || 1;
   const vp = p.getViewport({ scale: sc * dpr });
   let c = stage.querySelector('canvas');
   if (!c) { stage.innerHTML = '<div class="pdfp"><canvas></canvas><div class="textLayer"></div></div>'; c = stage.querySelector('canvas'); }
   c.width = vp.width; c.height = vp.height; c.style.width = vp.width / dpr + 'px';
-  await p.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  R.task = p.render({ canvasContext: c.getContext('2d'), viewport: vp });
+  try { await R.task.promise; } catch (e) { if (e?.name === 'RenderingCancelledException') return; throw e; }
+  if (stale()) return;
   // Көрінбейтін мәтін қабаты: сөзді белгілеп сөздікке қосуға болады. Масштаб — canvas-тың нақты көрінген ені.
   const tl = stage.querySelector('.textLayer'); tl.replaceChildren();
+  tl.style.setProperty('--scale-factor', c.offsetWidth / vp0.width); // pdf.js қаріп өлшемін осыдан есептейді: онсыз белгілеу мәтіннен ығысып кетеді
   pdfjsLib.renderTextLayer({ textContentSource: p.streamTextContent(), container: tl, viewport: p.getViewport({ scale: c.offsetWidth / vp0.width }) }).promise.catch(() => {}); // мәтіні жоқ (скан) бетте қабат бос қалады
   stage.scrollTop = 0;
   const ci = R.toc.filter(t => t.page <= R.page).length - 1, next = R.toc[ci + 1]?.page ?? R.total + 1;
@@ -252,7 +260,7 @@ async function openEpub(buf) {
   applyEpubTheme();
   R.rend.on('relocated', loc => {
     // бет нөмірі дөңгелектенбеген үлестен: әйтпесе ұзын кітапта бірнеше бет бойы бір нөмір тұрып қалады
-    const frac = book.locations.length() ? book.locations.percentageFromCfi(loc.start.cfi) : (R.ver.pct || 0) / 100, pct = Math.round(frac * 100);
+    const frac = book.locations.total ? book.locations.percentageFromCfi(loc.start.cfi) : (R.ver.pct || 0) / 100, pct = Math.round(frac * 100);
     const file = loc.start.href.split('/').pop(), t = R.toc.filter(x => x.file === file);
     chapterInfo(t[0]?.title || R.toc.filter(x => x.spine <= loc.start.index).pop()?.title || '', (loc.start.displayed?.total || 0) - (loc.start.displayed?.page || 0));
     const pn = R.ver.pages ? Math.max(1, Math.ceil(frac * R.ver.pages)) : 0;
@@ -268,8 +276,14 @@ async function openEpub(buf) {
   // Кей EPUB-тың алғашқы spine файлы бос мұқаба/титул болады. Сақталған орын жоқ болса,
   // мазмұндағы алғашқы нақты бөлімнен ашамыз.
   const useful = R.toc.find(t => !/^(басы|мұқаба|титул|мазмұн(?:ы)?|cover|title|contents?)$/i.test(t.title));
+  // орындар картасы бір рет есептеліп сақталады: ұзын кітапта оны әр ашқанда қайта есептеу бірнеше секунд алады
+  if (R.ver.locs) book.locations.load(R.ver.locs);
   await R.rend.display(R.ver.pos?.cfi || useful?.href || undefined);
+  if (book.locations.total) return;
+  const ver = R.ver;
   book.locations.generate(1200).then(() => {
+    if (R.book_epub !== book) return;
+    ver.locs = book.locations.save(); // progress() нұсқаны сақтайды
     const st = R.rend?.currentLocation()?.start;
     if (st) { const frac = book.locations.percentageFromCfi(st.cfi), pct = Math.round(frac * 100), pn = R.ver.pages ? Math.max(1, Math.ceil(frac * R.ver.pages)) : 0; progress({ cfi: st.cfi }, pct, pn ? `${pn} / ${R.ver.pages}` : pct + '%'); $('#rSlider').value = pct; }
   }).catch(() => {});
@@ -331,7 +345,7 @@ function bindGestures(rend) {
     rend.hooks.content.register(c => { c.document.documentElement.style.touchAction = 'manipulation'; c.document.addEventListener('gesturestart', e => e.preventDefault()); AddWord.watch(c.document); });
     rend.on('touchstart', down);
     rend.on('touchend', e => up(e, t => zoneTap(t.screenX - stage.getBoundingClientRect().left - (window.screenX || 0), stage.clientWidth)));
-    rend.on('click', e => { if (!('ontouchstart' in window) && !e.target.closest?.('a')) zoneTap(e.clientX - (rend.manager?.container?.scrollLeft || 0), stage.clientWidth); });
+    rend.on('click', e => { if (!('ontouchstart' in window) && !e.target.closest?.('a')) zoneTap(e.clientX - (rend.manager?.container?.scrollLeft || 0), stage.firstChild.clientWidth); });
   }
 }
 stage.addEventListener('touchstart', e => { if (R.kind === 'pdf') { const t = e.changedTouches[0]; stage._s = [t.screenX, t.screenY, Date.now()]; } }, { passive: true });
@@ -345,15 +359,17 @@ stage.addEventListener('click', e => { if (R.kind === 'pdf' && !('ontouchstart' 
 
 $('#rNext').onclick = () => go(1);
 $('#rPrev').onclick = () => go(-1);
-$('#rSlider').onchange = e => {
-  const v = +e.target.value;
+$('#rSlider').onchange = e => goTo(+e.target.value);
+// v: PDF — бет нөмірі, EPUB — пайыз
+function goTo(v) {
   if (R.kind === 'pdf') renderPdf(v);
-  else if (R.book_epub?.locations.length()) R.rend.display(R.book_epub.locations.cfiFromPercentage(v / 100));
-};
+  else if (R.book_epub?.locations.total) R.rend.display(R.book_epub.locations.cfiFromPercentage(v / 100));
+}
 
 // Жабу: алдымен экранды жасырамыз, кейін тазалаймыз — epub.js қате берсе де оқығыш жабылады
 async function cleanupReader() {
   clearTimeout(pT);
+  R.seq = (R.seq || 0) + 1; R.task?.cancel(); R.task = null;
   try { if (R.cur && R.ver) { R.ver.pos = R.cur.pos; R.ver.pct = R.cur.pct; await put('versions', R.ver); } } catch (e) { console.warn(e); }
   try { await endTrack(); } catch (e) { console.warn(e); }
   try { R.rend?.destroy(); } catch (e) { console.warn(e); }
@@ -464,8 +480,11 @@ function showMore() {
   });
 }
 function showReaderTools() {
-  const pct = R.cur?.pct || 0;
+  const pct = R.cur?.pct || 0, pdf = R.kind === 'pdf', total = pdf ? R.total : R.ver.pages || 0, ready = pdf || !!R.book_epub?.locations.total;
+  const pageOf = v => pdf ? `${v} / ${R.total}` : total ? `${Math.max(1, Math.ceil(v / 100 * total))} / ${total}` : `${Math.round(v)}%`;
   rSheet(`<div class="reader-tool-head"><button data-a="toc"><span>${esc($('#rCh').textContent || 'Мазмұны')} · ${pct}%</span>${ic('list', 24)}</button></div>
+    <div class="reader-go"><input type="range" id="rGo" min="${pdf ? 1 : 0}" max="${pdf ? R.total : 100}" step="${pdf ? 1 : .1}" value="${pdf ? R.page : $('#rSlider').value}" aria-label="Кітаптағы орын" ${ready ? '' : 'disabled'}>
+      ${total ? `<label>Бет <input type="number" id="rGoN" min="1" max="${total}" inputmode="numeric" enterkeyhint="go" value="${parseInt(R.cur?.label) || 1}" ${ready ? '' : 'disabled'}> / ${total}</label>` : '<output id="rGoN"></output>'}${ready ? '' : '<small class="muted">Беттер есептелуде, біраздан кейін қайта аш</small>'}</div>
     <div class="reader-tool-list">
       <button data-a="notes"><span>Белгілер мен ескертпелер</span>${ic('note', 24)}</button>
       <button data-a="search"><span>Кітаптан іздеу</span>${ic('search', 24)}</button>
@@ -477,6 +496,10 @@ function showReaderTools() {
       <button data-a="shelf" aria-label="Сөреге қосу">${ic('shelves', 24)}</button>
       <button data-a="mark" aria-label="Бетбелгі қою">${ic('bookmark', 24)}</button>
     </div>`, D => {
+    const rg = D.querySelector('#rGo'), num = D.querySelector('#rGoN');
+    rg.oninput = () => { const t = pageOf(+rg.value); total ? num.value = parseInt(t) : num.textContent = t; };
+    rg.onchange = () => goTo(+rg.value);
+    if (total) num.onchange = () => { const n = Math.max(1, Math.min(total, Math.round(+num.value) || 1)); num.value = n; rg.value = pdf ? n : (n - .5) / total * 100; goTo(+rg.value); };
     D.querySelector('.rs-body').onclick = e => {
       const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
       D.close();
