@@ -9,9 +9,11 @@ const pageText = items => fixTr(items.map(i => (i.str || '') + (i.hasEOL ? '\n' 
 // shortcut: тек осы кестені біледі; басқа кодтаудағы кітап шықса, кестені толықтыру керек.
 const TR_FIX = { '›': 'ı', '‹': 'İ', 'ﬂ': 'ş', 'ﬁ': 'Ş', '¤': 'ğ', '€': 'ğ' };
 // pdf.js мәтінін normalization-сыз алу керек: әйтпесе ﬂ/ﬁ «fl»/«fi» болып кетеді; ескі кодтау болмаса, NFKC — pdf.js-тің әдепкісі сияқты
-const fixTr = t => (t.match(/›/g) || []).length >= 3 || /\S›\S/.test(t) ? t.replace(/[›‹ﬂﬁ¤€]/g, c => TR_FIX[c]) : t.normalize('NFKC');
+const oldTr = t => (t.match(/›/g) || []).length >= 3 || /\S›\S/.test(t);
+const trMap = t => t.replace(/[›‹ﬂﬁ¤€]/g, c => TR_FIX[c]);
+const fixTr = t => oldTr(t) ? trMap(t) : t.normalize('NFKC');
 
-if (typeof module !== 'undefined') module.exports = { pageText, fixTr };
+if (typeof module !== 'undefined') module.exports = { pageText, fixTr, oldTr, trMap };
 
   const TRQ = new Map(); // бір бетке қатар екі сұрау жібермеу үшін
 

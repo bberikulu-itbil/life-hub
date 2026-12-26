@@ -63,7 +63,7 @@ function bindMarks(box, marks, after) {
 /* ---------- Мақсат: кітапты белгілі күнге дейін аяқтау ---------- */
 async function goalInfo(b, pct) {
   if (!b.goal) return null;
-  const secs = (await byBook('sessions', b.id)).reduce((a, s) => a + s.secs, 0);
+  const secs = (await byBook('sessions', b.id)).filter(s => s.kind !== 'listen').reduce((a, s) => a + s.secs, 0);
   return KS.goalPlan(b.goal, pct, Date.now(), +b.pages || 0, secs);
 }
 const plusDays = n => KS.dayKey(Date.now() + n * 864e5);
@@ -88,6 +88,6 @@ function bindGoal(b, pct, after) {
   const setGoal = async by => { if (!by) return; b.goal = { by, set: Date.now(), p0: pct }; if (b.status === 'plan') applyStatus(b, 'reading'); await put('books', b); toast('Мақсат қойылды'); after(); };
   view.querySelectorAll('[data-gd]').forEach(x => x.onclick = () => setGoal(plusDays(+x.dataset.gd)));
   $('#gSet') && ($('#gSet').onclick = () => setGoal($('#gDate').value));
-  $('#gEdit') && ($('#gEdit').onclick = async () => { delete b.goal; await put('books', b); after(); });
+  $('#gEdit') && ($('#gEdit').onclick = e => { e.target.closest('.goal').outerHTML = goalHTML({ ...b, goal: null }); bindGoal(b, pct, after); }); // жаңа мерзім қойылғанша ескі мақсат сақталады
   $('#gDel') && ($('#gDel').onclick = async () => { if (!confirm('Мақсат өшеді.')) return; delete b.goal; await put('books', b); after(); });
 }

@@ -486,3 +486,20 @@ details.sec>summary{display:flex;flex-direction:column;gap:.2rem;list-style:none
 .tr-words{display:grid;gap:.4rem}
 .tr-w{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.45rem 0;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}
 .tr-w button{flex:none}
+
+/* Оқығышта орынға өту: жылжытқыш және бет нөмірі */
+.reader-go{padding:.35rem .3rem .2rem}
+.reader-go input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.reader-go label{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:.1rem 0}
+.reader-go input[type=number]{width:5.5rem;text-align:center;margin:0}
+.reader-go output,.reader-go small{display:block;text-align:center}
+/* Ұзын жол оқуды қиындатады: кең экранда мәтін ортада, шамамен 75 таңба */
+@media(min-width:900px){#rStage .epub{max-width:760px;margin:0 auto}}
+.r-top-status,#reader .rf-pct{color:color-mix(in srgb,var(--rink) 72%,transparent);opacity:1}
+/* Қазақша ұзын сөздер ортасынан бөлінбесін */
+.ps-seg button,.bk-st .seg button{white-space:nowrap}
+.bk-st .seg button{flex:1 0 auto}
+.ps-top{gap:.5rem}.ps-seg button{flex:none}
+.info dt{flex:none;max-width:45%}
+.bcard .cv-gen small,.mini-card .cv-gen small{color:inherit}
+.stars button{min-width:36px;min-height:36px}

@@ -22,7 +22,7 @@ async function pdfStructure(v, ctl) {
     const pages = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       if (ctl.stopped) throw STOP;
-      pages.push(KC.linesFromItems((await (await pdf.getPage(p)).getTextContent()).items));
+      pages.push(KC.linesFromItems((await pdfText(await pdf.getPage(p))).items));
       ctl.prog(p / pdf.numPages * .5, `Бет ${p} / ${pdf.numPages}`);
       if (p % 8 === 0) await tick();
     }
