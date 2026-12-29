@@ -674,6 +674,16 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
                 <label class="tool"><span class="nm">Нақтылау сұрақтары<small>Сұраныс түсініксіз болса, ЖИ тест сияқты нұсқалар береді</small></span><span class="sw"><input id="clarify" type="checkbox"><i></i></span></label>
               </section>
             </div>
+            <div class="pane" data-pane="memory" hidden>
+              <section class="card glass">
+                <h2>Ортақ жад</h2>
+                <p class="hint">Өзің, жобаларың және қалауларың туралы бір қысқа мәтін. K2Life оны әр чатқа, кеңістікке және агентке, қай ЖИ моделі жауап берсе де, бірге жібереді. Құпиясөз, кілт не телефон нөмірін жазба: мәтін сыртқы модельдерге барады.</p>
+                <label for="mem-all">Менің жобаларым мен контекстім</label>
+                <textarea id="mem-all" class="in" rows="12" maxlength="4000" placeholder="мыс: Мен информатика мұғалімімін. K2Life — жеке ассистентім, коды life-hub репосында…"></textarea>
+                <div class="acts"><button id="mem-all-save" class="btn primary" type="button">Сақтау</button><button id="mem-all-copy" class="btn" type="button">Көшіру</button></div>
+                <p class="hint">«Көшіру» батырмасы мәтінді ChatGPT, Gemini сияқты басқа чатқа қоюға дайындайды.</p>
+              </section>
+            </div>
             <div class="pane" data-pane="skills" hidden>
               <section class="card glass">
                 <h2>Дағдылар <small id="skill-count"></small></h2>
@@ -905,7 +915,7 @@ function armed(btn) {
 
 /* ---------- деректер: бәрі items кестесінде ---------- */
 // hub_project {name, desc, role, icon, color, maskPhones} · hub_chat {project | space | neither = standalone, name, icon, msgs, at}
-// hub_table {project, name, cols, rows} · hub_note {project, name, md} · hub_memory {space, text}
+// hub_table {project, name, cols, rows} · hub_note {project, name, md} · hub_memory {space, text}; space "all" = the shared memory
 /* ---------- интерфейс тілі ---------- */
 // Keys are the Kazakh text as it stands in the page; a translator swaps whole text nodes and labels that match,
 // so a string not in the list simply stays Kazakh. Chat messages and the user's own data are never touched.
@@ -915,6 +925,7 @@ const I18N = {
   "Кеңістіктер": ["Пространства", "Spaces"], "Қосымшалар": ["Приложения", "Apps"], "Баптаулар": ["Настройки", "Settings"], "Агенттер": ["Агенты", "Agents"],
   "Артефактілер": ["Артефакты", "Artifacts"], "Қаржы": ["Финансы", "Money"], "Кітаптар": ["Книги", "Books"], "Жоспар": ["План", "Plan"],
   "Тіл үйрену": ["Изучение языка", "Language"], "Ойлар": ["Идеи", "Ideas"], "Денсаулық": ["Здоровье", "Health"],
+  "Ортақ жад": ["Общая память", "Shared memory"], "Менің жобаларым мен контекстім": ["Мои проекты и контекст", "My projects and context"],
   "Чат": ["Чат", "Chat"], "Жазбалар": ["Записи", "Notes"], "Жад": ["Память", "Memory"], "Деректер": ["Данные", "Data"], "Баптау": ["Настройка", "Setup"],
   "ЖИ провайдерлері": ["ИИ-провайдеры", "AI providers"], "Дағдылар": ["Навыки", "Skills"], "Дауыс": ["Голос", "Voice"], "Таңғы шолу": ["Утренний обзор", "Morning brief"],
   "Аккаунт": ["Аккаунт", "Account"], "Тіл": ["Язык", "Language"], "Сұранысты түсіну": ["Понимание запроса", "Understanding requests"],
@@ -1003,6 +1014,8 @@ const chatsOf = (pid) => of("hub_chat", (d) => d.project === pid);
 const tablesOf = (pid) => of("hub_table", (d) => d.project === pid);
 const notesOf = (pid) => of("hub_note", (d) => d.project === pid);
 const memOf = (space) => of("hub_memory", (d) => d.space === space);
+// Newest wins: a save after a failed load may have added a second row.
+const sharedMem = () => memOf("all").at(-1);
 const spaceChat = (space) => of("hub_chat", (d) => d.space === space)[0];
 // Standalone chats: questions that belong to no project or space. Newest first.
 const freeChats = () => of("hub_chat", (d) => !d.project && !d.space && !d.main && !d.agent).sort((a, b) => (b.data.at || Date.parse(b.created_at) || 0) - (a.data.at || Date.parse(a.created_at) || 0));
@@ -1046,6 +1059,7 @@ async function save(row) {
   if (!row?.id) return;
   const { error } = await sb.from("items").update({ data: row.data }).eq("id", row.id);
   if (error) toast("Сақталмады: " + error.message);
+  return !error;
 }
 const saveTimers = new Map();
 const saveSoon = (row) => { clearTimeout(saveTimers.get(row.id)); saveTimers.set(row.id, setTimeout(() => save(row), 700)); };
@@ -1224,6 +1238,8 @@ async function errorText(error) {
 const historyOf = (row) => (row.data.msgs || []).filter((m) => !m.error && m.content).map(({ role, content }) => ({ role, content })).slice(-20);
 // over: provider options for this one request (a retry with another provider).
 async function ask(row, context, over) {
+  const mem = sharedMem()?.data.text;
+  context = joinCtx(mem && `Shared memory about the user and their projects:\n${mem}`, context); // first, so a long project cannot cut it off
   const t0 = performance.now();
   const { data, error } = await sb.functions.invoke("assistant", { body: { messages: historyOf(row), ...aiOpts(), ...over, toolsOff: appsOff(), now: localNow(), ...(context && { context }) } });
   const ms = Math.round(performance.now() - t0);
@@ -3179,19 +3195,21 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = voiceInfo;
 voiceInfo();
 
 /* ---------- баптаулар ---------- */
-const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["lang", "globe", "Тіл"], ["skills", "bolt", "Дағдылар"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["desktop", "download", "Windows қосымшасы"], ["account", "user", "Аккаунт"]];
+const SET_NAV = [["providers", "key", "ЖИ провайдерлері"], ["lang", "globe", "Тіл"], ["memory", "brain", "Ортақ жад"], ["skills", "bolt", "Дағдылар"], ["apps", "grid", "Қосымшалар"], ["voice", "mic", "Дауыс"], ["brief", "sun", "Таңғы шолу"], ["desktop", "download", "Windows қосымшасы"], ["account", "user", "Аккаунт"]];
 const PMARK = { groq: ["G", "#f55036"], openrouter: ["OR", "#6b5cff"], gemini: ["Gm", "#4285f4"], openai: ["AI", "#10a37f"], deepseek: ["DS", "#4d6bfe"], mistral: ["M", "#fa520f"] };
 const PSUB = { groq: "тегін, өте жылдам · дауысты тану (Whisper) осы кілтпен", openrouter: "тегін модельдер + өз модельдерің (Claude, GPT, Gemini…)", gemini: "тегін лимиті бар, қазақшасы жақсы", openai: "ақылы", deepseek: "арзан", mistral: "тегін лимиті бар" };
 let provList = null; // from the server: [{id, name, free, connected, source, last4, model}]
 const provRes = {}; // last check result per provider
 const aiOpts = () => ({ models: store.get("hub.models", []), order: store.get("hub.order", []), off: store.get("hub.provOff", []),
   lang: uiLang, replyLang: store.get("hub.replyLang", "auto"), clarify: store.get("hub.clarify", true) });
+let memDirty = false; // a background render must not wipe unsaved typing
 function renderSettings() {
   S.set ||= "providers";
   $("set-nav").innerHTML = SET_NAV.map(([id, i, l]) => `<button class="item${S.set === id ? " on" : ""}" type="button" data-set="${id}">${ic(i, 18)}<span class="nm">${l}</span></button>`).join("");
   for (const p of document.querySelectorAll("#settings .pane")) p.hidden = p.dataset.pane !== S.set;
   if (S.set === "providers") { renderProviders(); if (!provList) loadProviders(); }
   if (S.set === "apps") renderAppTools();
+  if (S.set === "memory" && !memDirty) $("mem-all").value = sharedMem()?.data.text || "";
   if (S.set === "skills") renderSkillList();
   if (S.set === "lang") renderLangPane();
   if (S.set === "voice") renderVoiceExtra();
@@ -3280,6 +3298,19 @@ function renderBriefTools() {
   const on = briefOn();
   $("brief-tools").innerHTML = BRIEF.filter(([id]) => appOn({ tasks: "jo_task", money: "money", books: "books" }[id])).map(([id, l]) => `<label class="tool"><span class="nm">${l}</span><span class="sw"><input type="checkbox" data-brief="${id}" ${on[id] ? "checked" : ""}><i></i></span></label>`).join("");
 }
+$("mem-all").oninput = () => { memDirty = true; };
+$("mem-all-copy").onclick = async () => { await copyText($("mem-all").value); toast("Көшірілді"); };
+$("mem-all-save").onclick = async () => {
+  if (!H.loaded) return toast("Деректер әлі жүктелуде, сәл күт.");
+  const btn = $("mem-all-save"), row = sharedMem(), text = $("mem-all").value.trim();
+  btn.disabled = true;
+  try {
+    if (row) { const old = row.data; row.data = { space: "all", text }; if (!await save(row)) { row.data = old; return; } }
+    else await create("hub_memory", { space: "all", text });
+    memDirty = false; toast("Сақталды");
+  } catch (e) { toast("Сақталмады: " + e.message); }
+  finally { btn.disabled = false; }
+};
 $("models").value = store.get("hub.models", []).join("\n");
 $("save-models").onclick = () => {
   const list = $("models").value.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -3359,7 +3390,7 @@ async function start(session) {
   checkVoice();
 }
 sb.auth.onAuthStateChange((_event, session) => {
-  if (!session) { startedFor = null; H.rows = []; H.loaded = false; S.kind = "main"; S.id = null; $("app").hidden = true; $("login").hidden = false; return; }
+  if (!session) { startedFor = null; memDirty = false; H.rows = []; H.loaded = false; S.kind = "main"; S.id = null; $("app").hidden = true; $("login").hidden = false; return; }
   setTimeout(() => start(session), 0); // outside the auth callback: supabase-js may wait on itself
 });
 $("logout").onclick = async () => { await sb.auth.signOut(); };

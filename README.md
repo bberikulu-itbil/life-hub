@@ -58,7 +58,7 @@ Supabase: my-life-system
 - `hub_chat`: `{project | space, name, icon, msgs, at}`. project пен space екеуі де жоқ болса, бұл жай чат.
 - `hub_table`: `{project, name, cols, rows}`
 - `hub_note`: `{project, name, md}`
-- `hub_memory`: `{space, text}`
+- `hub_memory`: `{space, text}`. `space: "all"` — ортақ жад (Баптаулар → Ортақ жад): әр чатқа, кеңістікке және агентке қай провайдер жауап берсе де бірге жіберіледі.
 
 Бұрын тек браузерде тұрған басты чат бірінші кіргенде аккаунтқа көшеді, енді барлық құрылғыда көрінеді.
 
