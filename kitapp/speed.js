@@ -59,7 +59,7 @@ function runDrill(cfg, words, start, S, done) {
   // cfg.book: оқығыштан ашылғанда жолақ кітаптағы орынды көрсетеді, уақыт шектеусіз
   const stat = () => {
     const rate = Math.round(wpm()), pct = Math.min(100, (cfg.book ? i / words.length : el() / total) * 100);
-    q('#spW').textContent = rate + ' сөз/мин'; q('#spRange').value = rate; q('#spBar').style.width = pct + '%';
+    q('#spW').textContent = rate + ' сөз/мин'; q('#spBar').style.width = pct + '%';
     q('#spElapsed').textContent = KS.fmtDur(el() / 1000); q('#spProgress').textContent = cfg.book ? `${Math.round(i / words.length * 100)}% · ${i.toLocaleString('kk')}/${words.length.toLocaleString('kk')} сөз` : `${Math.round(pct)}% · ${KS.fmtDur(Math.max(0, (total - el()) / 1000))} қалды`;
   };
 
@@ -174,7 +174,7 @@ function runDrill(cfg, words, start, S, done) {
   main.onclick = () => { if (ov.classList.contains('sp-clean')) return showBars(); playing ? pause() : play(); };
   ov.addEventListener('pointerdown', e => { if (!e.target.closest('#spMain')) showBars(); }, { passive: true });
   jumpLabels();
-  stat(); // санау басталғанша слайдер әдепкі ортаны емес, таңдалған нақты қарқынды көрсетсін
+  stat(); // санау басталғанша таңдалған қарқын көрініп тұрсын
   (async () => {
     if (S.countdown) for (const n of [3, 2, 1]) { main.innerHTML = `<div class="chunk">${n}</div>`; await sleep(700); if (gone) return; }
     if (!playing) play();

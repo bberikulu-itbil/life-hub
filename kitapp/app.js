@@ -230,7 +230,7 @@ async function renderPdf(n) {
   const p = await R.pdf.getPage(R.page);
   if (stale()) return;
   const w = Math.min(stage.clientWidth - 16, 1000) * R.zoom;
-  const vp0 = p.getViewport({ scale: 1 }), sc = w / vp0.width, dpr = window.devicePixelRatio || 1;
+  const vp0 = p.getViewport({ scale: 1 }), sc = w / vp0.width, dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (w * w * vp0.height / vp0.width))); // iOS 16 мегапиксельден үлкен canvas-ты салмайды
   const vp = p.getViewport({ scale: sc * dpr });
   let c = stage.querySelector('canvas');
   if (!c) { stage.innerHTML = '<div class="pdfp"><canvas></canvas><div class="textLayer"></div></div>'; c = stage.querySelector('canvas'); }
@@ -312,9 +312,19 @@ let pT;
 function progress(pos, pct, label) {
   touchRead();
   $('#rPosText').textContent = label;
-  R.cur = { pos, pct, label };
+  // ашқандағы алғашқы көрсету жылжуға жатпайды: басқа құрылғыдағы орынды басып кетпесін
+  const moved = R.cur ? R.cur.moved || JSON.stringify(pos) !== JSON.stringify(R.cur.pos) : !R.ver.pos;
+  R.cur = { pos, pct, label, moved };
   clearTimeout(pT);
-  pT = setTimeout(async () => { R.ver.pos = pos; R.ver.pct = pct; await put('versions', R.ver); }, 400);
+  pT = setTimeout(async () => { if (moved) R.ver.pos = pos; R.ver.pct = pct; await put('versions', R.ver); }, 400);
+}
+
+// Бұлттан басқа құрылғыдағы орын келгенде ашық тұрған кітапты сол жерге көшіру
+function readerJump(pos) {
+  if (rEl.hidden || !pos || !(R.pdf || R.rend)) return; // әлі ашылып жатса, жаңа орынды өзі алады
+  clearTimeout(pT); R.cur = null;
+  R.kind === 'pdf' ? renderPdf(pos.page) : R.rend.display(pos.cfi);
+  toast('Басқа құрылғыда тоқтаған жерге көштің');
 }
 
 const go = d => R.kind === 'pdf' ? renderPdf(R.page + d) : (d > 0 ? R.rend?.next() : R.rend?.prev());
@@ -352,7 +362,7 @@ stage.addEventListener('touchstart', e => { if (R.kind === 'pdf') { const t = e.
 stage.addEventListener('touchend', e => {
   if (R.kind !== 'pdf' || !stage._s) return;
   const t = e.changedTouches[0], [x0, y0, t0] = stage._s, dx = t.screenX - x0, dy = t.screenY - y0;
-  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx < 0 ? 1 : -1);
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) { if (stage.scrollWidth <= stage.clientWidth + 1) go(dx < 0 ? 1 : -1); } // үлкейтілген бетте саусақ бетті жылжытады
   else if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - t0 < 400) zoneTap(t.clientX - stage.getBoundingClientRect().left, stage.clientWidth);
 });
 stage.addEventListener('click', e => { if (R.kind === 'pdf' && !('ontouchstart' in window)) zoneTap(e.clientX - stage.getBoundingClientRect().left, stage.clientWidth); });
@@ -370,7 +380,7 @@ function goTo(v) {
 async function cleanupReader() {
   clearTimeout(pT);
   R.seq = (R.seq || 0) + 1; R.task?.cancel(); R.task = null;
-  try { if (R.cur && R.ver) { R.ver.pos = R.cur.pos; R.ver.pct = R.cur.pct; await put('versions', R.ver); } } catch (e) { console.warn(e); }
+  try { if (R.cur && R.ver) { if (R.cur.moved) R.ver.pos = R.cur.pos; R.ver.pct = R.cur.pct; await put('versions', R.ver); } } catch (e) { console.warn(e); }
   try { await endTrack(); } catch (e) { console.warn(e); }
   try { R.rend?.destroy(); } catch (e) { console.warn(e); }
   try { R.book_epub?.destroy(); } catch (e) { console.warn(e); }
