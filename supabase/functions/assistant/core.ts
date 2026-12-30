@@ -110,14 +110,6 @@ export const TOOLS = [
 ];
 
 // The tools without the apps the user switched off in settings (their save tools; reading stays).
-// Apps the user turns on in Settings → Қосымшалар (hub_pref {appsOn, appsOff}); the optional ones start off.
-// An app that is off is neither read nor written by the assistant.
-export const OPTIONAL_APPS = ["money", "books", "jo_task", "ideas"];
-export function appsOffFrom(pref: any) {
-  const on = new Set(Array.isArray(pref?.appsOn) ? pref.appsOn.map(String) : []), off = new Set(Array.isArray(pref?.appsOff) ? pref.appsOff.map(String) : []);
-  return Object.keys(APPS).filter((id) => OPTIONAL_APPS.includes(id) ? !on.has(id) : off.has(id));
-}
-
 export function toolsFor(off: unknown) {
   const tools = new Set((Array.isArray(off) ? off : []).map((id) => APPS[String(id)]?.tool).filter(Boolean));
   return tools.size ? TOOLS.filter((t) => !tools.has(t.function.name)) : TOOLS;
@@ -146,7 +138,7 @@ export function parseTranslation(text: string): { translation: string; example: 
 
 export function systemPrompt(now: string): string {
   return [
-    "You are K2Life, the personal assistant at the center of the user's ecosystem of apps.",
+    "You are Hub, the personal assistant at the center of the user's ecosystem of apps.",
     `Apps you control: ${Object.values(APPS).map((a) => `${a.name} (${a.tool})`).join(", ")}.`,
     `User's local time: ${now || "unknown"}.`,
     "Rules:",
@@ -268,10 +260,8 @@ export const totals = (rows: { data: any }[]) =>
 
 // Runs one tool call against the database (a supabase-js client scoped to the user, so RLS applies).
 // `today` is the user's local date (YYYY-MM-DD) from the client; the server clock is UTC and can be a day off.
-export async function runTool(db: any, name: string, args: any, today = "", ownerId = "", off: string[] = []): Promise<any> {
+export async function runTool(db: any, name: string, args: any, today = "", ownerId = ""): Promise<any> {
   const appId = Object.keys(APPS).find((k) => APPS[k].tool === name);
-  const OFF = { error: "this app is turned off in the user's settings" };
-  if (appId && off.includes(appId) || name === "list_items" && off.includes(String(args?.app))) return OFF;
   // The scheduler runs with the service role: ownerId keeps every read and change to that account's rows.
   const mine = (q: any) => ownerId ? q.eq("user_id", ownerId) : q;
   if (appId) {
@@ -321,7 +311,6 @@ export async function runTool(db: any, name: string, args: any, today = "", owne
   if (name === "update_item") {
     const { data: row, error } = await mine(db.from("items").select("app, data").eq("id", args.id)).maybeSingle();
     if (error || !row) return { error: error?.message ?? "record not found" };
-    if (off.includes(row.app)) return OFF;
     const patch: Record<string, unknown> = {};
     let next: Record<string, unknown> | null = null; // the new data, when it changes
     if (typeof args.done === "boolean") {
@@ -475,7 +464,7 @@ export async function callOpenRouter(key: string, chain: string[], messages: any
     // A slow free model holds the request; after 30 s the next three are tried.
     const res = await fetcher(`${OPENROUTER}/chat/completions`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "K2Life.ai" },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Life Hub" },
       body: JSON.stringify({ models: chain.slice(i, i + 3), messages, temperature: 0.4, ...(tools.length ? { tools, provider: { require_parameters: true } } : {}) }),
       signal: AbortSignal.timeout(30_000),
     }).catch((e) => new Response(JSON.stringify({ error: { message: e?.name === "TimeoutError" ? "timeout" : String(e) } }), { status: 504 }));
