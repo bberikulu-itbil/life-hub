@@ -206,9 +206,9 @@ test("oldTr/trMap: the legacy font is detected per page and mapped letter by let
 });
 
 // Бұлттық синхрондау: IndexedDB мен Supabase Storage орнына жадтағы көшірмелер
-function cloudEnv({ remote = {}, uid = "u1" } = {}) {
+function cloudEnv({ remote = {}, uid = "u1", files = new Map(Object.entries(remote)) } = {}) {
   const db = Object.fromEntries(["books", "versions", "notes", "konspekt", "marks", "sessions", "words", "drills", "trans", "chats"].map((n) => [n, new Map()]));
-  const files = new Map(Object.entries(remote)), env = { db, files, uid, offline: false, onUpload: null };
+  const env = { db, files, uid, offline: false, onUpload: null, toasts: [] };
   const key = (n, v) => (["konspekt", "chats"].includes(n) ? v.bookId : v.id);
   const run = async (f) => { try { if (env.offline) throw new Error("offline"); return { data: await f(), error: null }; } catch (e) { return { data: null, error: e }; } };
   const bucket = {
@@ -218,7 +218,8 @@ function cloudEnv({ remote = {}, uid = "u1" } = {}) {
     remove: (ks) => run(() => ks.forEach((k) => files.delete(k))),
   };
   const ctx = vm.createContext({
-    db: {}, console: { warn() {} }, Blob, localStorage: {}, setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, document: { addEventListener() {}, activeElement: null }, toast() {},
+    db: { transaction: () => ({ objectStore: (n) => ({ put: (v) => db[n].set(key(n, v), v), delete: (k) => db[n].delete(k) }) }) }, done: async () => {}, R: {}, $: () => null, showBook: {}, readerJump() {},
+    console: { warn() {} }, Blob, localStorage: {}, setTimeout: () => 0, clearTimeout() {}, addEventListener() {}, document: { addEventListener() {}, querySelector: () => null, activeElement: null }, toast(t) { env.toasts.push(t); },
     view: { dataset: { page: "home" }, contains: () => false }, rerender() { env.rerendered = (env.rerendered || 0) + 1; }, P: {}, pStop() {}, dropChunks: async () => {},
     sb: { auth: { getSession: async () => ({ data: { session: { user: { id: env.uid } } } }) }, storage: { from: () => bucket } },
     get: async (n, k) => db[n].get(k), all: async (n) => [...db[n].values()], byBook: async (n, id) => [...db[n].values()].filter((v) => v.bookId === id),
@@ -276,4 +277,69 @@ test("cloud: a pull refreshes book pages but never the chat; a remote delete sti
   assert.ok(e.db.books.has("x")); assert.equal(e.rerendered, undefined);
   e.files.clear(); c.view.dataset.page = "home"; await c.cloudSync();
   assert.equal(e.db.books.size, 0); assert.equal(e.rerendered, 1);
+});
+
+// Екі құрылғы, бір бұлт
+async function twoDevices() {
+  const files = new Map(), A = cloudEnv({ files }), B = cloudEnv({ files });
+  await addBook(A.ctx, "a"); await A.ctx.cloudFlush(); await B.ctx.cloudSync();
+  const texts = (e) => [...e.db.notes.values()].map((n) => n.text).sort();
+  const note = (e, id) => e.ctx.put("notes", { id, bookId: "a", text: id });
+  const read = (e, page) => e.ctx.put("versions", { ...e.db.versions.get("va"), pos: { page }, pct: page });
+  const settle = async () => { for (const e of [A, B, A, B]) await e.ctx.cloudSync(); };
+  return { A, B, files, texts, note, read, settle };
+}
+
+test("cloud: two devices that both changed a book keep each other's notes and reading time", async () => {
+  const { A, B, texts, note, settle } = await twoDevices();
+  await note(A, "pc"); await A.ctx.put("sessions", { id: "s1", bookId: "a", secs: 600 }); await A.ctx.cloudFlush();
+  await note(B, "phone"); await B.ctx.put("sessions", { id: "s2", bookId: "a", secs: 300 }); await B.ctx.cloudFlush();
+  await settle();
+  for (const e of [A, B]) { assert.deepEqual(texts(e), ["pc", "phone"]); assert.equal(e.db.sessions.size, 2); }
+});
+
+test("cloud: a stale device does not pull the reading place back, but going back on purpose does", async () => {
+  const { A, B, read, settle } = await twoDevices(), page = (e) => e.db.versions.get("va").pos.page;
+  await read(A, 25); await A.ctx.cloudFlush(); await read(B, 2); await settle();
+  assert.deepEqual([page(A), page(B)], [25, 25]);
+  await read(A, 5); await settle();
+  assert.deepEqual([page(A), page(B)], [5, 5]);
+});
+
+test("cloud: a note deleted on one device stays deleted when the other one also changed the book", async () => {
+  const { A, B, texts, note, settle } = await twoDevices();
+  await note(A, "old"); await settle();
+  await A.ctx.del("notes", "old"); A.ctx.cloudDirty("a"); await A.ctx.cloudFlush(); await note(B, "new"); await settle();
+  assert.deepEqual([texts(A), texts(B)], [["new"], ["new"]]);
+});
+
+test("cloud: both konspekt texts survive; different book fields merge", async () => {
+  const { A, B, settle } = await twoDevices();
+  await A.ctx.put("konspekt", { bookId: "a", text: "бір" }); await A.ctx.put("books", { ...A.db.books.get("a"), rating: 5 }); await A.ctx.cloudFlush();
+  await B.ctx.put("konspekt", { bookId: "a", text: "екі" }); await B.ctx.put("books", { ...B.db.books.get("a"), genre: "роман" }); await settle();
+  for (const e of [A, B]) { assert.match(e.db.konspekt.get("a").text, /бір[^]*екі/); assert.equal(e.db.books.get("a").rating, 5); assert.equal(e.db.books.get("a").genre, "роман"); }
+});
+
+test("cloud: a version whose file is missing in the cloud is not deleted on the device that has it, and is uploaded again", async () => {
+  const { A, B, files, note, settle } = await twoDevices();
+  await A.ctx.put("versions", { id: "v2", bookId: "a", type: "epub", blob: { size: 5 } }); await A.ctx.cloudFlush();
+  files.delete("u1/a/v2.epub"); await B.ctx.cloudSync(); await note(B, "x"); await settle();
+  assert.ok(A.db.versions.get("v2")?.blob);
+  await note(A, "y"); await settle();
+  assert.ok(files.has("u1/a/v2.epub")); assert.ok(B.db.versions.get("v2")?.blob);
+});
+
+test("cloud: a version deleted on one device is deleted everywhere, with its file", async () => {
+  const { A, B, files, read, settle } = await twoDevices();
+  await A.ctx.put("versions", { id: "v2", bookId: "a", type: "epub", blob: { size: 5 } }); await settle();
+  await A.ctx.del("versions", "v2"); A.ctx.cloudDirty("a"); await read(B, 3); await settle();
+  assert.deepEqual([A.db.versions.size, B.db.versions.size, files.has("u1/a/v2.epub")], [1, 1, false]);
+});
+
+test("cloud: a failed upload warns once and clears after the retry succeeds", async () => {
+  const e = cloudEnv(), c = e.ctx;
+  await addBook(c, "a"); e.offline = true; await c.cloudFlush(); await c.cloudFlush();
+  assert.equal(e.toasts.length, 1); assert.ok(c.Cl.wait > 0); assert.ok(c.Cl.err);
+  e.offline = false; await c.cloudFlush();
+  assert.equal(c.Cl.err, ""); assert.equal(c.Cl.wait, 0); assert.equal(c.clState().dirty.length, 0);
 });
