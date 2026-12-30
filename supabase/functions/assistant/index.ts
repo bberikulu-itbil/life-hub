@@ -175,6 +175,8 @@ Deno.serve(async (req) => {
       if (k.startsWith("space:")) return off.includes(k.slice(6)) ? [] : [`Space «${k.slice(6)}»: saved records can be read with list_items.`];
       return [];
     }).filter(Boolean).join("\n\n").slice(0, 16000);
+    const shared = byApp("hub_memory").find((r: any) => r.data?.space === "all" && r.data.text)?.data.text;
+    const memory = shared ? `Shared memory about the user and their projects:\n${String(shared).slice(0, 4000)}\n\n` : "";
     const skillRows = byApp("hub_skill");
     const saveTools = new Set([...Object.values(APPS).map((a) => a.tool), "create_artifact"]);
     for (const row of agentRows) {
@@ -200,7 +202,7 @@ Deno.serve(async (req) => {
         : (name: string, args: any) => runTool(db, name, args, `${today.year}-${today.month}-${today.day}`, ownerId, off);
       let answer: any;
       try {
-        answer = await runLoop([{ role: "system", content: systemPrompt(scheduledNow(nowDate)) + skillPrompt({ name: a.name, md: skillText }) + contextPrompt(contextFor(a.scope)) }, ...cleanHistory(msgs)], (messages) => callAny(messages, tools), withSites(cleanHistory(msgs), exec));
+        answer = await runLoop([{ role: "system", content: systemPrompt(scheduledNow(nowDate)) + skillPrompt({ name: a.name, md: skillText }) + contextPrompt(memory + contextFor(a.scope)) }, ...cleanHistory(msgs)], (messages) => callAny(messages, tools), withSites(cleanHistory(msgs), exec));
       } catch (e) { answer = { error: `Модельдер жауап бермеді: ${(e as Error).message}`, content: "" , actions: [] }; }
       answer.agent = row.id;
       if (dry && !answer.error) {
