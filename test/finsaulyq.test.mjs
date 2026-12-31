@@ -308,3 +308,32 @@ test("қарыз: қайтарулар, қалдық, fromRow және айлы�
   const m = FS.monthTotals([{ kind: "expense", amount: 1000, date: "2026-11-10", category: "Қарыз" }, { kind: "expense", amount: 5, date: "2026-11-10", category: "а" }], "2026-11-28");
   assert.equal(m.expense, 5);
 });
+
+test("себет: дүкендер бойынша сома, жоқ баға ойдан қойылмайды, ең арзаны", () => {
+  const products = [{ id: "o", name: "Сұлы", unit: "г", pack: 500, prices: { sol: 1000, mag: 900 } }, { id: "m", name: "Сүт", unit: "мл", pack: 1000, prices: { sol: 500 }, match: "молоко" }];
+  const b = { id: "b", name: "Ботқа", lines: [{ product: "o", qty: 50 }, { product: "m", qty: 200 }] };
+  const tx = [{ date: "2026-12-01", lines: [{ name: "Молоко 2.5%", price: 1200, qty: 2 }] }, { date: "2026-11-01", lines: [{ name: "молоко", price: 400 }] }];
+  const c = FS.basketCost(b, products, tx);
+  assert.deepEqual(c.sol, { sum: 200, missing: 0 }); // 1000×50/500 + 500×200/1000
+  assert.deepEqual(c.mag, { sum: 90, missing: 1 }); // сүттің бағасы жоқ
+  assert.deepEqual(c.chk, { sum: 120, missing: 1 }); // соңғы чек: 600 ₸ бір данасы, сұлы чекте жоқ
+  assert.equal(FS.cheapest(c), "sol"); // Magnum арзан көрінеді, бірақ толық емес
+  const g = { id: "g", name: "Апта", entries: [{ basket: "b", times: 3 }, { basket: "жоқ", times: 1 }] };
+  assert.equal(FS.groupCost(g, [b], products, tx).sol.sum, 600);
+  assert.equal(FS.cheapest(FS.basketCost({ lines: [] }, products)), null);
+});
+
+test("себет пен топ бұлтқа барып-келеді", () => {
+  for (const [k, e] of [["products", { id: "p", name: "Сүт", unit: "мл", pack: 1000, prices: {} }], ["baskets", { id: "b", name: "Ботқа", lines: [] }], ["groups", { id: "g", name: "Таңғы ас", entries: [] }]]) {
+    const r = FS.toRow(k, e);
+    assert.deepEqual(FS.fromRow(r), e);
+  }
+  assert.equal(FS.fromRow({ app: "fs_product", id: "x", data: { name: "Сүт", pack: 0 } }), null);
+});
+
+test("топ: бағасы жоқ өнім бірнеше себетте қайталанса, бір рет саналады", () => {
+  const products = [{ id: "e", name: "Жұмыртқа", unit: "дана", pack: 10, prices: { sol: 1000 } }, { id: "n", name: "Нан", unit: "г", pack: 400, prices: {} }];
+  const bs = [{ id: "a", lines: [{ product: "e", qty: 2 }, { product: "n", qty: 60 }] }, { id: "b", lines: [{ product: "e", qty: 3 }, { product: "n", qty: 40 }] }];
+  const c = FS.groupCost({ entries: [{ basket: "a", times: 2 }, { basket: "b", times: 1 }] }, bs, products);
+  assert.deepEqual(c.sol, { sum: 700, missing: 1 }); // (2×2 + 3) дана × 100 ₸
+});

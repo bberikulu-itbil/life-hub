@@ -1,8 +1,8 @@
 "use strict";
 /* FinSaulyq интерфейсі. Деректер тек осы құрылғыда (localStorage); есептеу — core.js (FS). */
 const KEY = "finsaulyq.v1";
-const DEF = { settings: { capital: 0, income: 0, fixed: 0, city: "Астана", pad: true, hide: false, payerRecentCount: 4, payerReminderDays: 3, payerAutoLink: true }, settingsId: null, tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], debts: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [], pending: [], synced: false };
-const LISTS = ["tx", "cycles", "items", "categories", "incomes", "goals", "installments", "debts", "wishes", "stock", "matches", "contribs", "accounts", "transfers"];
+const DEF = { settings: { capital: 0, income: 0, fixed: 0, city: "Астана", pad: true, hide: false, payerRecentCount: 4, payerReminderDays: 3, payerAutoLink: true }, settingsId: null, tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], debts: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [], products: [], baskets: [], groups: [], pending: [], synced: false };
+const LISTS = ["tx", "cycles", "items", "categories", "incomes", "goals", "installments", "debts", "wishes", "stock", "matches", "contribs", "accounts", "transfers", "products", "baskets", "groups"];
 const CATS = ["Тамақ", "Көлік", "Тұрмыс", "Кітап", "Күтім", "Жалақы"];
 const MONTHS = ["Қаңтар", "Ақпан", "Наурыз", "Сәуір", "Мамыр", "Маусым", "Шілде", "Тамыз", "Қыркүйек", "Қазан", "Қараша", "Желтоқсан"];
 const COLORS = ["var(--acc)", "var(--star)", "var(--warn)", "var(--acc-2)", "var(--good)", "var(--mute)"];
@@ -483,7 +483,7 @@ function plan() {
   ];
 }
 
-let accTab = (() => { try { return localStorage.getItem("fs-acc") === "goal" ? "goal" : "freq"; } catch { return "freq"; } })();
+let accTab = (() => { try { const v = localStorage.getItem("fs-acc"); return v === "goal" || v === "bask" ? v : "freq"; } catch { return "freq"; } })();
 const addInst = (pre = {}, then) => ask("Жаңа бөліп-төлем", [
   { name: "name", label: "Не үшін", value: pre.name ?? "" },
   { name: "total", label: "Жалпы сома, ₸", type: "number", min: 1, value: pre.total ?? "" },
@@ -573,6 +573,77 @@ function wishRow(w) {
     h("b", {}, w.name), h("small", { class: "num muted" }, tg(w.price)),
     done ? h("small", { class: "good" }, w.to === "inst" ? "Бөліп-төлемге өтті" : w.to === "tx" ? "Сатып алынды" : "Жинаққа өтті") : wishChips(w));
 }
+/* ---------- Себеттер мен топтар ---------- */
+// Бағасы жоқ өнім ойдан толтырылмайды: бос қалады, сомада «N баға жоқ» деп шығады
+const UNITS = [["г", "г"], ["мл", "мл"], ["дана", "дана"]];
+// sol — «Солнечный» (cc.kz) сайтындағы баға, 31 желтоқсан 2026 (мекенжай таңдалмаған). Жоқ өнімге баға қойылмады
+const P = (name, unit, pack, match, sol) => ({ name, unit, pack, match, prices: sol ? { sol } : {}, ...(sol ? { at: "2026-12-31" } : {}) });
+const SEED_P = { oat: P("Сұлы жармасы", "г", 400, "овсян", 276), ban: P("Банан", "г", 1000, "банан", 975), nut: P("Грек жаңғағы", "г", 200, "грецк"), milk: P("Сүт", "мл", 1000, "молоко", 567),
+  egg: P("Жұмыртқа", "дана", 10, "яйц", 704), bread: P("Қара нан", "г", 400, "хлеб", 410), cuc: P("Қияр", "г", 1000, "огур"), oil: P("Өсімдік майы", "мл", 1000, "масло подсол", 824),
+  cot: P("Сүзбе", "г", 200, "творог", 390), honey: P("Бал", "г", 500, "мед", 2519), berry: P("Мұздатылған жидек", "г", 1000, "ягод", 2783),
+  chick: P("Тауық төсі", "г", 1000, "филе"), buck: P("Қарақұмық", "г", 900, "гречк"), tom: P("Қызанақ", "г", 1000, "помидор"), beef: P("Сиыр еті", "г", 1000, "говяд"),
+  rice: P("Күріш", "г", 900, "рис"), car: P("Сәбіз", "г", 1000, "морков"), onion: P("Пияз", "г", 1000, "лук"), lent: P("Жасымық", "г", 500, "чечевиц"), pot: P("Картоп", "г", 1000, "картоф"),
+  fish: P("Хек балығы", "г", 1000, "хек"), broc: P("Мұздатылған брокколи", "г", 400, "брокк"), pep: P("Болгар бұрышы", "г", 1000, "перец"), cab: P("Ақ қырыққабат", "г", 1000, "капуст") };
+const SEED_B = [ // бір адамның бір реттік үлесі
+  ["Таңғы ас", "b1", "Сұлы ботқасы банан мен жаңғақпен", { oat: 60, ban: 120, nut: 20, milk: 200 }],
+  ["Таңғы ас", "b2", "Қуырылған жұмыртқа, қара нан, қияр", { egg: 2, bread: 60, cuc: 150, oil: 5 }],
+  ["Таңғы ас", "b3", "Сүзбе мен бал, жидек", { cot: 150, honey: 15, berry: 80 }],
+  ["Түскі ас", "l1", "Тауық төсі, қарақұмық, көкөніс салаты", { chick: 150, buck: 70, cuc: 100, tom: 100, oil: 10 }],
+  ["Түскі ас", "l2", "Сиыр еті, күріш, бұқтырылған сәбіз", { beef: 150, rice: 70, car: 80, onion: 50 }],
+  ["Түскі ас", "l3", "Жасымық сорпасы, қара нан", { lent: 80, pot: 150, car: 50, onion: 50, bread: 40 }],
+  ["Кешкі ас", "d1", "Пісірілген хек пен брокколи", { fish: 180, broc: 150, oil: 5 }],
+  ["Кешкі ас", "d2", "Көкөніс қосылған омлет", { egg: 3, milk: 50, tom: 100, pep: 80 }],
+  ["Кешкі ас", "d3", "Тауық төсі мен бұқтырылған қырыққабат", { chick: 150, cab: 150, car: 50, onion: 30 }]];
+// Апта: 7 таңғы, 7 түскі, 7 кешкі ас (3+2+2). Ай: 30 күн (10+10+10)
+const SEED_G = [["Таңғы ас", null], ["Түскі ас", null], ["Кешкі ас", null], ["Бір аптаға сатып алу", [3, 2, 2]], ["Бір айға сатып алу", [10, 10, 10]]];
+function seedBaskets() {
+  const pid = {}, bid = {}, byMeal = {};
+  for (const [k, p] of Object.entries(SEED_P)) { const old = S.products.find((x) => x.name === p.name); pid[k] = old?.id ?? crypto.randomUUID(); if (!old) put("products", { id: pid[k], ...p }); }
+  for (const [meal, k, name, lines] of SEED_B) { bid[k] = crypto.randomUUID(); (byMeal[meal] ??= []).push(bid[k]); put("baskets", { id: bid[k], name, lines: Object.entries(lines).map(([p, qty]) => ({ product: pid[p], qty })) }); }
+  const meals = Object.keys(byMeal);
+  for (const [name, times] of SEED_G) put("groups", { id: crypto.randomUUID(), name, entries: times ? meals.flatMap((m) => byMeal[m].map((b, i) => ({ basket: b, times: times[i] }))) : byMeal[name].map((b) => ({ basket: b, times: 1 })) });
+  save();
+}
+const productForm = (p) => ask(p ? `Өнім: ${p.name}` : "Жаңа өнім", [
+  { name: "name", label: "Атауы", value: p?.name ?? "" }, { name: "unit", label: "Өлшемі", options: UNITS, value: p?.unit ?? "г" },
+  { name: "pack", label: "Орам көлемі (г, мл не дана)", type: "number", min: 0.01, value: p?.pack ?? 1000 },
+  ...FS.BSTORES.filter(([st]) => st !== "chk").map(([st, label]) => ({ name: st, label: `${label}: орам бағасы, ₸`, type: "number", optional: true, value: p?.prices?.[st] ?? "" })),
+  { name: "match", label: "Чектен іздеу сөзі (мыс. «овсян»)", optional: true, value: p?.match ?? "" }], (v) => {
+  const prices = Object.fromEntries(FS.BSTORES.filter(([st]) => v[st] !== undefined && v[st] !== "" && num(v[st]) > 0).map(([st]) => [st, num(v[st])]));
+  put("products", { ...(p ?? { id: crypto.randomUUID() }), name: v.name.trim(), unit: v.unit, pack: num(v.pack), prices, match: v.match.trim(), at: today() }); save();
+}, p && { label: "Өшіру", fn: () => { rm("products", p.id); for (const b of S.baskets) if (b.lines.some((l) => l.product === p.id)) put("baskets", { ...b, lines: b.lines.filter((l) => l.product !== p.id) }); save(); } });
+// Себет құрамы: әр өнімге мөлшер (0 — жоқ)
+const basketForm = (b) => ask(b ? `Себет: ${b.name}` : "Жаңа себет", [{ name: "name", label: "Атауы", value: b?.name ?? "" },
+  ...S.products.map((p) => ({ name: "q:" + p.id, label: `${p.name}, ${p.unit}`, type: "number", value: b?.lines.find((l) => l.product === p.id)?.qty ?? 0 }))], (v) => {
+  const lines = S.products.filter((p) => num(v["q:" + p.id]) > 0).map((p) => ({ product: p.id, qty: num(v["q:" + p.id]) }));
+  put("baskets", { ...(b ?? { id: crypto.randomUUID() }), name: v.name.trim(), lines }); save();
+}, b && { label: "Өшіру", fn: () => { rm("baskets", b.id); for (const g of S.groups) if (g.entries.some((e) => e.basket === b.id)) put("groups", { ...g, entries: g.entries.filter((e) => e.basket !== b.id) }); save(); } });
+// Топ құрамы: әр себет неше рет (0 — топта жоқ); бір себет бірнеше топта бола алады
+const groupForm = (g) => ask(g ? `Топ: ${g.name}` : "Жаңа топ", [{ name: "name", label: "Атауы", value: g?.name ?? "" },
+  ...S.baskets.map((b) => ({ name: "t:" + b.id, label: `${b.name}, неше рет`, type: "number", step: 1, value: g?.entries.find((e) => e.basket === b.id)?.times ?? 0 }))], (v) => {
+  put("groups", { ...(g ?? { id: crypto.randomUUID() }), name: v.name.trim(), entries: S.baskets.filter((b) => num(v["t:" + b.id]) > 0).map((b) => ({ basket: b.id, times: num(v["t:" + b.id]) })) }); save();
+}, g && { label: "Өшіру", fn: () => { rm("groups", g.id); save(); } });
+// Дүкендер бойынша сома: ең арзаны белгіленеді, бағасы жетпесе «N баға жоқ»
+const costTable = (cost) => { const best = FS.cheapest(cost);
+  return h("table", { class: "num bcost" }, h("tbody", {}, FS.BSTORES.map(([st, label]) => h("tr", { class: st === best ? "best" : "" }, h("td", {}, label + (st === best ? " · арзан" : "")),
+    h("td", {}, cost[st].sum > 0 ? tg(cost[st].sum) : "—", cost[st].missing ? h("small", { class: "muted" }, ` · ${cost[st].missing} баға жоқ`) : null))))); };
+function basketsPage() {
+  if (!S.baskets.length && !S.groups.length) return [sec("Себеттер мен топтар", null, empty("Себет — бір тағамның өнімдері мен мөлшері. Топ — бірнеше себет, мысалы «Таңғы ас» не «Бір аптаға сатып алу»."),
+    h("button", { class: "primary", onclick: seedBaskets }, ic("plus"), "Таңғы, түскі, кешкі ас үлгілерін қосу"))];
+  const pById = new Map(S.products.map((p) => [p.id, p])), bById = new Map(S.baskets.map((b) => [b.id, b]));
+  const basketCard = (b, times = 1) => h("details", { class: "hist" }, h("summary", {}, times > 1 ? `${b.name} ×${times}` : b.name),
+    b.lines.map((l) => { const p = pById.get(l.product); return p && h("div", { class: "muted" }, `${p.name} · ${fmt(l.qty * times)} ${p.unit}`); }), costTable(FS.basketCost(b, S.products, S.tx, times)),
+    h("button", { class: "ghost sm", onclick: () => basketForm(b) }, "Себетті өзгерту"));
+  const groupCard = (g) => h("div", { class: "row", style: "align-items:flex-start" }, h("div", { class: "main" }, h("b", {}, g.name), costTable(FS.groupCost(g, S.baskets, S.products, S.tx)),
+    g.entries.map((e) => bById.get(e.basket) && basketCard(bById.get(e.basket), e.times))), h("button", { class: "ghost sm", "aria-label": `Өзгерту: ${g.name}`, onclick: () => groupForm(g) }, ic("pen")));
+  const loose = S.baskets.filter((b) => !S.groups.some((g) => g.entries.some((e) => e.basket === b.id)));
+  return [sec("Топтар", add(() => groupForm()), S.groups.length ? S.groups.map(groupCard) : empty("Топ жоқ.")),
+    sec("Топсыз себеттер", add(() => basketForm()), loose.length ? loose.map((b) => basketCard(b)) : empty("Барлық себет топта тұр.")),
+    sec("Өнімдер мен бағалар", add(() => productForm()), S.products.map((p) => h("div", { class: "row" }, h("div", { class: "main" }, h("b", {}, `${p.name} · ${fmt(p.pack)} ${p.unit}`),
+      h("small", { class: "num muted" }, FS.BSTORES.map(([st, label]) => `${label}: ${FS.productPrice(p, st, S.tx) ? tg(FS.productPrice(p, st, S.tx)) : "—"}`).join(" · "))),
+      h("button", { class: "ghost sm", "aria-label": `Бағасын өзгерту: ${p.name}`, onclick: () => productForm(p) }, ic("pen")))))];
+}
+
 function stock() {
   const matchCard = (m) => {
     const r = FS.brandMatch(m.brands);
@@ -581,8 +652,9 @@ function stock() {
         h("tbody", {}, r.rows.map((x, i) => h("tr", { class: i === r.best ? "best" : "" }, h("td", {}, i === r.best ? `${x.name} · үздік` : x.name), h("td", {}, fmt(x.price)), h("td", {}, x.days), h("td", {}, x.perDay.toFixed(1)))))),
       h("small", { class: "good" }, `Үздігін таңдасаң, жылына ${tg(r.yearSaving)} үнем`)), del("matches", m.id, m.name));
   };
-  const T = today(), soon = FS.addDays(T, 14), seg = h("div", { class: "seg tabs", role: "tablist" }, ...[["freq", "Жиі-төлем"], ["goal", "Мақсат"]].map(([k, t]) =>
+  const T = today(), soon = FS.addDays(T, 14), seg = h("div", { class: "seg tabs", role: "tablist" }, ...[["freq", "Жиі-төлем"], ["goal", "Мақсат"], ["bask", "Себет"]].map(([k, t]) =>
     h("button", { type: "button", role: "tab", "aria-selected": String(accTab === k), "aria-pressed": String(accTab === k), onclick: () => { accTab = k; try { localStorage.setItem("fs-acc", k); } catch {} render(); } }, t)));
+  if (accTab === "bask") return [head("Есеп"), seg, ...basketsPage()];
   if (accTab === "goal") {
     const fin = [...S.installments.filter((x) => FS.instDone(x) === arc.fin).sort((a, b) => FS.instDue(a).localeCompare(FS.instDue(b))).map(instRow), ...S.debts.filter((d) => FS.debtDone(d) === arc.fin).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")).map(debtRow), ...FS.goalsView(S).filter((g) => (g.saved >= g.target) === arc.fin).map((g) => goalRow(g, true, true))];
     const wishes = S.wishes.filter((w) => (w.status === "done") === arc.wish).sort((a, b) => FS.wishScore(b) - FS.wishScore(a) || (a.created || "").localeCompare(b.created || "") || a.price - b.price);
@@ -1047,7 +1119,8 @@ const valid = (x) => {
     a("categories", (c) => s(c.name) && Array.isArray(c.subs ?? [])) &&
     a("incomes", (c) => s(c.name) && n(c.amount) && c.amount > 0) &&
     a("accounts", (c) => s(c.name) && n(c.opening)) &&
-    a("transfers", (t) => n(t.amount) && t.amount > 0 && s(t.from) && s(t.to));
+    a("transfers", (t) => n(t.amount) && t.amount > 0 && s(t.from) && s(t.to)) &&
+    a("products", (p) => s(p.name) && n(p.pack) && p.pack > 0) && a("baskets", (b) => s(b.name) && Array.isArray(b.lines)) && a("groups", (g) => s(g.name) && Array.isArray(g.entries));
 };
 
 const CLOUD = { local: "Бұлт өшік: K2Life-қа кіріп, осы бетті қайта аш", ok: "Бұлтпен синхрондалды", wait: "Бұлтқа жіберуге күтіп тұр", err: "Бұлт қатесі" };

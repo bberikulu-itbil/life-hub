@@ -119,7 +119,7 @@ function wallet(S) {
 
 // ---- Supabase `items` ↔ жергілікті күй ----
 // tx — ассистентпен ортақ `money` (data: kind, amount, category, note, date); қалғаны — fs_* қолданбасына тән
-const APP_OF = { categories: "fs_category", incomes: "fs_income", tx: "money", cycles: "fs_cycle", items: "fs_item", goals: "fs_goal", stock: "fs_stock", installments: "fs_install", debts: "fs_debt", wishes: "fs_wish", matches: "fs_match", contribs: "fs_contrib", accounts: "fs_account", transfers: "fs_transfer", settings: "fs_settings" };
+const APP_OF = { categories: "fs_category", incomes: "fs_income", tx: "money", cycles: "fs_cycle", items: "fs_item", goals: "fs_goal", stock: "fs_stock", installments: "fs_install", debts: "fs_debt", wishes: "fs_wish", matches: "fs_match", contribs: "fs_contrib", accounts: "fs_account", transfers: "fs_transfer", products: "fs_product", baskets: "fs_basket", groups: "fs_group", settings: "fs_settings" };
 const KEY_OF = Object.fromEntries(Object.entries(APP_OF).map(([k, a]) => [a, k]));
 const localDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
@@ -137,7 +137,8 @@ function fromRow(r) {
     categories: typeof d.name === "string" && d.name.trim() && Array.isArray(d.subs ?? []), incomes: typeof d.name === "string" && d.name.trim() && n(d.amount) && d.amount > 0,
     items: typeof d.cycleId === "string" && n(d.cost) && /^\d{4}-\d{2}-\d{2}$/.test(d.time),
     debts: typeof d.who === "string" && n(d.total) && d.total > 0 && (d.dir === "in" || d.dir === "out") && Array.isArray(d.pays ?? []),
-    accounts: typeof d.name === "string" && n(d.opening), transfers: n(d.amount) && d.amount > 0 && typeof d.from === "string" && typeof d.to === "string" && d.from !== d.to }[k];
+    accounts: typeof d.name === "string" && n(d.opening), transfers: n(d.amount) && d.amount > 0 && typeof d.from === "string" && typeof d.to === "string" && d.from !== d.to,
+    products: typeof d.name === "string" && d.name.trim() && n(d.pack) && d.pack > 0, baskets: typeof d.name === "string" && Array.isArray(d.lines), groups: typeof d.name === "string" && Array.isArray(d.entries) }[k];
   return ok ? { id: r.id, ...d } : null;
 }
 const toRow = (k, e, settingsId) => {
@@ -148,7 +149,7 @@ const toRow = (k, e, settingsId) => {
 
 // Серверден келген жолдар + әлі жіберілмеген өзгерістер → жаңа күй (сервер негіз, кезектегі өзгеріс үстінен жазылады)
 function mergePull(S, rows) {
-  const next = { tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], debts: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [] }, pend = new Map((S.pending || []).map((p) => [p.k + ":" + p.id, p.op]));
+  const next = { tx: [], cycles: [], items: [], categories: [], incomes: [], goals: [], installments: [], debts: [], wishes: [], stock: [], matches: [], contribs: [], accounts: [], transfers: [], products: [], baskets: [], groups: [] }, pend = new Map((S.pending || []).map((p) => [p.k + ":" + p.id, p.op]));
   let settings = null, settingsId = null;
   for (const r of rows) {
     const e = fromRow(r);
@@ -261,5 +262,39 @@ function payerState(c, today) {
 const wishScores = (w) => ({ need: w.need ?? (w.kind === "need" ? 4 : 0), want: w.want ?? (w.kind === "need" ? 0 : 3) });
 const wishScore = (w) => { const x = wishScores(w); return 3 * x.need + x.want; };
 const wishLevel = (w) => { const p = wishScore(w); return p >= 12 ? 0 : p >= 7 ? 1 : 2; }; // 0 жоғары, 1 орташа, 2 төмен
-const FS = { tagsOf, tagTotals, nearPrice, debtPaid, debtLeft, debtDone, DEBT, wishScores, wishScore, wishLevel, periodKey, periodRange, instMonthly, instLeft, instDone, instPay, instDue, instIn, recalcCycle, payerStats, payerState, cyclePrice, perDay, migrate, itemIdOf, matchCycle, groupReceipt, addDays, daysBetween, cycleDaysLeft, stockPct, nextBuy, brandMatch, goalSaved, goalsView, goalMonthly, forecast, normCat, monthTotals, balance, wallet, APP_OF, fromRow, toRow, mergePull };
+// ---- Себеттер мен топтар ----
+// Өнім: { id, name, unit: "г"|"мл"|"дана", pack: орам көлемі, prices: { дүкен: орамның бағасы }, match: чектен іздейтін сөз }
+// Себет: { id, name, lines: [{ product, qty }] } — qty өнімнің өлшемімен. Топ: { id, name, entries: [{ basket, times }] }
+// Бір себет бірнеше топта бола алады. Баға жоқ болса, ойдан қойылмайды: missing санына түседі.
+const BSTORES = [["sol", "Солнечный"], ["mag", "Magnum"], ["s3", "Үшінші дүкен"], ["chk", "Соңғы чек"]];
+// Соңғы чектегі бір данасының бағасы (атауында match не name сөзі бар позиция)
+function receiptPrice(p, tx) {
+  const keys = [p.match, p.name].filter(Boolean).map(lc).filter((k) => k.length >= 3);
+  let best = null;
+  for (const t of tx) for (const l of t.lines || []) if (keys.some((k) => lc(l.name).includes(k)) && (!best || t.date > best.date)) best = { date: t.date, price: l.price / (l.qty || 1) };
+  return best?.price ?? null;
+}
+const productPrice = (p, store, tx = []) => { const v = store === "chk" ? receiptPrice(p, tx) : p?.prices?.[store]; return Number(v) > 0 ? Number(v) : null; };
+// → { дүкен: { sum, missing } }; бір жолдың құны = орам бағасы × qty / pack
+function basketCost(b, products, tx = [], times = 1) {
+  const byId = new Map(products.map((p) => [p.id, p])), out = {};
+  for (const [st] of BSTORES) {
+    const r = { sum: 0, missing: 0 };
+    for (const l of b.lines) { const p = byId.get(l.product), v = productPrice(p, st, tx); if (v == null) r.missing++; else r.sum += v * l.qty / p.pack * times; }
+    out[st] = r;
+  }
+  return out;
+}
+function groupCost(g, baskets, products, tx = []) { // missing — бағасы жоқ әртүрлі өнім саны (қайталанса бір рет)
+  const bById = new Map(baskets.map((b) => [b.id, b])), pById = new Map(products.map((p) => [p.id, p])), out = {};
+  for (const [st] of BSTORES) {
+    const miss = new Set(); let sum = 0;
+    for (const e of g.entries) for (const l of (e.times > 0 && bById.get(e.basket)?.lines) || []) { const p = pById.get(l.product), v = productPrice(p, st, tx); if (v == null) miss.add(l.product); else sum += v * l.qty / p.pack * e.times; }
+    out[st] = { sum, missing: miss.size };
+  }
+  return out;
+}
+// Барлық бағасы бар дүкендердің ең арзаны; ешқайсысында толық баға болмаса — null
+const cheapest = (cost) => BSTORES.map(([st]) => st).filter((st) => cost[st].missing === 0 && cost[st].sum > 0).sort((a, b) => cost[a].sum - cost[b].sum)[0] ?? null;
+const FS = { BSTORES, receiptPrice, productPrice, basketCost, groupCost, cheapest, tagsOf, tagTotals, nearPrice, debtPaid, debtLeft, debtDone, DEBT, wishScores, wishScore, wishLevel, periodKey, periodRange, instMonthly, instLeft, instDone, instPay, instDue, instIn, recalcCycle, payerStats, payerState, cyclePrice, perDay, migrate, itemIdOf, matchCycle, groupReceipt, addDays, daysBetween, cycleDaysLeft, stockPct, nextBuy, brandMatch, goalSaved, goalsView, goalMonthly, forecast, normCat, monthTotals, balance, wallet, APP_OF, fromRow, toRow, mergePull };
 if (typeof module !== "undefined") module.exports = FS;

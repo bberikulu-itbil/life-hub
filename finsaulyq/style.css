@@ -282,3 +282,4 @@ dialog.sheet.pk{padding:0;overflow:hidden}
   .jt{cursor:pointer}.jt:hover{filter:brightness(1.05)}
   .catb,.row button,.ghost,.addpos{cursor:pointer}
 }
+.bcost{width:100%;margin:6px 0;font-size:.85rem}.bcost td:last-child{text-align:right}
