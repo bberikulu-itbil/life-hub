@@ -120,6 +120,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .log { display: flex; flex-direction: column; gap: .8rem; padding-top: .5rem; }
 .msg { max-width: 88%; padding: .65rem .95rem; border-radius: 20px; display: grid; gap: .5rem; min-width: 0; }
 .msg .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.file-part summary { cursor: pointer; font-weight: 600; } .file-part .ic { vertical-align: -2px; } .file-part .text { max-height: 300px; overflow: auto; margin-top: .4rem; }
 .msg.user { align-self: flex-end; background: linear-gradient(160deg, var(--acc-2), var(--acc)); color: var(--acc-ink); border-bottom-right-radius: var(--r-xs); }
 .msg.assistant, .msg.err { align-self: flex-start; border-bottom-left-radius: var(--r-xs); }
 .msg.err { border-color: var(--warn); color: var(--warn); font-size: .95rem; }
@@ -741,7 +742,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
       <p id="voice-msg" class="voice-msg" role="status" hidden></p>
       <div id="skill-pick" class="skill-pick glass-2" role="listbox" aria-label="Дағдылар" hidden></div>
       <div id="plus-pick" class="skill-pick glass-2" role="menu" aria-label="Қосу және жасау" hidden></div>
-      <input id="file-in" type="file" accept=".txt,.md,.csv,.tsv,.json,text/*" hidden>
+      <input id="file-in" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.tsv,.json,text/*" hidden>
       <form id="composer" class="composer glass">
         <div id="dict" class="dict" hidden>
           <button id="dict-x" class="icon-btn soft" type="button" aria-label="Диктовканы тоқтату, мәтінсіз">
@@ -804,6 +805,7 @@ code { font: .85em var(--font-mono); background: color-mix(in srgb, var(--ink) 7
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script src="filetext.js"></script>
 <script>
 // Publishable key: safe to ship in the page; every row is protected by row-level security.
 const sb = supabase.createClient("https://lcmnkcpkbkrktediyvpo.supabase.co", "sb_publishable_Z0BZxemzhkUPo_lfgxMAbA_9TkVXL2q");
@@ -941,7 +943,7 @@ const I18N = {
   "Тапсырма жаз…": ["Напиши задачу…", "Write a task…"], "Кез келген сұрақ жаз…": ["Задай любой вопрос…", "Ask anything…"], "K2Life-қа жаз…": ["Напиши в Hub…", "Write to Hub…"], "Жобаға жаз…": ["Напиши в проект…", "Write to the project…"],
   "Хабарлама": ["Сообщение", "Message"], "Жіберу": ["Отправить", "Send"], "Дауысты мәтінге айналдыру": ["Голос в текст", "Voice to text"], "Дауыс ассистенті": ["Голосовой ассистент", "Voice assistant"],
   "Қосу және жасау": ["Добавить и создать", "Add and create"], "Қосу": ["Добавить", "Add"], "Жасау": ["Создать", "Create"], "Сурет": ["Фото", "Photo"], "Камера": ["Камера", "Camera"], "Файл": ["Файл", "File"],
-  "жақында": ["скоро", "soon"], "мәтін, CSV": ["текст, CSV", "text, CSV"], "Сурет салу": ["Нарисовать картинку", "Draw an image"], "Фото сапалы растрлы сурет": ["Растровое изображение фото-качества", "Photo-quality raster image"],
+  "жақында": ["скоро", "soon"], "PDF, Word, Excel": ["PDF, Word, Excel", "PDF, Word, Excel"], "Сурет салу": ["Нарисовать картинку", "Draw an image"], "Фото сапалы растрлы сурет": ["Растровое изображение фото-качества", "Photo-quality raster image"],
   "Векторлы сурет": ["Векторная графика", "Vector image"], "Логотип, иконка, плакат: SVG": ["Логотип, иконка, плакат: SVG", "Logo, icon, poster: SVG"], "Сайт": ["Сайт", "Website"],
   "Толық бет, «Ашу» арқылы қарау": ["Полная страница, просмотр через «Открыть»", "A full page you can open and view"], "Слайдтар": ["Слайды", "Slides"],
   "Суреттері өзі салынған презентация": ["Презентация с готовыми картинками", "A deck with generated images"], "Құжат": ["Документ", "Document"], "Word (docx), PDF: хат, жоспар, бұйрық": ["Word (docx), PDF: письмо, план, приказ", "Word (docx), PDF: letter, plan, order"],
@@ -1177,6 +1179,7 @@ function chip(a) {
   }
   return c;
 }
+const FILE_PART = /(?:^|\n\n)(?=Файл «.+»:\n)/; // an attached file is folded in the chat
 function bubble(m) {
   const b = el("div", "msg " + (m.error ? "err glass" : m.role === "user" ? "user" : "assistant glass"));
   if (m.from) b.insertAdjacentHTML("beforeend", `<span class="from">${ic("arrow", 11)} Басты беттен</span>`);
@@ -1193,6 +1196,11 @@ function bubble(m) {
   const qa = m.role !== "user" && askOf(m); // the card shows the questions; their text is for the history and voice
   const sum = m.role === "user" && /^Жауаптарым:\n/.test(m.content || "") && m.content.split("\n").slice(1).filter((l) => /^\d+\. /.test(l));
   if (sum?.length) b.insertAdjacentHTML("beforeend", `<small class="ans-h">${ic("check", 13, 3)}${t("Жауаптарым")} · ${sum.length}</small><ol class="ans-list">${sum.map((l) => `<li>${esc(l.replace(/^\d+\. /, "").split(" — ").slice(1).join(" — ") || l)}</li>`).join("")}</ol>`);
+  else if (m.role === "user" && FILE_PART.test(m.content || "")) for (const part of m.content.split(FILE_PART).filter(Boolean)) {
+    const name = part.match(/^Файл «(.+)»:\n/), box = el(name ? "details" : "div", name ? "file-part" : "text");
+    if (name) box.innerHTML = `<summary>${ic("file", 15)} ${esc(name[1])}</summary><div class="text">${esc(part.slice(name[0].length))}</div>`; else box.textContent = part;
+    b.append(box);
+  }
   else if (m.content && !(qa && m.content === askText(qa))) { const t = el("div", "text"); t.innerHTML = esc(m.content).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); b.append(t); }
   const cards = (m.actions || []).filter((a) => a.tool === "create_artifact" && a.ok && a.id && rowById(a.id)).map(artCard).filter(Boolean);
   const shown = (m.actions || []).filter((a) => a.tool !== "ask_user" && !(a.tool === "create_artifact" && a.ok && a.id && rowById(a.id)));
@@ -1235,7 +1243,10 @@ function localNow() {
 async function errorText(error) {
   try { return (await error.context.json()).error || error.message; } catch { return "Байланыс қатесі: " + error.message; }
 }
-const historyOf = (row) => (row.data.msgs || []).filter((m) => !m.error && m.content).map(({ role, content }) => ({ role, content })).slice(-20);
+// The server keeps 4000 characters of a message, so a long one of the user's (an attached file) goes as several.
+// shortcut: a full file takes 5–6 of the 20 turns the server reads; raise the limit in cleanHistory when files get longer.
+const historyOf = (row) => (row.data.msgs || []).filter((m) => !m.error && m.content)
+  .flatMap(({ role, content }) => (role === "user" ? content.match(/[\s\S]{1,4000}/g) : [content]).map((c) => ({ role, content: c }))).slice(-20);
 // over: provider options for this one request (a retry with another provider).
 async function ask(row, context, over) {
   const mem = sharedMem()?.data.text;
@@ -2083,7 +2094,7 @@ function renderPlus() {
   $("plus-pick").innerHTML = `<div class="sp-h">${esc(t("Қосу"))}</div><div class="plus-grid">
       <button type="button" role="menuitem" disabled>${ic("image", 20)}<span>${esc(t("Сурет"))}</span><em>${esc(t("жақында"))}</em></button>
       <button type="button" role="menuitem" disabled>${ic("camera", 20)}<span>${esc(t("Камера"))}</span><em>${esc(t("жақында"))}</em></button>
-      <button type="button" role="menuitem" id="plus-file">${ic("file", 20)}<span>${esc(t("Файл"))}</span><em style="color:var(--mute);font-weight:400">${esc(t("мәтін, CSV"))}</em></button></div>
+      <button type="button" role="menuitem" id="plus-file">${ic("file", 20)}<span>${esc(t("Файл"))}</span><em style="color:var(--mute);font-weight:400">${esc(t("PDF, Word, Excel"))}</em></button></div>
     <div class="sp-h">${esc(t("Жасау"))}</div>`
     + make.map(([i, c, n, s]) => { const active = ["doc", "table", "site", "design"].includes(i); return `<button type="button" class="sp-o" role="menuitem" ${active ? `data-make-art="${i}"` : "disabled"}><span class="smark" style="background:${c}">${ic(i === "doc" ? "file" : i === "design" ? "layers" : i, 18)}</span><span><b>${esc(t(n))}</b><small>${esc(t(s))}</small></span>${active ? "" : soon}</button>`; }).join("");
 }
@@ -2102,13 +2113,16 @@ $("plus-pick").addEventListener("click", (e) => {
 });
 $("plus-pick").addEventListener("keydown", (e) => { if (e.key === "Escape") { togglePlus(false); $("plus").focus(); } });
 document.addEventListener("click", (e) => { if (!$("plus-pick").hidden && !e.target.closest("#plus-pick, #plus")) togglePlus(false); });
-// A text file goes into the message box, to send with a question about it.
+// The file's text goes into the message box under the question, so the question leads (routing reads only the start).
 $("file-in").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  if (f.size > 200000) return toast("Файл тым үлкен: 200 КБ-қа дейінгі мәтін файлы");
-  const text = (await f.text()).slice(0, 20000);
-  const v = $("input").value.trim();
-  $("input").value = `${v ? v + "\n\n" : ""}Файл «${f.name}»:\n${text}`; grow(); composerBtns(); $("input").focus();
+  if (f.size > 20e6) return toast("Файл тым үлкен: 20 МБ-қа дейін");
+  toast(`«${f.name}» оқылып жатыр…`);
+  try {
+    const { text, cut } = await FileText.read(f), v = $("input").value.trimEnd();
+    $("input").value = `${v}\n\nФайл «${f.name}»:\n${text}`; toast(cut ? "Файл ұзын: тек алғашқы 20 000 таңбасы алынды" : `«${f.name}» қосылды, сұрағыңды жаз`);
+    const at = v.search(/(^|\n\n)Файл «/); grow(); composerBtns(); $("input").focus(); $("input").setSelectionRange(at < 0 ? v.length : at, at < 0 ? v.length : at); $("input").scrollTop = 0;
+  } catch (err) { toast(`«${f.name}» оқылмады: ${err.message}`); }
 });
 
 /* ---------- Артефактілер ---------- */
