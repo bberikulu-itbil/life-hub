@@ -155,7 +155,7 @@ function h(tag, a = {}, ...kids) {
 const ic = (n) => { const s = h("span", { class: "ic", "aria-hidden": "true" }); s.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[n]}</svg>`; return s; };
 const head = (t) => h("div", { class: "head" }, h("h1", {}, t));
 let sub = null; // Профильдің ішкі беті
-const go = (t) => { tab = t; sub = null; catView = null; render(); document.getElementById("view").scrollTo(0, 0); };
+const go = (t) => { tab = t; sub = null; catView = null; bView = null; render(); document.getElementById("view").scrollTo(0, 0); };
 const sec = (title, action, ...body) => h("section", { class: "sec" }, h("header", {}, h("h2", {}, title), action), ...body);
 const add = (fn) => h("button", { class: "ghost", onclick: fn }, ic("plus"), "Қосу");
 const empty = (t) => h("p", { class: "empty" }, t);
@@ -623,25 +623,62 @@ const groupForm = (g) => ask(g ? `Топ: ${g.name}` : "Жаңа топ", [{ nam
   ...S.baskets.map((b) => ({ name: "t:" + b.id, label: `${b.name}, неше рет`, type: "number", step: 1, value: g?.entries.find((e) => e.basket === b.id)?.times ?? 0 }))], (v) => {
   put("groups", { ...(g ?? { id: crypto.randomUUID() }), name: v.name.trim(), entries: S.baskets.filter((b) => num(v["t:" + b.id]) > 0).map((b) => ({ basket: b.id, times: num(v["t:" + b.id]) })) }); save();
 }, g && { label: "Өшіру", fn: () => { rm("groups", g.id); save(); } });
-// Дүкендер бойынша сома: ең арзаны белгіленеді, бағасы жетпесе «N баға жоқ»
-const costTable = (cost) => { const best = FS.cheapest(cost);
-  return h("table", { class: "num bcost" }, h("tbody", {}, FS.BSTORES.map(([st, label]) => h("tr", { class: st === best ? "best" : "" }, h("td", {}, label + (st === best ? " · арзан" : "")),
-    h("td", {}, cost[st].sum > 0 ? tg(cost[st].sum) : "—", cost[st].missing ? h("small", { class: "muted" }, ` · ${cost[st].missing} баға жоқ`) : null))))); };
+// Басты сома: толық бағалы ең арзан дүкен; ондай жоқ болса — бағасы көбірек белгілі дүкен. Бағасы мүлде жоқ дүкен көрсетілмейді
+const headline = (cost) => FS.BSTORES.map(([st, label]) => ({ st, label, ...cost[st] })).filter((x) => x.sum > 0).sort((a, b) => a.missing - b.missing || a.sum - b.sum)[0] ?? null;
+const ptxt = (x) => (x ? tg(x.sum) + (x.missing ? "+" : "") : "—"); // «+» — кейбір өнімнің бағасы жоқ, нақты сома бұдан көп
+const missNote = (n) => (n ? `${n} өнімнің бағасы жоқ` : "барлық баға бар");
+const groupIcon = (name) => /таңғы/i.test(name) ? ["coffee", "#ef9b37"] : /түскі/i.test(name) ? ["utensils", "#0d7a52"] : /кешкі/i.test(name) ? ["moon", "#5b3cc4"] : ["cart", "#3b82f6"];
+const gTile = (name) => { const [i, c] = groupIcon(name); return h("span", { class: "tile", style: `background:${c}`, "aria-hidden": "true" }, ic(i)); };
+// Дүкендерді салыстыру: тек бағасы бар дүкендер, ең арзаны белгіленеді
+const storeChips = (cost) => { const best = FS.cheapest(cost), list = FS.BSTORES.filter(([st]) => cost[st].sum > 0);
+  return list.length > 1 ? h("div", { class: "chips" }, list.map(([st, label]) => h("span", { class: "chip" + (st === best ? " best" : "") }, `${label} ${tg(cost[st].sum)}`))) : null; };
+let bView = null; // { g } топ, { b, times } себет, { p: true } өнімдер тізімі
+const openB = (v) => { bView = v; render(); document.getElementById("view").scrollTo(0, 0); };
+const bBack = (label, v = null) => backBtn(label, () => openB(v));
+const sumHead = (cost) => { const x = headline(cost);
+  return h("div", { class: "bsum" }, h("div", { class: "big num" }, ptxt(x)), h("small", { class: "muted" }, x ? `${x.label} · ${missNote(x.missing)}` : "Бағасы әлі енгізілмеген")); };
+function groupPage(g) {
+  const bById = new Map(S.baskets.map((b) => [b.id, b])), cost = FS.groupCost(g, S.baskets, S.products, S.tx);
+  return [h("div", { class: "head" }, h("div", { class: "hacts" }, bBack("Артқа"), h("h1", {}, g.name)), h("button", { class: "ghost round sm", "aria-label": `Топты өзгерту: ${g.name}`, onclick: () => groupForm(g) }, ic("pen"))),
+    h("section", { class: "sec" }, sumHead(cost), storeChips(cost)),
+    sec("Себеттер", null, h("div", { class: "clist" }, g.entries.map((e) => { const b = bById.get(e.basket); if (!b) return null; const x = headline(FS.basketCost(b, S.products, S.tx, e.times));
+      return h("button", { class: "crow2 bare", onclick: () => openB({ b: b.id, times: e.times, from: g.id }) }, gTile(g.name), h("div", { class: "main" }, h("b", {}, b.name), h("small", { class: "muted" }, `${e.times > 1 ? `${e.times} рет · ` : ""}${b.lines.length} өнім`)),
+        h("span", { class: "num" }, ptxt(x)), ic("chev")); })))];
+}
+function basketPage(b, times, from) {
+  const pById = new Map(S.products.map((p) => [p.id, p])), cost = FS.basketCost(b, S.products, S.tx, times), top = headline(cost)?.st;
+  return [h("div", { class: "head" }, h("div", { class: "hacts" }, bBack("Артқа", from ? { g: from } : null), h("h1", {}, b.name)), h("button", { class: "ghost round sm", "aria-label": `Себетті өзгерту: ${b.name}`, onclick: () => basketForm(b) }, ic("pen"))),
+    h("section", { class: "sec" }, sumHead(cost), times > 1 ? h("small", { class: "muted" }, `${times} рет дайындауға`) : null, storeChips(cost)),
+    sec("Өнімдер", null, h("div", { class: "clist" }, b.lines.map((l) => { const p = pById.get(l.product); if (!p) return null; const v = top && FS.productPrice(p, top, S.tx);
+      return h("button", { class: "crow2 bare", onclick: () => productForm(p) }, h("div", { class: "main" }, h("b", {}, p.name), h("small", { class: "muted" }, `${fmt(l.qty * times)} ${p.unit}`)),
+        h("span", { class: "num" + (v ? "" : " muted") }, v ? tg(v * l.qty * times / p.pack) : "баға жоқ")); })))];
+}
+function productsPage() {
+  return [h("div", { class: "head" }, h("div", { class: "hacts" }, bBack("Артқа"), h("h1", {}, "Өнімдер")), add(() => productForm())),
+    h("section", { class: "sec" }, h("div", { class: "clist" }, S.products.map((p) => { const have = FS.BSTORES.filter(([st]) => FS.productPrice(p, st, S.tx));
+      return h("button", { class: "crow2 bare", onclick: () => productForm(p) }, h("div", { class: "main" }, h("b", {}, p.name), h("small", { class: "muted" }, have.length ? have.map(([st, label]) => `${label} ${tg(FS.productPrice(p, st, S.tx))}`).join(" · ") : `${fmt(p.pack)} ${p.unit} · баға жоқ`)),
+        h("small", { class: "muted num" }, `${fmt(p.pack)} ${p.unit}`)); })))];
+}
 function basketsPage() {
   if (!S.baskets.length && !S.groups.length) return [sec("Себеттер мен топтар", null, empty("Себет — бір тағамның өнімдері мен мөлшері. Топ — бірнеше себет, мысалы «Таңғы ас» не «Бір аптаға сатып алу»."),
     h("button", { class: "primary", onclick: seedBaskets }, ic("plus"), "Таңғы, түскі, кешкі ас үлгілерін қосу"))];
-  const pById = new Map(S.products.map((p) => [p.id, p])), bById = new Map(S.baskets.map((b) => [b.id, b]));
-  const basketCard = (b, times = 1) => h("details", { class: "hist" }, h("summary", {}, times > 1 ? `${b.name} ×${times}` : b.name),
-    b.lines.map((l) => { const p = pById.get(l.product); return p && h("div", { class: "muted" }, `${p.name} · ${fmt(l.qty * times)} ${p.unit}`); }), costTable(FS.basketCost(b, S.products, S.tx, times)),
-    h("button", { class: "ghost sm", onclick: () => basketForm(b) }, "Себетті өзгерту"));
-  const groupCard = (g) => h("div", { class: "row", style: "align-items:flex-start" }, h("div", { class: "main" }, h("b", {}, g.name), costTable(FS.groupCost(g, S.baskets, S.products, S.tx)),
-    g.entries.map((e) => bById.get(e.basket) && basketCard(bById.get(e.basket), e.times))), h("button", { class: "ghost sm", "aria-label": `Өзгерту: ${g.name}`, onclick: () => groupForm(g) }, ic("pen")));
+  const card = (g) => { const x = headline(FS.groupCost(g, S.baskets, S.products, S.tx));
+    return h("button", { class: "pcard bcard", onclick: () => openB({ g: g.id }) }, gTile(g.name), h("b", {}, g.name), h("span", { class: "num bprice" }, ptxt(x)),
+      h("small", { class: "muted" }, `${g.entries.length} себет${x?.missing ? ` · ${x.missing} баға жоқ` : ""}`)); };
+  const meal = S.groups.filter((g) => g.entries.every((e) => e.times === 1)), buy = S.groups.filter((g) => !meal.includes(g));
   const loose = S.baskets.filter((b) => !S.groups.some((g) => g.entries.some((e) => e.basket === b.id)));
-  return [sec("Топтар", add(() => groupForm()), S.groups.length ? S.groups.map(groupCard) : empty("Топ жоқ.")),
-    sec("Топсыз себеттер", add(() => basketForm()), loose.length ? loose.map((b) => basketCard(b)) : empty("Барлық себет топта тұр.")),
-    sec("Өнімдер мен бағалар", add(() => productForm()), S.products.map((p) => h("div", { class: "row" }, h("div", { class: "main" }, h("b", {}, `${p.name} · ${fmt(p.pack)} ${p.unit}`),
-      h("small", { class: "num muted" }, FS.BSTORES.map(([st, label]) => `${label}: ${FS.productPrice(p, st, S.tx) ? tg(FS.productPrice(p, st, S.tx)) : "—"}`).join(" · "))),
-      h("button", { class: "ghost sm", "aria-label": `Бағасын өзгерту: ${p.name}`, onclick: () => productForm(p) }, ic("pen")))))];
+  const priced = S.products.filter((p) => FS.BSTORES.some(([st]) => FS.productPrice(p, st, S.tx))).length;
+  return [sec("Тамақ", add(() => groupForm()), meal.length ? h("div", { class: "pgrid" }, meal.map(card)) : empty("Тамақ тобы жоқ.")),
+    buy.length ? sec("Сатып алу", null, h("div", { class: "pgrid" }, buy.map(card))) : null,
+    sec("Топсыз себеттер", add(() => basketForm()), loose.length ? h("div", { class: "clist" }, loose.map((b) => h("button", { class: "crow2 bare", onclick: () => openB({ b: b.id, times: 1 }) }, h("div", { class: "main" }, h("b", {}, b.name), h("small", { class: "muted" }, `${b.lines.length} өнім`)), ic("chev")))) : empty("Барлық себет топта тұр.")),
+    h("section", { class: "sec menu" }, h("button", { class: "mrow", onclick: () => openB({ p: true }) }, h("span", { class: "ml" }, "Өнімдер мен бағалар"), h("small", { class: "muted mr" }, `${priced}/${S.products.length} бағасы бар`), ic("chev")))];
+}
+function basketsView() {
+  const g = bView?.g && S.groups.find((x) => x.id === bView.g), b = bView?.b && S.baskets.find((x) => x.id === bView.b);
+  if (b) return basketPage(b, bView.times || 1, bView.from);
+  if (g) return groupPage(g);
+  if (bView?.p) return productsPage();
+  bView = null; return basketsPage();
 }
 
 function stock() {
@@ -654,7 +691,7 @@ function stock() {
   };
   const T = today(), soon = FS.addDays(T, 14), seg = h("div", { class: "seg tabs", role: "tablist" }, ...[["freq", "Жиі-төлем"], ["goal", "Мақсат"], ["bask", "Себет"]].map(([k, t]) =>
     h("button", { type: "button", role: "tab", "aria-selected": String(accTab === k), "aria-pressed": String(accTab === k), onclick: () => { accTab = k; try { localStorage.setItem("fs-acc", k); } catch {} render(); } }, t)));
-  if (accTab === "bask") return [head("Есеп"), seg, ...basketsPage()];
+  if (accTab === "bask") return bView ? basketsView() : [head("Есеп"), seg, ...basketsPage()];
   if (accTab === "goal") {
     const fin = [...S.installments.filter((x) => FS.instDone(x) === arc.fin).sort((a, b) => FS.instDue(a).localeCompare(FS.instDue(b))).map(instRow), ...S.debts.filter((d) => FS.debtDone(d) === arc.fin).sort((a, b) => (a.due || "9").localeCompare(b.due || "9")).map(debtRow), ...FS.goalsView(S).filter((g) => (g.saved >= g.target) === arc.fin).map((g) => goalRow(g, true, true))];
     const wishes = S.wishes.filter((w) => (w.status === "done") === arc.wish).sort((a, b) => FS.wishScore(b) - FS.wishScore(a) || (a.created || "").localeCompare(b.created || "") || a.price - b.price);

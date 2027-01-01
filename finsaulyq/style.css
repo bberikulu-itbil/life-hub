@@ -282,4 +282,6 @@ dialog.sheet.pk{padding:0;overflow:hidden}
   .jt{cursor:pointer}.jt:hover{filter:brightness(1.05)}
   .catb,.row button,.ghost,.addpos{cursor:pointer}
 }
-.bcost{width:100%;margin:6px 0;font-size:.85rem}.bcost td:last-child{text-align:right}
+.bcard{border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.bcard b{font-size:.95rem}.bprice{font-size:1.25rem;font-weight:700;letter-spacing:-.01em}.bcard .tile{width:44px;height:44px;border-radius:14px;margin-bottom:4px}
+.bsum{display:grid;gap:2px}.chip.best{background:var(--acc);color:#fff}
+.crow2.bare{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left}.crow2.bare:last-child{border-bottom:0}.crow2 .tile{flex:none}
