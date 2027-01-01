@@ -288,3 +288,31 @@ dialog.sheet.pk{padding:0;overflow:hidden}
 .food{display:inline-flex;flex:none;overflow:hidden;width:48px;height:48px;border-radius:50%;background:var(--glass-2);box-shadow:0 2px 8px var(--sh)}.food svg{width:100%;height:100%}.food.big{width:128px;height:128px;justify-self:center;margin:4px auto 8px}
 .bhero{display:grid;text-align:center}.bhero .chips{justify-content:center}
 .fstack{display:flex;align-items:center;margin-bottom:6px}.fstack .food{width:46px;height:46px;border:2px solid var(--glass-2)}.fstack .food+.food{margin-left:-16px}.fmore{margin-left:6px;color:var(--mute);font-weight:600}
+/* Себет: тағам карточкалары мен рецепт беті */
+:root{--food:#f5a524;--food-bg:#fff4e0}
+.fcats{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}.fcats::-webkit-scrollbar{display:none}
+.fcat{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:transparent;padding:0;min-width:62px}
+.fcico{width:56px;height:56px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:var(--glass-2);box-shadow:0 2px 8px var(--sh)}
+.fcat.on .fcico{background:var(--food);color:#fff}.fcat.on small{color:var(--ink);font-weight:600}.fcat small{color:var(--mute)}
+.fhead{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 8px}.fhead h2{margin:0;font-size:1.15rem}.fhead .ghost.sm{display:inline-flex;align-items:center;gap:2px;color:var(--food);font-weight:600}
+.fcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.fcard{display:flex;flex-direction:column;gap:4px;padding:8px 8px 12px;border-radius:22px;border:1px solid var(--gb);background:var(--glass-2);box-shadow:0 6px 18px var(--sh);text-align:left;color:inherit;font:inherit;min-width:0}
+.fcard b{font-size:.92rem;line-height:1.25;padding:2px 4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fprice{padding:0 4px;font-weight:700;color:var(--food)}
+.fimg{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:16px;background:var(--food-bg)}
+.food.card{width:82%;height:82%;background:transparent;box-shadow:none}
+.fbadge{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.92);color:#333;font-size:.75rem;font-weight:600}
+.rhero{margin:-16px -16px 0;padding:16px 16px 40px;background:var(--food-bg);border-radius:0 0 28px 28px;display:grid;justify-items:center}
+.rtop{display:flex;justify-content:space-between;width:100%}.rtop .round{background:rgba(255,255,255,.9)}
+.food.hero{width:210px;height:210px;background:transparent;box-shadow:none}
+.rsheet{margin-top:-28px;position:relative;border-radius:28px}
+.rsheet h1{margin:0 0 6px;font-size:1.5rem;line-height:1.2}
+.rmeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.rchip2{display:inline-flex;align-items:center;gap:6px;padding:.3rem .75rem;border-radius:999px;background:var(--food-bg);color:#8a5a00;font-weight:600;font-size:.9rem}.rchip2 .ic svg{width:16px;height:16px}
+.serv{display:flex;align-items:center;gap:12px;margin:4px 0 12px}
+.rsheet .seg.tabs button[aria-pressed=true]{background:var(--food);color:#fff}
+.ring .main{font-weight:500}.ramt{display:grid;text-align:right;gap:0}
+.rsteps{list-style:none;counter-reset:st;margin:0;padding:0}.rsteps li{counter-increment:st;display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.rsteps li:last-child{border:0}
+.rsteps li::before{content:counter(st);flex:none;width:28px;height:28px;border-radius:50%;background:var(--food);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--food-bg:#3a2a12}:root:not([data-theme="light"]) .rchip2{color:#ffd48a}}
+:root[data-theme="dark"]{--food-bg:#3a2a12}:root[data-theme="dark"] .rchip2{color:#ffd48a}
