@@ -46,3 +46,15 @@ const FOOD_RECIPE = (() => {
   };
   return (b) => { const r = R[String(b?.name ?? "").trim().toLowerCase()]; return { min: b?.min ?? r?.[0] ?? 0, steps: b?.steps?.length ? b.steps : r?.[1] ?? [] }; };
 })();
+// Үлгі тағамдардың шынайы фотолары: Pexels, тегін лицензия (pexels.com/license), авторға сілтеме міндетті емес.
+// Фото ашылмаса (интернет жоқ), жоғарыдағы салынған сурет шығады. Беттері: pexels.com/photo/<id>/
+const FOOD_PHOTO = (() => {
+  const P = (id, path) => `https://images.pexels.com/photos/${id}/${path || `pexels-photo-${id}.jpeg`}?auto=compress&cs=tinysrgb&w=600`;
+  const R = {
+    "сұлы ботқасы банан мен жаңғақпен": P(7655884), "қуырылған жұмыртқа, қара нан, қияр": P(37529398), "сүзбе мен бал, жидек": P(4397312),
+    "тауық төсі, қарақұмық, көкөніс салаты": P(13312316), "сиыр еті, күріш, бұқтырылған сәбіз": P(38343256), "жасымық сорпасы, қара нан": P(6304189),
+    "пісірілген хек пен брокколи": P(16020705, "pexels-photo-16020705/free-photo-of-food-on-plate.jpeg"), "көкөніс қосылған омлет": P(10159720),
+    "тауық төсі мен бұқтырылған қырыққабат": P(19615783),
+  };
+  return (b) => b?.photo || R[String(b?.name ?? "").trim().toLowerCase()] || "";
+})();

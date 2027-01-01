@@ -632,7 +632,10 @@ const ptxt = (x) => (x ? tg(x.sum) + (x.missing ? "+" : "") : "—"); // «+» �
 // Өнімдердің жартысынан көбінің бағасы жоқ болса, сома мағынасыз: «баға жоқ» шығады
 const enough = (x, b) => (x && x.missing * 2 <= b.lines.length ? x : null);
 const missNote = (n) => (n ? `${n} өнімнің бағасы жоқ` : "барлық баға бар");
-const food = (b, cls = "") => { const e = h("span", { class: "food " + cls }); e.innerHTML = FOOD_ART(b?.name); return e; };
+// Тағам суреті: шынайы фото, ол ашылмаса — салынған сурет
+const food = (b, cls = "") => { const e = h("span", { class: "food " + cls }), url = FOOD_PHOTO(b), art = () => { e.classList.remove("photo"); e.innerHTML = FOOD_ART(b?.name); };
+  if (!url) { art(); return e; }
+  e.classList.add("photo"); e.append(h("img", { src: url, alt: "", loading: "lazy", decoding: "async", onerror: art })); return e; };
 // Топ карточкасы: алғашқы үш тағамның суреті қабаттасып тұрады, қалғаны «+N»
 const foodStack = (g) => { const bs = g.entries.map((e) => S.baskets.find((b) => b.id === e.basket)).filter(Boolean);
   return h("span", { class: "fstack", "aria-hidden": "true" }, bs.slice(0, 3).map((b) => food(b)), bs.length > 3 ? h("small", { class: "fmore" }, `+${bs.length - 3}`) : null); };
@@ -660,7 +663,7 @@ function basketPage(b, times, from) {
       h("span", { class: "ramt" }, h("span", { class: "num" }, `${fmt(l.qty * serv)} ${p.unit}`), h("small", { class: "num muted" }, v ? tg(v * l.qty * serv / p.pack) : "баға жоқ"))); }), storeChips(cost));
   const dir = rc.steps.length ? h("ol", { class: "rsteps" }, rc.steps.map((t) => h("li", {}, t))) : empty("Қадамдар жазылмаған. Себетті өзгертіп, әр жолға бір қадам жазыңыз.");
   return [h("div", { class: "rhero" }, h("div", { class: "rtop" }, bBack("Артқа", from ? { g: from } : null), h("button", { class: "ghost round sm", "aria-label": `Себетті өзгерту: ${b.name}`, onclick: () => basketForm(b) }, ic("pen"))), food(b, "hero")),
-    h("section", { class: "sec rsheet" }, h("h1", {}, b.name),
+    h("section", { class: "sec rsheet" }, h("h1", {}, b.name), FOOD_PHOTO(b) && !b.photo ? h("small", { class: "muted pcredit" }, "Фото: Pexels, тағам дәл осы рецепт емес болуы мүмкін") : null,
       h("div", { class: "rmeta" }, rc.min ? h("span", { class: "rchip2" }, ic("clock"), `${rc.min} мин`) : null, h("span", { class: "rchip2" }, ic("tag"), ptxt(top)), top?.missing ? h("small", { class: "muted" }, `${top.missing} өнімнің бағасы жоқ`) : null),
       h("div", { class: "serv" }, h("button", { class: "ghost round sm", "aria-label": "Азайту", disabled: serv <= 1, onclick: () => set({ serv: serv - 1 }) }, ic("minus")), h("span", {}, h("b", { class: "num" }, serv), h("small", { class: "muted" }, " порция")), h("button", { class: "ghost round sm", "aria-label": "Көбейту", onclick: () => set({ serv: serv + 1 }) }, ic("plus"))),
       h("div", { class: "seg tabs", role: "tablist" }, [["ing", `Өнімдер · ${b.lines.length}`], ["dir", `Дайындау · ${rc.steps.length}`]].map(([k, t]) => h("button", { type: "button", role: "tab", "aria-selected": String(tabk === k), "aria-pressed": String(tabk === k), onclick: () => set({ tab: k }) }, t))),
